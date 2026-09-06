@@ -37,10 +37,23 @@ export {
 } from "./language-info"
 
 import { useState, useEffect, useCallback } from "react"
-import { useTranslation as useReactTranslation } from "react-i18next"
+import type { FlatNamespace, KeyPrefix } from "i18next"
+import {
+  useTranslation as useReactTranslation,
+  type FallbackNs,
+  type UseTranslationOptions,
+  type UseTranslationResponse
+} from "react-i18next"
+import "./i18next.d.ts"
 
-export function useTranslation(ns?: any, options?: any) {
-  const { t, i18n, ready } = useReactTranslation(ns, options)
+export function useTranslation<
+  Ns extends FlatNamespace | readonly FlatNamespace[] | undefined = undefined,
+  KPrefix extends KeyPrefix<FallbackNs<Ns>> = undefined
+>(
+  ns?: Ns,
+  options?: UseTranslationOptions<KPrefix>
+): UseTranslationResponse<FallbackNs<Ns>, KPrefix> {
+  const { t, i18n, ready } = useReactTranslation(ns as any, options)
   const [isMounted, setIsMounted] = useState(() => {
     if (typeof window !== "undefined") {
       const isExtension =
@@ -89,7 +102,7 @@ export function useTranslation(ns?: any, options?: any) {
     [t, isMounted, ns]
   )
 
-  return { t: customT, i18n, ready }
+  return { t: customT as any, i18n, ready } as any
 }
 
 // Re-export key components/hooks from react-i18next so callers don't have to import it separately
