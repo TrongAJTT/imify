@@ -4,10 +4,12 @@ This document lists major product features and where they are available:
 
 - Web app (`apps/web`)
 - Browser Extension (`apps/extension`)
+- Native Desktop app (`apps/desktop` - Tauri v2)
 
 Source references:
 
 - `packages/features/src/workspace-shell/workspace-tools.tsx`
+- `apps/desktop/README.md`
 - `apps/web/README.md`
 - `apps/extension/README.md`
 
@@ -17,15 +19,19 @@ Source references:
 
 ```mermaid
 flowchart LR
+  D[Desktop]
   W[Web]
   E[Extension]
 
-  BOTH[Shared workspace tools]
-  W_ONLY[Web-only pages]
-  E_ONLY[Extension-only capabilities]
+  SHARED[Shared workspace tools]
+  DESKTOP_ONLY[Desktop native I/O & portable data]
+  W_ONLY[Web-only PWA & pages]
+  E_ONLY[Extension-only context menu & SEO audit]
 
-  W --> BOTH
-  E --> BOTH
+  D --> SHARED
+  W --> SHARED
+  E --> SHARED
+  D --> DESKTOP_ONLY
   W --> W_ONLY
   E --> E_ONLY
 ```

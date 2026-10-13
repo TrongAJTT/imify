@@ -39,6 +39,7 @@
     "subtitle": "Tóm tắt những gì có trong phiên bản này.",
     "btnChangelogs": "Xem nhật ký thay đổi",
     "btnUpdate": "Cập nhật ngay",
+    "btnDownloadRelease": "Tải bản mới trên GitHub",
     "dontShowAgainToday": "Không hiện lại trong hôm nay"
   },
   "updatedDialog": {

@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { getAppMetadata } from "@imify/core/app-metadata"
 import { deferredStorage } from "@imify/core/storage-adapter"
+import { isTauriDesktop } from "@imify/core/browser-detection"
+import { IMIFY_LINKS } from "@imify/core/links"
 import { ChangelogsDialog } from "./changelogs-dialog"
 import { WhatsNewUpdateSummaryDialog } from "./whats-new-update-summary-dialog"
 
@@ -437,6 +439,11 @@ export function WhatsNewUpdateNotificationGate() {
       await persistState(nextState)
     }
 
+    if (isTauriDesktop()) {
+      window.open(IMIFY_LINKS.githubLatestRelease, "_blank")
+      return
+    }
+
     try {
       // 1. Clear all Cache Storage instances
       if ("caches" in window) {
@@ -473,6 +480,7 @@ export function WhatsNewUpdateNotificationGate() {
         onUpdate={() => void handleUpdate()}
         version={targetVersion}
         isUpdating={isUpdating}
+        isExternalDownload={isTauriDesktop()}
       />
       <ChangelogsDialog
         isOpen={isWhatsNewOpen}

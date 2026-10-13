@@ -1,15 +1,16 @@
 # <img src="/assets/icon.png" alt="Imify" width="24" height="24" style="vertical-align: middle;"> Imify - Powerful Image Toolkit
 
-> A privacy-first, 100% client-side image processing suite. Available as a **Next.js Web Application** and a **Browser Extension**. Save, convert, resize, split, splice, and audit images directly in your browser — without uploading anything to a server.
+> A privacy-first, 100% client-side image processing suite. Available as a **Next.js Web Application**, a **Browser Extension**, and a **Native Desktop App (Tauri v2)** for Linux & Windows. Save, convert, resize, split, splice, and audit images directly — without uploading anything to a server.
 
 ![version](https://img.shields.io/github/release/trongajtt/imify?color=green)
 [![License](https://img.shields.io/badge/license-Apache%202-blue)](./LICENSE)
 [![React](https://img.shields.io/badge/React-18.2.0-61dafb.svg)](https://reactjs.org/)
 [![Plasmo](https://img.shields.io/badge/Plasmo-Framework-blue?logo=plasmo)](https://www.plasmo.com/)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-orange?logo=tauri)](https://tauri.app/)
 
 ## ✨ Key Features
 
-- **Dual Platforms**: Use Imify as a standalone web application or as a tightly integrated browser extension.
+- **Multi-Platform Suite**: Use Imify as a standalone web application, a browser extension, or a native portable desktop app (Linux AppImage & Windows Portable ZIP).
 - **100% Client-Side Processing**: Zero server dependencies. Complete data privacy using WebAssembly and Web Workers.
 - **Rich Format Support**: Read and convert to `JPG`, `PNG` (Tiny mode, Floyd-Steinberg dithering, and OxiPNG WASM optimization), `WebP`, `AVIF`, `JXL` (JPEG XL), `TIFF`, `ICO`, `BMP`, and `PDF`.
 - **Advanced Processing & Creation Workspaces**:
@@ -97,6 +98,7 @@ Imify is officially available on the Chrome Web Store, Microsoft Edge Add-ons St
 ```text
 imify/
 ├── apps/
+│   ├── desktop/            # Native Desktop app built with Tauri v2 (Linux & Windows)
 │   ├── extension/          # Plasmo browser extension (Background, Popup, Sidepanel, Options)
 │   └── web/                # Next.js web application
 ├── packages/
@@ -144,6 +146,9 @@ pnpm dev
 # Start only the Web app (automatically syncs assets)
 pnpm dev:web
 
+# Start the Native Desktop app (Tauri v2)
+pnpm dev:desktop
+
 # Start only the Extension (Targeting specific browsers, automatically syncs assets)
 pnpm dev:chrome
 pnpm dev:firefox
@@ -170,6 +175,10 @@ pnpm build:ci
 pnpm build:chrome
 pnpm build:edge
 pnpm build:firefox
+
+# Build Desktop app (AppImage for Linux or Portable for Windows)
+pnpm build:desktop:appimage    # Linux .AppImage
+pnpm build:desktop:portable    # Windows portable .exe
 ```
 
 ## 🚀 Packaging for Distribution

@@ -1,0 +1,34 @@
+{
+  "name": "@imify/desktop",
+  "version": "2.3.3",
+  "private": true,
+  "description": "Imify Native Desktop App (Tauri v2)",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:portable": "tauri build --no-bundle",
+    "build:appimage": "tauri build --target appimage"
+  },
+  "dependencies": {
+    "@imify/core": "workspace:*",
+    "@imify/engine": "workspace:*",
+    "@imify/features": "workspace:*",
+    "@imify/stores": "workspace:*",
+    "@imify/ui": "workspace:*",
+    "@imify/i18n": "workspace:*",
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tauri-apps/plugin-fs": "^2.0.0",
+    "@tauri-apps/plugin-opener": "^2.0.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/react": "18.2.48",
+    "@types/react-dom": "18.2.18",
+    "@vitejs/plugin-react": "^4.3.0",
+    "typescript": "5.3.3",
+    "vite": "^5.4.0"
+  }
+}

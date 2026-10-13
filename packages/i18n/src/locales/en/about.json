@@ -39,6 +39,7 @@
     "subtitle": "See what's new in this version.",
     "btnChangelogs": "View changelog",
     "btnUpdate": "Update now",
+    "btnDownloadRelease": "Download on GitHub",
     "dontShowAgainToday": "Don't show again today"
   },
   "updatedDialog": {

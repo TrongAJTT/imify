@@ -112,3 +112,11 @@ export function isMobileDevice(): boolean {
     navigator.userAgent
   );
 }
+
+/**
+ * Checks if running inside a Tauri Desktop environment.
+ */
+export function isTauriDesktop(): boolean {
+  if (typeof window === "undefined") return false;
+  return "__TAURI_INTERNALS__" in window || "__TAURI__" in window;
+}

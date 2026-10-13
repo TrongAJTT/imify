@@ -19,6 +19,7 @@ interface WhatsNewUpdateSummaryDialogProps {
   onUpdate: () => void;
   version: string;
   isUpdating?: boolean;
+  isExternalDownload?: boolean;
 }
 
 const LATEST_SUMMARY_MARKDOWN_PATH =
@@ -31,6 +32,7 @@ export function WhatsNewUpdateSummaryDialog({
   onUpdate,
   version,
   isUpdating = false,
+  isExternalDownload = false,
 }: WhatsNewUpdateSummaryDialogProps) {
   const { t } = useTranslation("about");
   const [markdown, setMarkdown] = useState("");
@@ -150,8 +152,17 @@ export function WhatsNewUpdateSummaryDialog({
           onClick={onUpdate}
           disabled={isUpdating}
         >
-          <RefreshCw size={15} className={isUpdating ? "animate-spin" : ""} />
-          {t("updateAvailableDialog.btnUpdate")}
+          {isExternalDownload ? (
+            <>
+              <RefreshCw size={15} />
+              {t("updateAvailableDialog.btnDownloadRelease")}
+            </>
+          ) : (
+            <>
+              <RefreshCw size={15} className={isUpdating ? "animate-spin" : ""} />
+              {t("updateAvailableDialog.btnUpdate")}
+            </>
+          )}
         </Button>
       </div>
     </BaseDialog>
