@@ -1,20 +1,9 @@
 "use client"
 
 import { useCallback, useMemo, useRef, useState } from "react"
-import type { ConversionProgressPayload } from "../types"
+import type { ConversionProgressPayload, ToastPayload, ToastType } from "@imify/core/types"
 
-export type ToastType = "notification" | "success" | "error" | "color-chip" | "warning"
-
-export interface ToastPayload {
-  id: string
-  type: ToastType
-  title: string
-  message?: string
-  duration?: number
-  chipText?: string
-  status?: ConversionProgressPayload["status"]
-  percent?: number
-}
+export type { ToastPayload, ToastType }
 
 export function mapConversionPayloadToToast(payload: ConversionProgressPayload): ToastPayload {
   const isDone = payload.status === "success" || payload.status === "error"

@@ -21,37 +21,14 @@ import { useWideSidebarGridEnabled } from "@/hooks/use-wide-sidebar-grid";
 import { PresetNotFoundRedirectAction } from "@/features/presets/preset-not-found-redirect-action";
 import { useTranslation } from "@imify/i18n/index";
 
-function useSplitterPresetHydrated(): boolean {
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setHydrated(useSplitterPresetStore.persist.hasHydrated());
-    const unsubStart = useSplitterPresetStore.persist.onHydrate(() =>
-      setHydrated(false),
-    );
-    const unsubFinish = useSplitterPresetStore.persist.onFinishHydration(() =>
-      setHydrated(true),
-    );
-    return () => {
-      unsubStart();
-      unsubFinish();
-    };
-  }, []);
-
-  return hydrated;
-}
+import { useStoreHydration } from "@/hooks/use-store-hydration";
+import { useWorkspaceHeaderSync } from "@/hooks/use-workspace-header-sync";
 
 export function SplitterLandingPage() {
   const { t } = useTranslation(["splitter", "common"]);
   const enableWideSidebarGrid = useWideSidebarGridEnabled();
   const router = useRouter();
-  const setHeaderSection = useWorkspaceHeaderStore((state) => state.setSection);
-  const setHeaderActions = useWorkspaceHeaderStore((state) => state.setActions);
-  const setHeaderBreadcrumb = useWorkspaceHeaderStore(
-    (state) => state.setBreadcrumb,
-  );
-  const resetHeader = useWorkspaceHeaderStore((state) => state.resetHeader);
-  const isHydrated = useSplitterPresetHydrated();
+  const isHydrated = useStoreHydration(useSplitterPresetStore);
   const presets = useSplitterPresetStore((state) => state.presets);
   const ensureDefaultPreset = useSplitterPresetStore(
     (state) => state.ensureDefaultPreset,
@@ -78,6 +55,11 @@ export function SplitterLandingPage() {
     t("common:aboutThisTool"),
   );
 
+  useWorkspaceHeaderSync({
+    section: "Image Splitter",
+    breadcrumb: <FeatureBreadcrumb compact rootToolId="splitter" />,
+  });
+
   useEffect(() => {
     if (!isHydrated) {
       return;
@@ -86,18 +68,6 @@ export function SplitterLandingPage() {
 
     setPresetViewMode("select");
   }, [ensureDefaultPreset, isHydrated, setPresetViewMode]);
-
-  useEffect(() => {
-    return () => {
-      resetHeader();
-    };
-  }, [resetHeader]);
-
-  useEffect(() => {
-    setHeaderSection("Image Splitter");
-    setHeaderActions(null);
-    setHeaderBreadcrumb(<FeatureBreadcrumb compact rootToolId="splitter" />);
-  }, [setHeaderActions, setHeaderBreadcrumb, setHeaderSection]);
 
   if (!isHydrated) {
     return <WorkspaceLoadingState />;
@@ -132,13 +102,7 @@ export function SplitterWorkPage({ presetId }: { presetId?: string }) {
   const { t } = useTranslation("common");
   const enableWideSidebarGrid = useWideSidebarGridEnabled();
   const router = useRouter();
-  const setHeaderSection = useWorkspaceHeaderStore((state) => state.setSection);
-  const setHeaderActions = useWorkspaceHeaderStore((state) => state.setActions);
-  const setHeaderBreadcrumb = useWorkspaceHeaderStore(
-    (state) => state.setBreadcrumb,
-  );
-  const resetHeader = useWorkspaceHeaderStore((state) => state.resetHeader);
-  const isHydrated = useSplitterPresetHydrated();
+  const isHydrated = useStoreHydration(useSplitterPresetStore);
   const presets = useSplitterPresetStore((state) => state.presets);
   const activePresetId = useSplitterPresetStore((state) => state.activePresetId);
   const ensureDefaultPreset = useSplitterPresetStore(
@@ -164,50 +128,22 @@ export function SplitterWorkPage({ presetId }: { presetId?: string }) {
     return presets[0] ?? null;
   }, [activePresetId, presetId, presets]);
 
-  useEffect(() => {
-    if (isHydrated && !presetId && preset) {
-      router.replace(`/splitter/work?id=${preset.id}`);
-    }
-  }, [isHydrated, preset, presetId, router]);
-
-  useEffect(() => {
-    if (!isHydrated) {
-      return;
-    }
-    if (presets.length === 0) {
-      ensureDefaultPreset();
-    }
-  }, [ensureDefaultPreset, isHydrated, presets.length]);
-
   useWorkspaceSidebar(
     <SplitterSidebarShell enableWideSidebarGrid={enableWideSidebarGrid} />,
     `${t("common:toolSettings")} - ${t("splitter:title")}`,
   );
 
-  useEffect(() => {
-    return () => {
-      resetHeader();
-    };
-  }, [resetHeader]);
-
-  useEffect(() => {
-    setHeaderSection("Image Splitter");
-    setHeaderActions(null);
-    setHeaderBreadcrumb(
+  useWorkspaceHeaderSync({
+    section: "Image Splitter",
+    breadcrumb: (
       <FeatureBreadcrumb
         compact
         rootToolId="splitter"
         activeLabel={preset?.name ?? null}
         onRootClick={() => router.push("/splitter")}
-      />,
-    );
-  }, [
-    preset?.name,
-    router,
-    setHeaderActions,
-    setHeaderBreadcrumb,
-    setHeaderSection,
-  ]);
+      />
+    ),
+  });
 
   useEffect(() => {
     if (!isHydrated || !preset) {

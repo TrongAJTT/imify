@@ -44,7 +44,6 @@ import {
   type UseTranslationOptions,
   type UseTranslationResponse
 } from "react-i18next"
-import "./i18next.d.ts"
 
 export function useTranslation<
   Ns extends FlatNamespace | readonly FlatNamespace[] | undefined = undefined,

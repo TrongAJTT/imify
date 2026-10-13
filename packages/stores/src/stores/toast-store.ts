@@ -1,9 +1,6 @@
 import { create } from "zustand";
-import type { ConversionProgressPayload } from "@imify/core/types";
-import {
-  type ToastPayload,
-  mapConversionPayloadToToast,
-} from "@imify/core/hooks/use-toast";
+import type { ConversionProgressPayload, ToastPayload } from "@imify/core/types";
+import { mapConversionPayloadToToast } from "@imify/ui";
 
 interface ToastState {
   toasts: ToastPayload[];

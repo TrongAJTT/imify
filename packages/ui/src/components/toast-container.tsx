@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, AlertTriangle, X } from "lucide-react";
 import { AnimatingSpinner } from "./animating-spinner";
-import type { ToastPayload } from "@imify/core/hooks/use-toast";
+import type { ToastPayload } from "../hooks/use-toast";
 import { Z_INDEX } from "../ui/z-index";
 
 interface ToastContainerProps {

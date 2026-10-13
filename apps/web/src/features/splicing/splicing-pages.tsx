@@ -21,28 +21,8 @@ import { usePerformancePreferences } from "@/hooks/use-performance-preferences";
 import { PresetNotFoundRedirectAction } from "@/features/presets/preset-not-found-redirect-action";
 import { useTranslation } from "@imify/i18n/index";
 
-function useSplicingPresetHydrated(): boolean {
-  // Keep the first render deterministic across SSR/CSR to avoid hydration mismatch.
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setHydrated(useSplicingPresetStore.persist.hasHydrated());
-
-    const unsubStart = useSplicingPresetStore.persist.onHydrate(() => {
-      setHydrated(false);
-    });
-    const unsubFinish = useSplicingPresetStore.persist.onFinishHydration(() => {
-      setHydrated(true);
-    });
-
-    return () => {
-      unsubStart();
-      unsubFinish();
-    };
-  }, []);
-
-  return hydrated;
-}
+import { useStoreHydration } from "@/hooks/use-store-hydration";
+import { useWorkspaceHeaderSync } from "@/hooks/use-workspace-header-sync";
 
 function extractSplicingPresetConfig(splicingState: any): SplicingPresetConfig {
   return {
@@ -87,31 +67,8 @@ export function SplicingLandingPage() {
   );
   const performancePreferences = usePerformancePreferences();
   const router = useRouter();
-  const setHeaderSection = useWorkspaceHeaderStore((state) => state.setSection);
-  const setHeaderActions = useWorkspaceHeaderStore((state) => state.setActions);
-  const setHeaderBreadcrumb = useWorkspaceHeaderStore(
-    (state) => state.setBreadcrumb,
-  );
-  const resetHeader = useWorkspaceHeaderStore((state) => state.resetHeader);
-  const setPresetViewMode = useSplicingPresetStore(
-    (state) => state.setPresetViewMode,
-  );
-  const ensureDefaultPreset = useSplicingPresetStore(
-    (state) => state.ensureDefaultPreset,
-  );
-  const saveCurrentPreset = useSplicingPresetStore(
-    (state) => state.saveCurrentPreset,
-  );
-  const applyPreset = useSplicingPresetStore((state) => state.applyPreset);
-  const updatePresetMeta = useSplicingPresetStore(
-    (state) => state.updatePresetMeta,
-  );
-  const deletePreset = useSplicingPresetStore((state) => state.deletePreset);
-  const togglePinPreset = useSplicingPresetStore(
-    (state) => state.togglePinPreset,
-  );
   const presets = useSplicingPresetStore((state) => state.presets);
-  const isRehydrated = useSplicingPresetHydrated();
+  const isRehydrated = useStoreHydration(useSplicingPresetStore);
   const previewQualityHandlerRef = useRef<((next: number) => void) | null>(
     null,
   );
@@ -138,17 +95,10 @@ export function SplicingLandingPage() {
 
   useWorkspaceSidebar(sidebar, t("common:aboutThisTool"));
 
-  useEffect(() => {
-    return () => {
-      resetHeader();
-    };
-  }, [resetHeader]);
-
-  useEffect(() => {
-    setHeaderSection("Image Splicing");
-    setHeaderActions(null);
-    setHeaderBreadcrumb(<FeatureBreadcrumb compact rootToolId="splicing" />);
-  }, [setHeaderActions, setHeaderBreadcrumb, setHeaderSection]);
+  useWorkspaceHeaderSync({
+    section: "Image Splicing",
+    breadcrumb: <FeatureBreadcrumb compact rootToolId="splicing" />,
+  });
 
   useEffect(() => {
     if (!isRehydrated) {
@@ -195,12 +145,6 @@ export function SplicingWorkPage({ presetId }: { presetId?: string }) {
   );
   const performancePreferences = usePerformancePreferences();
   const router = useRouter();
-  const setHeaderSection = useWorkspaceHeaderStore((state) => state.setSection);
-  const setHeaderActions = useWorkspaceHeaderStore((state) => state.setActions);
-  const setHeaderBreadcrumb = useWorkspaceHeaderStore(
-    (state) => state.setBreadcrumb,
-  );
-  const resetHeader = useWorkspaceHeaderStore((state) => state.resetHeader);
   const applyPreset = useSplicingPresetStore((state) => state.applyPreset);
   const setPresetViewMode = useSplicingPresetStore(
     (state) => state.setPresetViewMode,
@@ -210,7 +154,7 @@ export function SplicingWorkPage({ presetId }: { presetId?: string }) {
   const ensureDefaultPreset = useSplicingPresetStore(
     (state) => state.ensureDefaultPreset,
   );
-  const isRehydrated = useSplicingPresetHydrated();
+  const isRehydrated = useStoreHydration(useSplicingPresetStore);
   const previewQualityHandlerRef = useRef<((next: number) => void) | null>(
     null,
   );
@@ -247,45 +191,17 @@ export function SplicingWorkPage({ presetId }: { presetId?: string }) {
     return presets[0] ?? null;
   }, [activePresetId, presetId, presets]);
 
-  useEffect(() => {
-    if (isRehydrated && !presetId && preset) {
-      router.replace(`/splicing/work?id=${preset.id}`);
-    }
-  }, [isRehydrated, preset, presetId, router]);
-
-  useEffect(() => {
-    if (!isRehydrated) {
-      return;
-    }
-    if (presets.length === 0) {
-      ensureDefaultPreset();
-    }
-  }, [ensureDefaultPreset, isRehydrated, presets.length]);
-
-  useEffect(() => {
-    return () => {
-      resetHeader();
-    };
-  }, [resetHeader]);
-
-  useEffect(() => {
-    setHeaderSection("Image Splicing");
-    setHeaderActions(null);
-    setHeaderBreadcrumb(
+  useWorkspaceHeaderSync({
+    section: "Image Splicing",
+    breadcrumb: (
       <FeatureBreadcrumb
         compact
         rootToolId="splicing"
         activeLabel={preset?.name ?? null}
         onRootClick={() => router.push("/splicing")}
-      />,
-    );
-  }, [
-    preset?.name,
-    router,
-    setHeaderActions,
-    setHeaderBreadcrumb,
-    setHeaderSection,
-  ]);
+      />
+    ),
+  });
 
   useEffect(() => {
     if (!isRehydrated || !preset) {

@@ -170,6 +170,19 @@ export interface ConversionProgressPayload {
   message?: string
 }
 
+export type ToastType = "notification" | "success" | "error" | "color-chip" | "warning"
+
+export interface ToastPayload {
+  id: string
+  type: ToastType
+  title: string
+  message?: string
+  duration?: number
+  chipText?: string
+  status?: ConversionProgressPayload["status"]
+  percent?: number
+}
+
 export const STORAGE_KEY = "imify_state"
 
 export const STORAGE_VERSION = 1
