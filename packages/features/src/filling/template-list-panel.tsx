@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { saveBlobFile } from "@imify/core/download-utils";
 import { Pin, Plus, X } from "lucide-react";
 import {
   BaseDialog,
@@ -286,12 +287,7 @@ function FillingTemplateCard({
         DEFAULT_CANVAS_FILL_STATE,
         new Map(),
       );
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = `${toSafeFileName(template.name)}.psd`;
-      link.click();
-      URL.revokeObjectURL(objectUrl);
+      await saveBlobFile(blob, `${toSafeFileName(template.name)}.psd`);
     } catch (error) {
       console.error("Failed to export template PSD", error);
       toast.error("Error", "Failed to export PSD for this template.");

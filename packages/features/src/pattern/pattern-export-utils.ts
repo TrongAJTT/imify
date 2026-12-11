@@ -1,3 +1,4 @@
+import { saveBlobFile } from "@imify/core/download-utils"
 import { clampQuality } from "@imify/core/image-utils"
 import { buildJxlEncodeOptions } from "@imify/core/jxl-options"
 import type { FormatCodecOptions } from "@imify/core/types"
@@ -70,16 +71,7 @@ function resolveRasterTargetFormat(exportFormat: PatternExportFormat): {
 }
 
 function downloadBlob(blob: Blob, filename: string): void {
-  const objectUrl = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-
-  link.href = objectUrl
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-
-  document.body.removeChild(link)
-  URL.revokeObjectURL(objectUrl)
+  void saveBlobFile(blob, filename)
 }
 
 async function loadAssetBitmaps(

@@ -1,3 +1,4 @@
+import { saveBlobFile } from "@imify/core/download-utils"
 import { buildResizeOverrideFromState } from "@imify/core/resize-state"
 import type { ConversionProgressPayload, FormatCodecOptions, FormatConfig, ImageFormat, ResizeConfig, ResizeResamplingAlgorithm, SupportedDPI } from "@imify/core/types"
 import type { BatchFormatOptions, BatchResizeMode, ResizeApplyTo } from "@imify/stores/stores/batch-types"
@@ -75,17 +76,5 @@ export function withBatchResize(
 }
 
 export async function downloadWithFilename(blob: Blob, fileName: string): Promise<void> {
-  const objectUrl = URL.createObjectURL(blob)
-  try {
-    const anchor = document.createElement("a")
-    anchor.href = objectUrl
-    anchor.download = fileName
-    anchor.rel = "noopener noreferrer"
-    anchor.style.display = "none"
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 3000)
-  }
+  await saveBlobFile(blob, fileName)
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { saveBlobFile } from "@imify/core/download-utils";
 import {
   Activity,
   Terminal,
@@ -154,12 +155,7 @@ export function DevToolsDialog({
         return;
       }
       const blob = new Blob([zipData as BlobPart], { type: "application/zip" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `imify-locale-${lang.code}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await saveBlobFile(blob, `imify-locale-${lang.code}.zip`);
       toast.success(
         "Language Exported",
         `Successfully downloaded ${lang.name} zip file.`,
@@ -169,16 +165,11 @@ export function DevToolsDialog({
     }
   };
 
-  const downloadEnglishBundle = () => {
+  const downloadEnglishBundle = async () => {
     try {
       const zip = exportEnglishBundleAsZip();
       const blob = new Blob([zip as BlobPart], { type: "application/zip" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `imify-locale-en-v${appVersion}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await saveBlobFile(blob, `imify-locale-en-v${appVersion}.zip`);
       toast.success(
         "Bundle Downloaded",
         "English locale bundle downloaded successfully.",

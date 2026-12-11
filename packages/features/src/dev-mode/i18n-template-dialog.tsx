@@ -5,6 +5,7 @@ import { Download, AlertCircle, Languages } from "lucide-react";
 import { BaseDialog } from "@imify/ui/ui/base-dialog";
 import { Button } from "@imify/ui/ui/button";
 import { generateEmptyLanguageZip, type LanguageMeta } from "@imify/i18n";
+import { saveBlobFile } from "@imify/core/download-utils";
 
 interface I18nTemplateDialogProps {
   isOpen: boolean;
@@ -23,7 +24,7 @@ export function I18nTemplateDialog({
   const [authorGithub, setAuthorGithub] = useState("");
   const [metaError, setMetaError] = useState<string | null>(null);
 
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
     if (!languageName.trim() || !languageCode.trim()) {
       setMetaError(
         "Language Name and Language Code are required to download template.",
@@ -50,14 +51,7 @@ export function I18nTemplateDialog({
     try {
       const zipData = generateEmptyLanguageZip(meta);
       const blob = new Blob([zipData as BlobPart], { type: "application/zip" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `imify_locale_${meta.languageCode}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      await saveBlobFile(blob, `imify_locale_${meta.languageCode}.zip`);
 
       onSuccess?.();
       handleClose();

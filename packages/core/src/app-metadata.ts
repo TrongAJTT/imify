@@ -3,16 +3,18 @@ export function getAppMetadata(): {
   versionType: string
   cacheVersion: string
 } {
-  // Read from environment injected by the bundler (e.g. Plasmo or Next)
+  // Read from environment injected by the bundler (e.g. Plasmo, Next, or Vite define)
+  const hasProcessEnv =
+    typeof process !== "undefined" && typeof process.env !== "undefined"
   const version =
-    process.env.IMIFY_PUBLIC_VERSION ||
-    process.env.PLASMO_PUBLIC_VERSION ||
-    process.env.NEXT_PUBLIC_VERSION ||
+    (hasProcessEnv ? process.env.IMIFY_PUBLIC_VERSION : undefined) ||
+    (hasProcessEnv ? process.env.PLASMO_PUBLIC_VERSION : undefined) ||
+    (hasProcessEnv ? process.env.NEXT_PUBLIC_VERSION : undefined) ||
     "0.0.0"
   const versionType =
-    process.env.IMIFY_PUBLIC_VERSION_TYPE ||
-    process.env.PLASMO_PUBLIC_VERSION_TYPE ||
-    process.env.NEXT_PUBLIC_VERSION_TYPE ||
+    (hasProcessEnv ? process.env.IMIFY_PUBLIC_VERSION_TYPE : undefined) ||
+    (hasProcessEnv ? process.env.PLASMO_PUBLIC_VERSION_TYPE : undefined) ||
+    (hasProcessEnv ? process.env.NEXT_PUBLIC_VERSION_TYPE : undefined) ||
     "Invalid"
 
   let cacheVersion = version

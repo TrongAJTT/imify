@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useCallback, useMemo, useState } from "react";
+import { saveBlobFile } from "@imify/core/download-utils";
 import {
   Check,
   Copy,
@@ -70,15 +71,8 @@ export function RuntimeConsoleMonitor() {
   const handleExportRuntimeLogs = useCallback(() => {
     if (!logText) return;
     const blob = new Blob([logText], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
     const dateStr = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `imify-runtime-console-${dateStr}.log`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    void saveBlobFile(blob, `imify-runtime-console-${dateStr}.log`);
   }, [logText]);
 
   return (

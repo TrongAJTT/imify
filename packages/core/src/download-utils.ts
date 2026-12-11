@@ -60,3 +60,48 @@ export function blobToDownloadDataUrl(blob: Blob, format: OutputFormat): Promise
     reader.readAsDataURL(blob)
   })
 }
+
+export interface FileSaveAdapter {
+  saveBlob: (blob: Blob, filename: string) => Promise<boolean>
+}
+
+let activeFileSaveAdapter: FileSaveAdapter | null = null
+
+export function registerFileSaveAdapter(adapter: FileSaveAdapter | null): () => void {
+  activeFileSaveAdapter = adapter
+  return () => {
+    if (activeFileSaveAdapter === adapter) {
+      activeFileSaveAdapter = null
+    }
+  }
+}
+
+export function getFileSaveAdapter(): FileSaveAdapter | null {
+  return activeFileSaveAdapter
+}
+
+function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    const anchor = document.createElement("a")
+    anchor.href = objectUrl
+    anchor.download = filename
+    anchor.rel = "noopener noreferrer"
+    anchor.style.display = "none"
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 3000)
+  }
+}
+
+export async function saveBlobFile(blob: Blob, filename: string): Promise<void> {
+  if (activeFileSaveAdapter) {
+    const handled = await activeFileSaveAdapter.saveBlob(blob, filename)
+    if (handled) {
+      return
+    }
+  }
+  triggerBrowserBlobDownload(blob, filename)
+}

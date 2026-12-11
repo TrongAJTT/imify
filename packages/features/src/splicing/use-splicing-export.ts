@@ -8,7 +8,7 @@ import { StreamingPdfWriter } from "@imify/engine"
 import { APP_CONFIG } from "@imify/core/config"
 import { mapQuickExportToEngineConfig, SPLICING_NAMING_CONFIG } from "@imify/core"
 import type { ConversionProgressPayload } from "@imify/core/types"
-import { getCanonicalExtension } from "@imify/core/download-utils"
+import { getCanonicalExtension, saveBlobFile } from "@imify/core/download-utils"
 import { setWasmWorkerPoolSize, terminateWasmWorkerPool } from "@imify/engine/converter/wasm-worker-pool"
 import { exportSplicedImage, computeSplicingExportCanvasDimensions } from "./canvas-renderer"
 import { calculateLayout, calculateProcessedSize } from "./layout-engine"
@@ -20,17 +20,7 @@ import { useSplicingStore, resolveCanvasStyle, resolveImageStyle, resolveLayoutC
 export type SplicingExportMode = ExportSplitMode
 
 function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-
-  setTimeout(() => {
-    URL.revokeObjectURL(url)
-    a.remove()
-  }, 500)
+  void saveBlobFile(blob, filename)
 }
 
 async function createZipBlob(files: Array<{ name: string; blob: Blob }>): Promise<Blob> {

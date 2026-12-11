@@ -1,4 +1,4 @@
-import { getAppMetadata } from "@imify/core"
+import { getAppMetadata, saveBlobFile } from "@imify/core"
 import { DEV_MODE_FEATURES, getFeatureRawState, type DevModeFeatureId } from "./dev-mode-registry"
 import { useRuntimeLogStore } from "./runtime-log-collector"
 import type {
@@ -210,20 +210,12 @@ export { importDebugLog as importSystemDataPayload }
 export function downloadDebugLog(payload: DebugLogPayload): void {
   const json = JSON.stringify(payload, null, 2)
   const blob = new Blob([json], { type: "application/json" })
-  const url = URL.createObjectURL(blob)
   const dateStr = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")
 
   const isBackup = payload.metadata?.exportType === "backup"
   const prefix = isBackup ? "export-backup" : "imify-debug"
 
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = `${prefix}-${dateStr}.json`
-  document.body.appendChild(anchor)
-  anchor.click()
-  document.body.removeChild(anchor)
-
-  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  void saveBlobFile(blob, `${prefix}-${dateStr}.json`)
 }
 
 // ─── Import helper ───────────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from "react"
+import { saveBlobFile } from "@imify/core/download-utils"
 import { type InspectorResult } from "./types"
 import { BasicInfoCard } from "./basic-info-card"
 import { ColorInspectorCard } from "./color-inspector-card"
@@ -29,13 +30,8 @@ export function InspectorWorkspace({ result, bitmap, imageUrl, file, onOptimizeN
       const ext = result.basic.format.toLowerCase()
       const outType = ext === "png" ? "image/png" : "image/jpeg"
       const blob = await canvas.convertToBlob({ type: outType, quality: 0.95 })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
       const nameWithoutExt = result.basic.fileName.replace(/\.[^.]+$/, "")
-      a.href = url
-      a.download = `${nameWithoutExt}_clean.${ext === "png" ? "png" : "jpg"}`
-      a.click()
-      URL.revokeObjectURL(url)
+      await saveBlobFile(blob, `${nameWithoutExt}_clean.${ext === "png" ? "png" : "jpg"}`)
     } finally {
       setIsNuking(false)
     }

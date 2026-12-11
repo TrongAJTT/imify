@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { saveBlobFile } from "@imify/core/download-utils";
+import { openExternalUrl } from "../shared/workspace-navigation";
 import { parseQrString, formatICalDateForDisplay, formatICalTrigger } from "./qr-parser";
 import { Button, Tooltip } from "@imify/ui";
 import { toast } from "@imify/stores";
@@ -24,6 +26,19 @@ import {
   FileText,
   Bell,
 } from "lucide-react";
+
+/**
+ * Wrapper so legacy `window.open(url, target, features)` call sites share the
+ * platform external-opener seam (desktop opens via the OS browser).
+ */
+function openExternalTarget(
+  url: string,
+  _legacyTarget?: string,
+  _legacyFeatures?: string,
+): void {
+  openExternalUrl(url);
+}
+
 
 // ---------------------------------------------------------------------------
 // Small reusable field row for structured QR data display
@@ -127,7 +142,7 @@ export function QrActionsPanel({
           .then(() => {
             toast.success(t("sidebar.copiedUrl"), t("sidebar.redirectingUrlVoid"));
             setTimeout(() => {
-              window.open(
+              openExternalTarget(
                 "https://www.urlvoid.com/",
                 "_blank",
                 "noopener,noreferrer",
@@ -143,7 +158,7 @@ export function QrActionsPanel({
         <div className={`flex flex-col gap-2 mt-1 ${className || ""}`}>
           <Button
             onClick={() =>
-              window.open(cleanUrl, "_blank", "noopener,noreferrer")
+              openExternalTarget(cleanUrl, "_blank", "noopener,noreferrer")
             }
             className={`w-full flex items-center justify-center gap-1.5 ${buttonSizeClassName}`}
           >
@@ -190,7 +205,7 @@ export function QrActionsPanel({
           )}
           <Button
             onClick={() =>
-              window.open(
+              openExternalTarget(
                 `mailto:${email.to}?subject=${encodeURIComponent(email.subject || "")}&body=${encodeURIComponent(email.body || "")}`,
               )
             }
@@ -220,7 +235,7 @@ export function QrActionsPanel({
           </div>
           <Button
             onClick={() =>
-              window.open(
+              openExternalTarget(
                 `sms:${sms.phone}?body=${encodeURIComponent(sms.message || "")}`,
               )
             }
@@ -242,7 +257,7 @@ export function QrActionsPanel({
         <div className={`flex flex-col gap-2 mt-1 ${className || ""}`}>
           <FieldRow label={t("sidebar.fields.phone")} value={num} />
           <Button
-            onClick={() => window.open(`tel:${num}`)}
+            onClick={() => openExternalTarget(`tel:${num}`)}
             className={`w-full flex items-center justify-center gap-1.5 ${buttonSizeClassName}`}
           >
             <Phone size={14} />
@@ -334,7 +349,7 @@ export function QrActionsPanel({
                 icon={<Phone size={14} />}
                 label={t("sidebar.fields.phoneMobile")}
                 value={vcard.phoneMobile}
-                onClick={() => window.open(`tel:${vcard.phoneMobile}`)}
+                onClick={() => openExternalTarget(`tel:${vcard.phoneMobile}`)}
               />
             )}
             {vcard.phoneWork && (
@@ -342,7 +357,7 @@ export function QrActionsPanel({
                 icon={<Phone size={14} />}
                 label={t("sidebar.fields.phoneWork")}
                 value={vcard.phoneWork}
-                onClick={() => window.open(`tel:${vcard.phoneWork}`)}
+                onClick={() => openExternalTarget(`tel:${vcard.phoneWork}`)}
               />
             )}
             {vcard.phoneHome && (
@@ -350,7 +365,7 @@ export function QrActionsPanel({
                 icon={<Phone size={14} />}
                 label={t("sidebar.fields.phoneHome")}
                 value={vcard.phoneHome}
-                onClick={() => window.open(`tel:${vcard.phoneHome}`)}
+                onClick={() => openExternalTarget(`tel:${vcard.phoneHome}`)}
               />
             )}
             {vcard.phoneFax && (
@@ -365,7 +380,7 @@ export function QrActionsPanel({
                 icon={<Mail size={14} />}
                 label={t("sidebar.fields.email")}
                 value={vcard.email}
-                onClick={() => window.open(`mailto:${vcard.email}`)}
+                onClick={() => openExternalTarget(`mailto:${vcard.email}`)}
               />
             )}
             {vcard.url && (
@@ -373,7 +388,11 @@ export function QrActionsPanel({
                 icon={<ExternalLink size={14} />}
                 label={t("sidebar.fields.url")}
                 value={vcard.url}
-                onClick={() => window.open(vcard.url, "_blank")}
+                onClick={() => {
+                  if (vcard.url) {
+                    openExternalTarget(vcard.url);
+                  }
+                }}
               />
             )}
             {vcard.address && (
@@ -394,7 +413,7 @@ export function QrActionsPanel({
           <div className="flex flex-col gap-1.5 pt-1">
             {vcard.phoneMobile && (
               <Button
-                onClick={() => window.open(`tel:${vcard.phoneMobile}`)}
+                onClick={() => openExternalTarget(`tel:${vcard.phoneMobile}`)}
                 className={`w-full flex items-center justify-center gap-1.5 ${buttonSizeClassName}`}
               >
                 <Phone size={14} />
@@ -403,7 +422,7 @@ export function QrActionsPanel({
             )}
             {vcard.email && (
               <Button
-                onClick={() => window.open(`mailto:${vcard.email}`)}
+                onClick={() => openExternalTarget(`mailto:${vcard.email}`)}
                 className={`w-full flex items-center justify-center gap-1.5 ${buttonSizeClassName}`}
               >
                 <Mail size={14} />
@@ -496,7 +515,11 @@ export function QrActionsPanel({
               icon={<ExternalLink size={14} />}
               label={t("sidebar.fields.url")}
               value={ev.url}
-              onClick={() => window.open(ev.url, "_blank")}
+              onClick={() => {
+                  if (ev.url) {
+                    openExternalTarget(ev.url);
+                  }
+                }}
             />
           )}
           <div className="flex flex-col gap-1.5 pt-1">
@@ -505,12 +528,7 @@ export function QrActionsPanel({
                 const blob = new Blob([raw], {
                   type: "text/calendar;charset=utf-8",
                 });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `${ev.title || "event"}.ics`;
-                a.click();
-                URL.revokeObjectURL(url);
+                void saveBlobFile(blob, `${ev.title || "event"}.ics`);
               }}
               className={`w-full flex items-center justify-center gap-1.5 ${buttonSizeClassName}`}
             >
@@ -520,7 +538,11 @@ export function QrActionsPanel({
             {ev.url && (
               <Button
                 variant="secondary"
-                onClick={() => window.open(ev.url, "_blank")}
+                onClick={() => {
+                  if (ev.url) {
+                    openExternalTarget(ev.url);
+                  }
+                }}
                 className={`w-full flex items-center justify-center gap-1.5 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 ${buttonSizeClassName}`}
               >
                 <ExternalLink size={14} />
@@ -540,7 +562,7 @@ export function QrActionsPanel({
       const meta = PLATFORM_META[msg.platform] ?? PLATFORM_META["whatsapp"];
 
       const openLink = () => {
-        window.open(parsed.raw, "_blank", "noopener,noreferrer");
+        openExternalTarget(parsed.raw, "_blank", "noopener,noreferrer");
       };
 
       return (

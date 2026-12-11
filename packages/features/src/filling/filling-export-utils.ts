@@ -1,3 +1,4 @@
+import { saveBlobFile } from "@imify/core/download-utils"
 import { clampQuality } from "@imify/core/image-utils"
 import { buildJxlEncodeOptions } from "@imify/core/jxl-options"
 import type { FillRuntimeItem } from "@imify/features/filling/fill/runtime-items"
@@ -163,14 +164,7 @@ export async function exportFilledTemplate(options: ExportFilledTemplateOptions)
 }
 
 function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  void saveBlobFile(blob, filename)
 }
 
 async function loadAllImagesAsBitmaps(states: LayerFillState[], onProgress?: (completed: number, total: number) => void): Promise<Map<string, ImageBitmap>> {

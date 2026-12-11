@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { saveBlobFile } from "@imify/core/download-utils";
 import {
   Search,
   Trash2,
@@ -179,12 +180,7 @@ export function LocalStorageManager() {
     const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: "application/json",
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `imify-localstorage-export.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveBlobFile(blob, "imify-localstorage-export.json");
   };
 
   // Import JSON file

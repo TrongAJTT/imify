@@ -8,6 +8,7 @@ import React, {
   type ReactNode,
 } from "react";
 import { Download, Grid, Monitor, Trash2 } from "lucide-react";
+import { saveBlobFile } from "@imify/core/download-utils";
 import type {
   DiffAlignAnchor,
   DiffAlignMode,
@@ -381,12 +382,7 @@ export function SharedDiffcheckerPage({
         });
 
         if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `imify-diff-${exportMode}-${Date.now()}.png`;
-        a.click();
-        URL.revokeObjectURL(url);
+        await saveBlobFile(blob, `imify-diff-${exportMode}-${Date.now()}.png`);
       } catch (err) {
         console.error("Export failed:", err);
       } finally {
