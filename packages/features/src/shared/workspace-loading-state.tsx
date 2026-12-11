@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { APP_ROUTES } from "@imify/core";
+import { navigateToWorkspaceRoute } from "./workspace-navigation";
 import { useTranslation } from "@imify/i18n";
 import { WorkspaceLoadingStateView } from "@imify/ui";
 
@@ -37,7 +38,7 @@ export function WorkspaceLoadingState({
 
   const handleGoToRecovery = () => {
     if (typeof window !== "undefined") {
-      window.location.href = APP_ROUTES.RECOVERY;
+      navigateToWorkspaceRoute(APP_ROUTES.RECOVERY);
     }
   };
 

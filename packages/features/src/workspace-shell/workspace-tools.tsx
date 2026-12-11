@@ -52,6 +52,8 @@ export interface WorkspaceToolDefinition {
   extTabId?: WorkspacePrimaryToolId;
   showOnWebToolsMenu?: boolean;
   showOnExtSidebar?: boolean;
+  /** Available as a top-level tool in the Tauri desktop app shell. */
+  showOnDesktopSidebar?: boolean;
 }
 
 export const PRESET_RECENT_ENTRY_TOOL_IDS = [
@@ -87,6 +89,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "single",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "batch-processor",
@@ -97,6 +100,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "batch",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "splicing",
@@ -107,6 +111,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "splicing",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "splitter",
@@ -117,6 +122,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "splitter",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "filling",
@@ -127,6 +133,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "filling",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "collage-maker",
@@ -136,6 +143,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     iconColorClassName: "text-amber-500",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "pattern-generator",
@@ -146,6 +154,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "pattern",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "diffchecker",
@@ -156,6 +165,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "diffchecker",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "inspector",
@@ -166,6 +176,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "inspector",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "pdf-studio",
@@ -176,6 +187,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "pdf-studio",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "context-menu",
@@ -205,6 +217,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "background-remover",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "upscaler",
@@ -215,6 +228,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "upscaler",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "qr-generator",
@@ -225,6 +239,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "qr-generator",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
   {
     id: "qr-reader",
@@ -235,6 +250,7 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     extTabId: "qr-reader",
     showOnWebToolsMenu: true,
     showOnExtSidebar: true,
+    showOnDesktopSidebar: true,
   },
 ];
 
@@ -427,6 +443,41 @@ export function getExtensionSidebarToolGroups(lng?: string): Array<{
           label,
           tabId: tool.extTabId as WorkspacePrimaryToolId,
         };
+      }),
+    };
+  }).filter((group) => group.items.length > 0);
+}
+
+/**
+ * Tool groups for the Tauri desktop app sidebar. Tool ids double as the
+ * desktop tab ids (no route-based navigation on desktop).
+ */
+export function getDesktopSidebarToolGroups(lng?: string): Array<{
+  title: string;
+  items: Array<{ id: string; label: string }>;
+}> {
+  return WORKSPACE_TOOL_CATEGORIES.map((category) => {
+    const categoryLabelKey = getCategoryIdKey(category.id);
+    const title = i18n.isInitialized
+      ? i18n.t(`workspace:${categoryLabelKey}`, {
+          lng,
+          defaultValue: category.label,
+        })
+      : category.label;
+
+    return {
+      title,
+      items: WORKSPACE_TOOLS.filter(
+        (tool) => tool.categoryId === category.id && tool.showOnDesktopSidebar,
+      ).map((tool) => {
+        const toolLabelKey = getToolIdKey(tool.id);
+        const label = i18n.isInitialized
+          ? i18n.t(`workspace:${toolLabelKey}`, {
+              lng,
+              defaultValue: tool.label,
+            })
+          : tool.label;
+        return { id: tool.id, label };
       }),
     };
   }).filter((group) => group.items.length > 0);

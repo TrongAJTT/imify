@@ -1,29 +1,38 @@
-import { useMemo } from "react"
+import { useMemo } from "react";
 
-import { useFillingStore } from "@imify/stores/stores/filling-store"
-import { SymmetricSidebar } from "@imify/features/filling/symmetric-generator/sidebar"
-import { GridDesignSidebar } from "@imify/features/filling/grid-designer/sidebar"
-import { ManualEditorSidebar } from "@imify/features/filling/edit/sidebar"
-import { useEditorContextSafe } from "@/options/components/filling/editor-context"
-import { SidebarPanel } from "@imify/ui"
-import { FillingInfoPanel } from "@/options/components/filling/template-info-accordion"
-import { FillSidebar } from "@imify/features/filling/fill/sidebar"
+import { useFillingStore } from "@imify/stores/stores/filling-store";
+import { SymmetricSidebar } from "./symmetric-generator/sidebar";
+import { GridDesignSidebar } from "./grid-designer/sidebar";
+import { ManualEditorSidebar } from "./edit/sidebar";
+import { useEditorContextSafe } from "./editor-context";
+import { SidebarPanel } from "@imify/ui";
+import { FillingInfoPanel } from "./filling-info-panel";
+import { FillSidebar } from "./fill/sidebar";
 
 interface FillingSidebarPanelProps {
-  enableWideSidebarGrid?: boolean
+  enableWideSidebarGrid?: boolean;
 }
 
-export function FillingSidebarPanel({ enableWideSidebarGrid = false }: FillingSidebarPanelProps) {
-  const fillingStep = useFillingStore((s) => s.fillingStep)
-  const templates = useFillingStore((s) => s.templates)
-  const editingTemplateId = useFillingStore((s) => s.editingTemplateId)
-  const activeTemplateId = useFillingStore((s) => s.activeTemplateId)
-  const editorCtx = useEditorContextSafe()
+/**
+ * Right configuration sidebar for the tab-based filling flow. Renders the
+ * step-specific sidebar (overview info / fill / manual editor / symmetric /
+ * grid design) based on the filling store step machine.
+ */
+export function FillingSidebarPanel({
+  enableWideSidebarGrid = false,
+}: FillingSidebarPanelProps) {
+  const fillingStep = useFillingStore((s) => s.fillingStep);
+  const templates = useFillingStore((s) => s.templates);
+  const editingTemplateId = useFillingStore((s) => s.editingTemplateId);
+  const activeTemplateId = useFillingStore((s) => s.activeTemplateId);
+  const editorCtx = useEditorContextSafe();
 
   const activeTemplate = useMemo(
-    () => templates.find((t) => t.id === (editingTemplateId ?? activeTemplateId)) ?? null,
-    [templates, editingTemplateId, activeTemplateId]
-  )
+    () =>
+      templates.find((t) => t.id === (editingTemplateId ?? activeTemplateId)) ??
+      null,
+    [templates, editingTemplateId, activeTemplateId],
+  );
 
   if (fillingStep === "select") {
     return (
@@ -32,15 +41,18 @@ export function FillingSidebarPanel({ enableWideSidebarGrid = false }: FillingSi
           <FillingInfoPanel />
         </SidebarPanel>
       </div>
-    )
+    );
   }
 
   if (fillingStep === "fill" && activeTemplate) {
     return (
       <div className="flex flex-col gap-1">
-        <FillSidebar template={activeTemplate} enableWideSidebarGrid={enableWideSidebarGrid} />
+        <FillSidebar
+          template={activeTemplate}
+          enableWideSidebarGrid={enableWideSidebarGrid}
+        />
       </div>
-    )
+    );
   }
 
   if (fillingStep === "create_manual" && activeTemplate && editorCtx) {
@@ -65,9 +77,8 @@ export function FillingSidebarPanel({ enableWideSidebarGrid = false }: FillingSi
           onClearSelection={editorCtx.clearSelectedLayers}
           enableWideSidebarGrid={enableWideSidebarGrid}
         />
-
       </div>
-    )
+    );
   }
 
   return (
@@ -81,5 +92,5 @@ export function FillingSidebarPanel({ enableWideSidebarGrid = false }: FillingSi
         )}
       </SidebarPanel>
     </div>
-  )
+  );
 }

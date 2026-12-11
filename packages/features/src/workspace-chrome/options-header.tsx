@@ -26,6 +26,7 @@ import {
 import { useIsDesktopLayout } from "./desktop-layout";
 import { GithubStarDonate, useGithubStars } from "./github-star-donate";
 import { IMIFY_LINKS } from "@imify/core";
+import { openExternalUrl } from "../shared/workspace-navigation";
 
 export interface WorkspaceHeaderNavItem {
   id?: string;
@@ -378,13 +379,7 @@ export function WorkspaceOptionsHeader({
             {/* Donate Button */}
             {isExtension ? (
               <TitleBarButton
-                onClick={() =>
-                  window.open(
-                    IMIFY_LINKS.sponsor,
-                    "_blank",
-                    "noopener,noreferrer",
-                  )
-                }
+                onClick={() => openExternalUrl(IMIFY_LINKS.sponsor)}
                 tooltipText={t("header.tooltips.donate")}
                 isDonate
                 label={undefined}
@@ -608,7 +603,7 @@ export function WorkspaceOptionsHeader({
                     fill="currentColor"
                     className="text-amber-400 dark:text-amber-500 fill-amber-400 dark:fill-amber-500 shrink-0"
                   />
-                  <span>{t("header.menu.github", { count: stars })}</span>
+                  <span>{t("header.menu.github", { count: Number(stars) })}</span>
                 </a>
 
                 <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />

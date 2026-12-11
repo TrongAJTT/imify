@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { LayerGroup, VectorLayer } from "@imify/features/filling/types"
-import { useFillingStore } from "@imify/stores/stores/filling-store"
-import { useWorkspaceHeaderStore } from "@imify/stores/stores/workspace-header-store"
-import { templateStorage } from "@imify/features/filling/template-storage"
-import { SymmetricWorkspace } from "@imify/features/filling/symmetric-generator/workspace"
-import { GridDesignWorkspace } from "@imify/features/filling/grid-designer/workspace"
-import { useEditorContext } from "@/options/components/filling/editor-context"
-import { FillingBreadcrumb } from "@/options/components/filling/breadcrumb"
-import { TemplateList } from "@/options/components/filling/template-list"
-import { ManualEditorWorkspaceWrapper } from "@/options/components/filling/manual-editor-workspace-wrapper"
-import { FillWorkspace } from "@imify/features/filling/fill/workspace"
+import type { LayerGroup, VectorLayer } from "./types";
+import { useFillingStore } from "@imify/stores/stores/filling-store";
+import { useWorkspaceHeaderStore } from "@imify/stores/stores/workspace-header-store";
+import { templateStorage } from "./template-storage";
+import { SymmetricWorkspace } from "./symmetric-generator/workspace";
+import { GridDesignWorkspace } from "./grid-designer/workspace";
+import { useEditorContext } from "./editor-context";
+import { FillingBreadcrumb } from "./filling-breadcrumb";
+import { FillingTemplateList } from "./filling-template-list";
+import { ManualEditorWorkspace } from "./edit/workspace";
+import { FillWorkspace } from "./fill/workspace";
 
-function synchronizeGroupsWithLayers(groups: LayerGroup[], layers: VectorLayer[]): LayerGroup[] {
+function synchronizeGroupsWithLayers(
+  groups: LayerGroup[],
+  layers: VectorLayer[],
+): LayerGroup[] {
   const layerIdsByGroup = new Map<string, string[]>()
 
   for (const layer of layers) {
@@ -34,6 +37,12 @@ function synchronizeGroupsWithLayers(groups: LayerGroup[], layers: VectorLayer[]
     .filter((group) => group.layerIds.length > 0)
 }
 
+/**
+ * Tab-based (non-routed) Image Filling flow: template list → manual editor /
+ * grid designer / symmetric generator → fill workspace. Driven entirely by the
+ * filling store step machine, so it works in shells without URL routing
+ * (extension options page, desktop app).
+ */
 export function FillingTab() {
   const fillingStep = useFillingStore((s) => s.fillingStep)
   const templatesLoaded = useFillingStore((s) => s.templatesLoaded)
@@ -75,7 +84,6 @@ export function FillingTab() {
   } =
     useEditorContext()
 
-
   const loadTemplates = useCallback(async () => {
     const all = await templateStorage.getAll()
     setTemplates(all)
@@ -89,61 +97,69 @@ export function FillingTab() {
 
   const activeTemplate = useMemo(
     () => templates.find((t) => t.id === (editingTemplateId ?? activeTemplateId)) ?? null,
-    [templates, editingTemplateId, activeTemplateId]
+    [templates, editingTemplateId, activeTemplateId],
   )
 
-  const handleSaveTemplate = useCallback(async (destination: "fill" | "list") => {
-    if (!activeTemplate || fillingStep !== "create_manual" || isSavingTemplate) {
-      return
-    }
-
-    setIsSavingTemplate(true)
-
-    try {
-      const normalizedGroups = synchronizeGroupsWithLayers(editorGroups, editorLayers)
-
-      const updatedTemplate = {
-        ...activeTemplate,
-        canvasWidth,
-        canvasHeight,
-        layers: editorLayers,
-        textLayers: editorTextLayers,
-        groups: normalizedGroups,
-        updatedAt: Date.now(),
-      }
-
-      await templateStorage.save(updatedTemplate)
-      updateTemplate(updatedTemplate)
-      if (destination === "list") {
-        navigateToSelect()
+  const handleSaveTemplate = useCallback(
+    async (destination: "fill" | "list") => {
+      if (!activeTemplate || fillingStep !== "create_manual" || isSavingTemplate) {
         return
       }
-      setFillingStep("fill")
-      setActiveTemplateId(updatedTemplate.id)
-      setEditingTemplateId(null)
-    } finally {
-      setIsSavingTemplate(false)
-    }
-  }, [
-    activeTemplate,
-    canvasHeight,
-    canvasWidth,
-    editorGroups,
-    editorLayers,
-    editorTextLayers,
-    fillingStep,
-    isSavingTemplate,
-    setActiveTemplateId,
-    setEditingTemplateId,
-    setFillingStep,
-    navigateToSelect,
-    updateTemplate,
-  ])
+
+      setIsSavingTemplate(true)
+
+      try {
+        const normalizedGroups = synchronizeGroupsWithLayers(
+          editorGroups,
+          editorLayers,
+        )
+
+        const updatedTemplate = {
+          ...activeTemplate,
+          canvasWidth,
+          canvasHeight,
+          layers: editorLayers,
+          textLayers: editorTextLayers,
+          groups: normalizedGroups,
+          updatedAt: Date.now(),
+        }
+
+        await templateStorage.save(updatedTemplate)
+        updateTemplate(updatedTemplate)
+        if (destination === "list") {
+          navigateToSelect()
+          return
+        }
+        setFillingStep("fill")
+        setActiveTemplateId(updatedTemplate.id)
+        setEditingTemplateId(null)
+      } finally {
+        setIsSavingTemplate(false)
+      }
+    },
+    [
+      activeTemplate,
+      canvasHeight,
+      canvasWidth,
+      editorGroups,
+      editorLayers,
+      editorTextLayers,
+      fillingStep,
+      isSavingTemplate,
+      setActiveTemplateId,
+      setEditingTemplateId,
+      setFillingStep,
+      navigateToSelect,
+      updateTemplate,
+    ],
+  )
 
   useEffect(() => {
     if (
       activeTemplate &&
-      (fillingStep === "create_manual" || fillingStep === "create_symmetric" || fillingStep === "create_grid_design")
+      (fillingStep === "create_manual" ||
+        fillingStep === "create_symmetric" ||
+        fillingStep === "create_grid_design")
     ) {
       setEditorLayers(activeTemplate.layers)
       setEditorTextLayers(activeTemplate.textLayers ?? [])
@@ -169,11 +185,19 @@ export function FillingTab() {
       return
     }
 
-    const validIds = selectedLayerIds.filter((id) => editorLayers.some((layer) => layer.id === id))
+    const validIds = selectedLayerIds.filter((id) =>
+      editorLayers.some((layer) => layer.id === id),
+    )
     if (validIds.length !== selectedLayerIds.length) {
       setSelectedLayerIds(validIds)
     }
-  }, [editorLayers, selectedLayerId, selectedLayerIds, setSelectedLayerId, setSelectedLayerIds])
+  }, [
+    editorLayers,
+    selectedLayerId,
+    selectedLayerIds,
+    setSelectedLayerId,
+    setSelectedLayerIds,
+  ])
 
   useEffect(() => {
     setHeaderSection("Image Filling")
@@ -187,12 +211,10 @@ export function FillingTab() {
 
   return (
     <div className="p-0">
-      {fillingStep === "select" && (
-        <TemplateList onRefresh={loadTemplates} />
-      )}
+      {fillingStep === "select" && <FillingTemplateList onRefresh={loadTemplates} />}
 
       {fillingStep === "create_manual" && activeTemplate && (
-        <ManualEditorWorkspaceWrapper
+        <ManualEditorWorkspace
           canvasWidth={canvasWidth}
           canvasHeight={canvasHeight}
           groups={editorGroups}
@@ -212,9 +234,7 @@ export function FillingTab() {
           onSaveTemplate={handleSaveTemplate}
           isSavingTemplate={isSavingTemplate}
         />
-
       )}
-
 
       {fillingStep === "create_symmetric" && activeTemplate && (
         <SymmetricWorkspace

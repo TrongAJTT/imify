@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useMemo, useRef, useState } from "react"
+import { openExternalUrl } from "../shared/workspace-navigation"
 import { getAppMetadata } from "@imify/core/app-metadata"
 import { deferredStorage } from "@imify/core/storage-adapter"
 import { isTauriDesktop } from "@imify/core/browser-detection"
@@ -440,7 +441,7 @@ export function WhatsNewUpdateNotificationGate() {
     }
 
     if (isTauriDesktop()) {
-      window.open(IMIFY_LINKS.githubLatestRelease, "_blank")
+      openExternalUrl(IMIFY_LINKS.githubLatestRelease)
       return
     }
 

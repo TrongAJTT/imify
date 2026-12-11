@@ -68,6 +68,15 @@ export function SplicingLandingPage() {
   const performancePreferences = usePerformancePreferences();
   const router = useRouter();
   const presets = useSplicingPresetStore((state) => state.presets);
+  const {
+    ensureDefaultPreset,
+    setPresetViewMode,
+    applyPreset,
+    saveCurrentPreset,
+    updatePresetMeta,
+    deletePreset,
+    togglePinPreset,
+  } = useSplicingPresetStore();
   const isRehydrated = useStoreHydration(useSplicingPresetStore);
   const previewQualityHandlerRef = useRef<((next: number) => void) | null>(
     null,

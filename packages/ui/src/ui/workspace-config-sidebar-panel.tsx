@@ -33,7 +33,7 @@ import {
   type ReorderMenuPopoverItem,
 } from "./reorder-menu-popover";
 import { SidebarPanel } from "./sidebar-panel";
-import { useTranslation } from "@imify/i18n/index";
+import { useTranslation } from "@imify/i18n";
 
 export interface WorkspaceConfigSidebarItem {
   id: string;

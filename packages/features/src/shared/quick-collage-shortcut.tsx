@@ -3,6 +3,7 @@ import { LayoutGrid } from "lucide-react";
 import { Button, EmptyDropCard } from "@imify/ui";
 import { useTranslation } from "@imify/i18n";
 import { APP_ROUTES } from "@imify/core/routes";
+import { navigateToWorkspaceRoute } from "./workspace-navigation";
 
 const urlRoute: string = APP_ROUTES.COLLAGE_MAKER;
 
@@ -28,7 +29,7 @@ export function QuickCollageButton({
       onClick();
       return;
     }
-    window.location.href = urlRoute;
+    navigateToWorkspaceRoute(urlRoute);
   };
 
   return (
@@ -64,7 +65,7 @@ export function QuickCollageEmptyCard({
       onClick();
       return;
     }
-    window.location.href = urlRoute;
+    navigateToWorkspaceRoute(urlRoute);
   };
 
   return (
