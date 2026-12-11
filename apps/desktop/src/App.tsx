@@ -6,10 +6,9 @@ import React, {
   useState,
 } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { bootstrapDesktopEngine } from "./adapters/desktop-engine-adapter";
 import { installDesktopNavigationAdapter } from "./adapters/desktop-navigation-adapter";
 import { installDesktopSaveAdapter } from "./adapters/desktop-save-adapter";
-import { initI18n, useTranslation } from "@imify/i18n";
+import { useTranslation } from "@imify/i18n";
 import {
   AboutDialog,
   AssetManagementDialog,
@@ -204,8 +203,6 @@ export function App() {
   );
 
   useEffect(() => {
-    bootstrapDesktopEngine();
-    initI18n();
     setIsReady(true);
   }, []);
 
