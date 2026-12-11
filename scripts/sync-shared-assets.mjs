@@ -9,6 +9,7 @@ const sourceDir = path.resolve(__dirname, "../assets")
 const targets = [
   path.resolve(__dirname, "../apps/extension/assets"),
   path.resolve(__dirname, "../apps/web/public/assets"),
+  path.resolve(__dirname, "../apps/desktop/public/assets"),
 ]
 
 async function ensureDir(dirPath) {
@@ -63,6 +64,13 @@ async function syncSharedAssets() {
   // Write version.json into generated public & extension output targets
   await fs.writeFile(path.resolve(__dirname, "../apps/web/public/version.json"), versionJsonContent, "utf-8")
   await fs.writeFile(path.resolve(__dirname, "../apps/extension/assets/version.json"), versionJsonContent, "utf-8")
+  await fs.writeFile(path.resolve(__dirname, "../apps/desktop/public/version.json"), versionJsonContent, "utf-8")
+
+  // Sync desktop build icon for Wails v3 packaging on clean clones
+  const desktopBuildIconPath = path.resolve(__dirname, "../apps/desktop/build/appicon.png")
+  await ensureDir(path.dirname(desktopBuildIconPath))
+  await fs.copyFile(path.join(sourceDir, "icon.png"), desktopBuildIconPath)
+
   console.log(`[sync-shared-assets] Synced version.json (v${versionData.version} - ${versionData.versionType})`)
 }
 

@@ -20,7 +20,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(__dirname, "..")
 
 const srcDir = path.join(root, "packages/i18n/src/locales")
-const destDir = path.join(root, "apps/web/public/locales")
+const destDirs = [
+  path.join(root, "apps/web/public/locales"),
+  path.join(root, "apps/desktop/public/locales"),
+]
 
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true })
@@ -44,5 +47,9 @@ import { updateLocaleStats } from "./update-locale-stats.mjs"
 // Update locale stats before syncing
 updateLocaleStats()
 
-const count = copyDir(srcDir, destDir)
-console.log(`[sync-locales] Synced ${count} locale files → ${destDir}`)
+let totalCount = 0
+for (const destDir of destDirs) {
+  totalCount += copyDir(srcDir, destDir)
+  console.log(`[sync-locales] Synced locale files → ${destDir}`)
+}
+console.log(`[sync-locales] Synced ${totalCount} locale files in total`)

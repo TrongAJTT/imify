@@ -1,0 +1,9 @@
+dist/
+public/
+bin/
+.task/
+build/appicon.png
+build/windows/icon.ico
+build/linux/appimage/
+build/linux/*.desktop
+*.syso

@@ -2,7 +2,7 @@
 
 This document gives a high-level architecture view of the repository, with three main application branches:
 
-- `apps/desktop` (Tauri v2 native desktop app for Linux & Windows)
+- `apps/desktop` (Wails v3 native desktop app for Linux & Windows)
 - `apps/web` (Next.js web app)
 - `apps/extension` (Plasmo browser extension)
 
@@ -21,7 +21,7 @@ flowchart TD
   ROOT --> ASSETS[assets]
   ROOT --> SCRIPTS[scripts]
 
-  APPS --> DESKTOP[apps desktop - Tauri v2]
+  APPS --> DESKTOP[apps desktop - Wails v3]
   APPS --> WEB[apps web]
   APPS --> EXT[apps extension]
 

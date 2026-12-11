@@ -1,23 +1,22 @@
 # Desktop Platform Guide (`apps/desktop`)
 
-> Native Desktop implementation of Imify built with **Tauri v2**, targeting **Linux** and **Windows** with a **Portable-First** philosophy.
+> Native Desktop implementation of Imify built with **Wails v3**, targeting **Linux** and **Windows** with a **Portable-First** philosophy.
 
 ---
 
 ## 🏛️ Architecture Overview
 
-The desktop app wraps the shared `@imify/features` workspace shell inside a lightweight native web runtime:
-- **Linux**: WebKitGTK wrapper packaged as a standalone **AppImage**.
-- **Windows**: Microsoft Edge WebView2 wrapper packaged as a **True Portable ZIP**.
+The desktop app wraps the shared `@imify/features` workspace shell inside a lightweight Go + native WebView shell:
+- **Linux**: GTK4 + WebKitGTK 6.0 wrapper packaged as a standalone binary or **AppImage**.
+- **Windows**: Microsoft Edge WebView2 wrapper compiled with `CGO_ENABLED=0` as a **True Portable Executable / ZIP**.
 
 ```mermaid
 flowchart TD
-  APP["apps/desktop"] --> RUST["src-tauri (Rust Native Core)"]
+  APP["apps/desktop"] --> GO["Go Shell (main.go + bridge_service.go)"]
   APP --> VITE["src/ (React Frontend Shell)"]
 
-  RUST --> PLUG_DIALOG["@tauri-apps/plugin-dialog (Native Save/Open Dialog)"]
-  RUST --> PLUG_FS["@tauri-apps/plugin-fs (Direct File I/O)"]
-  RUST --> PLUG_OPENER["@tauri-apps/plugin-opener (System Default Browser)"]
+  GO --> DIALOG["BridgeService.SaveFileBase64 (Native Save Dialog + Direct File Write)"]
+  GO --> OPENER["BridgeService.OpenExternalURL (System Default Browser)"]
 
   VITE --> SHARED_FEATURES["@imify/features (All Tool Workspaces)"]
   VITE --> SHARED_ENGINE["@imify/engine (WASM Codec Pipelines)"]
@@ -31,20 +30,21 @@ flowchart TD
 
 ### 🪟 Windows True Portable
 On Windows, WebView2 by default writes user profile data to `%LOCALAPPDATA%`.  
-Imify Desktop overrides this in `src-tauri/src/main.rs`:
-```rust
-let portable_data_dir = exe_dir.join("data");
-let webview_dir = portable_data_dir.join("webview");
-env::set_var("WEBVIEW2_USER_DATA_FOLDER", webview_dir);
+Imify Desktop overrides this in `apps/desktop/main.go` via `application.WindowsOptions`:
+```go
+webviewDir := filepath.Join(filepath.Dir(exePath), "data", "webview")
+Windows: application.WindowsOptions{
+    WebviewUserDataPath: resolvePortableWindowsWebviewPath(),
+}
 ```
 - **100% Isolated**: All presets, localStorage, indexedDB, and cache are contained inside the `data/` folder next to `Imify.exe`.
 - **Zero Host Leftovers**: Running from a USB drive leaves no cache files or registry traces on the host machine.
 
-### 🐧 Linux AppImage
+### 🐧 Linux AppImage / Binary
 Packaged as a single executable file:
 ```bash
-chmod +x Imify_2.3.3_amd64.AppImage
-./Imify_2.3.3_amd64.AppImage
+chmod +x Imify.AppImage
+./Imify.AppImage
 ```
 Configurations follow the standard XDG base directory specification (`~/.config/imify/`).
 
@@ -63,11 +63,13 @@ Configurations follow the standard XDG base directory specification (`~/.config/
 
 ### Prerequisites
 - Node.js >= 18 and `pnpm`
-- [Rust & Cargo](https://www.rust-lang.org/tools/install)
-- Linux build dependencies (for AppImage on Linux):
+- [Go](https://go.dev/dl/) (>= 1.26) & [Wails v3 CLI](https://v3.wails.io/) (`wails3`)
+- Linux build dependencies (GTK4 + WebKitGTK 6.0):
   ```bash
+  # Fedora:
+  sudo dnf install gcc-c++ pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel
   # Debian / Ubuntu:
-  sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev
+  sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
   ```
 
 ### Commands
@@ -76,9 +78,12 @@ Configurations follow the standard XDG base directory specification (`~/.config/
 # Start desktop development with hot reload:
 pnpm dev:desktop
 
+# Build native desktop binary for current OS:
+pnpm build:desktop
+
 # Build Linux AppImage:
 pnpm build:desktop:appimage
 
-# Build Windows Portable executable:
+# Build Windows Portable executable (Imify.exe):
 pnpm build:desktop:portable
 ```

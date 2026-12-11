@@ -103,6 +103,40 @@ async function syncVersions() {
     console.log("[sync-package-versions] sw.js not found or could not be updated, skipping.")
   }
 
+  // 5. Sync Desktop Wails v3 Config & Windows Info
+  const desktopConfigPath = path.join(ROOT_DIR, "apps/desktop/build/config.yml")
+  try {
+    const configRaw = await readFile(desktopConfigPath, "utf8")
+    const updatedConfig = configRaw.replace(/^(\s*version:\s*)["'][^"']*["']/m, `$1"${newVersion}"`)
+    if (updatedConfig !== configRaw) {
+      console.log(`[sync-package-versions] Updating desktop build/config.yml version -> ${newVersion}`)
+      await writeFile(desktopConfigPath, updatedConfig)
+    }
+  } catch {
+    console.log("[sync-package-versions] apps/desktop/build/config.yml not found, skipping.")
+  }
+
+  const desktopWinInfoPath = path.join(ROOT_DIR, "apps/desktop/build/windows/info.json")
+  try {
+    const winInfoRaw = await readFile(desktopWinInfoPath, "utf8")
+    const winInfo = JSON.parse(winInfoRaw)
+    let winChanged = false
+    if (winInfo.fixed && winInfo.fixed.file_version !== newVersion) {
+      winInfo.fixed.file_version = newVersion
+      winChanged = true
+    }
+    if (winInfo.info?.["0409"] && winInfo.info["0409"].ProductVersion !== newVersion) {
+      winInfo.info["0409"].ProductVersion = newVersion
+      winChanged = true
+    }
+    if (winChanged) {
+      console.log(`[sync-package-versions] Updating desktop build/windows/info.json version -> ${newVersion}`)
+      await writeFile(desktopWinInfoPath, JSON.stringify(winInfo, null, "\t") + "\n")
+    }
+  } catch {
+    console.log("[sync-package-versions] apps/desktop/build/windows/info.json not found, skipping.")
+  }
+
   console.log("[sync-package-versions] Done.")
 }
 

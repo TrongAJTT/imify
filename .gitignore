@@ -9,6 +9,7 @@ node_modules/
 # Build & Production
 dist/
 build/
+!apps/desktop/build/
 out/
 .plasmo/
 .turbo/cache/

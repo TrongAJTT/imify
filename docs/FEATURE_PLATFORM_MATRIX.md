@@ -4,7 +4,7 @@ This document lists major product features and where they are available:
 
 - Web app (`apps/web`)
 - Browser Extension (`apps/extension`)
-- Native Desktop app (`apps/desktop` - Tauri v2)
+- Native Desktop app (`apps/desktop` - Wails v3)
 
 Source references:
 
@@ -38,9 +38,9 @@ flowchart LR
 
 ---
 
-## Shared Workspace Tools (Web + Extension)
+## Shared Workspace Tools (Web + Extension + Desktop)
 
-These tools appear in both platforms:
+These tools appear on all three platforms:
 
 - Single Processor
 - Batch Processor
@@ -50,7 +50,16 @@ These tools appear in both platforms:
 - Pattern Generator
 - Difference Checker
 - Image Inspector
-- Context Menu settings
+- Background Remover
+- Upscaler
+- QR Generator
+- QR Reader
+
+Web additionally ships **Collage Maker**, **PDF Studio**, **QR Generator/Reader**,
+**Background Remover** and **Upscaler** as first-class routes; the **desktop app**
+ships all of the above as tabs (`showOnDesktopSidebar` in `workspace-tools.tsx`).
+The extension options shell currently wires the shared set above (context-menu
+settings tab is extension-specific).
 
 ```mermaid
 flowchart TD
@@ -116,30 +125,34 @@ flowchart TD
 
 ## Feature Table
 
-| Feature                   | Web | Extension         | Notes                                                                |
-| ------------------------- | --- | ----------------- | -------------------------------------------------------------------- |
-| Single Processor          | Yes | Yes               | Shared workflow                                                      |
-| Batch Processor           | Yes | Yes               | Shared workflow                                                      |
-| Image Splitter            | Yes | Yes               | Shared workflow                                                      |
-| Image Splicing            | Yes | Yes               | Shared workflow                                                      |
-| Image Filling             | Yes | Yes               | Shared workflow                                                      |
-| Pattern Generator         | Yes | Yes               | Shared workflow                                                      |
-| Difference Checker        | Yes | Yes               | Shared workflow                                                      |
-| Image Inspector           | Yes | Yes               | Shared workflow                                                      |
-| Context Menu settings     | Yes | Yes               | Web can surface extension info route; extension runs runtime actions |
-| SEO Audit runtime scanner | No  | Yes (Chrome/Edge) | Needs browser page/content-script context                            |
-| Popup app                 | No  | Yes (Chrome/Edge) | Extension runtime only                                               |
-| Sidepanel app             | No  | Yes (Chrome/Edge) | Chrome/Edge (MV3). Firefox uses main workspace entry.                |
-| Landing / marketing pages | Yes | No                | Web site shell only                                                  |
-| PWA / Offline Support     | Yes | Yes               | Web uses Service Workers; Extension is naturally offline.             |
-
----
+| Feature                   | Web | Extension         | Desktop | Notes                                                                  |
+| ------------------------- | --- | ----------------- | ------- | ---------------------------------------------------------------------- |
+| Single Processor          | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Batch Processor           | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Image Splitter            | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Image Splicing            | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Image Filling             | Yes | Yes               | Yes     | Extension/desktop use the shared tab-based `FillingTab`                |
+| Collage Maker             | Yes | No                | Yes     | Shared `CollageMakerWorkspace`                                         |
+| Pattern Generator         | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Difference Checker        | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Image Inspector           | Yes | Yes               | Yes     | Shared workflow                                                        |
+| PDF Studio                | Yes | No                | Yes     | Shared `SharedPdfStudioPage`                                           |
+| Background Remover        | Yes | Yes               | Yes     | AI models via transformers.js                                          |
+| Upscaler                  | Yes | No                | Yes     | AI models via transformers.js                                          |
+| QR Generator / Reader     | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Context Menu settings     | Yes | Yes               | No      | Extension runs runtime actions; web surfaces the extension info route  |
+| SEO Audit runtime scanner | No  | Yes (Chrome/Edge) | No      | Needs browser page/content-script context                              |
+| Popup app                 | No  | Yes (Chrome/Edge) | No      | Extension runtime only                                                 |
+| Sidepanel app             | No  | Yes (Chrome/Edge) | No      | Chrome/Edge (MV3). Firefox uses main workspace entry.                  |
+| Landing / marketing pages | Yes | No                | No      | Web site shell only                                                    |
+| PWA / Offline Support     | Yes | Yes               | N/A     | Web uses Service Workers; Extension is naturally offline; Desktop is a native bundle. |
 
 ## How to Maintain This Matrix
 
 When adding/removing a feature:
 
-1. Update `WORKSPACE_TOOLS` in `packages/features/src/workspace-shell/workspace-tools.tsx`.
+1. Update `WORKSPACE_TOOLS` in `packages/features/src/workspace-shell/workspace-tools.tsx`
+   (flags: `showOnWebToolsMenu`, `showOnExtSidebar`, `showOnDesktopSidebar`).
 2. Re-check whether the feature requires browser-extension-only APIs.
 3. Update this file’s:
    - shared list

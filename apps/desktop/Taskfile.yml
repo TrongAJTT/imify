@@ -1,0 +1,76 @@
+version: '3'
+
+vars:
+  APP_NAME: "Imify"
+  BIN_DIR: "bin"
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  ARCH: '{{.ARCH | default "amd64"}}'
+
+tasks:
+  sync:assets:
+    summary: Sync shared WASM, locales, and icons into apps/desktop
+    cmds:
+      - pnpm sync:assets
+
+  generate:bindings:
+    summary: Generate TypeScript bindings for Go services
+    cmds:
+      - wails3 generate bindings -ts -i -clean=true -d src/bindings
+
+  build:frontend:
+    summary: Build Vite production bundle
+    deps:
+      - sync:assets
+      - generate:bindings
+    cmds:
+      - pnpm build:frontend
+
+  build:dev:
+    summary: Build development desktop binary
+    deps:
+      - sync:assets
+      - generate:bindings
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build -buildvcs=false -gcflags=all="-l" -o {{.BIN_DIR}}/{{.APP_NAME}}
+    env:
+      CGO_ENABLED: 1
+
+  build:
+    summary: Build native desktop binary for current OS
+    cmds:
+      - task: '{{if eq OS "windows"}}build:windows{{else}}build:linux{{end}}'
+
+  build:linux:
+    summary: Build Linux native desktop binary
+    deps:
+      - build:frontend
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o {{.BIN_DIR}}/{{.APP_NAME}}
+    env:
+      GOOS: linux
+      CGO_ENABLED: 1
+
+  build:appimage:
+    summary: Package standalone Linux AppImage
+    deps:
+      - build:linux
+    cmds:
+      - mkdir -p build/linux/appimage
+      - wails3 generate .desktop -name "{{.APP_NAME}}" -exec "{{.APP_NAME}}" -icon "{{.APP_NAME}}" -outputfile build/linux/{{.APP_NAME}}.desktop -categories "Graphics;Utility;"
+      - cp {{.BIN_DIR}}/{{.APP_NAME}} build/linux/appimage/{{.APP_NAME}}
+      - cp build/appicon.png build/linux/appimage/{{.APP_NAME}}.png
+      - cd build/linux/appimage && wails3 generate appimage -binary {{.APP_NAME}} -icon {{.APP_NAME}}.png -desktopfile ../{{.APP_NAME}}.desktop -outputdir ../../../{{.BIN_DIR}} -builddir ./build
+
+  build:windows:
+    summary: Build Windows Portable executable (CGO_ENABLED=0)
+    deps:
+      - build:frontend
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - wails3 generate icons -input build/appicon.png -windowsfilename build/windows/icon.ico -macfilename /tmp/imify-icon.icns
+      - rm -f /tmp/imify-icon.icns
+      - wails3 generate syso -arch {{.ARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_{{.ARCH}}.syso
+      - GOOS=windows GOARCH={{.ARCH}} CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o {{.BIN_DIR}}/{{.APP_NAME}}.exe
+      - rm -f wails_windows_*.syso

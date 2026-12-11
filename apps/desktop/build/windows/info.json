@@ -1,0 +1,15 @@
+{
+	"fixed": {
+		"file_version": "2.3.3"
+	},
+	"info": {
+		"0409": {
+			"ProductVersion": "2.3.3",
+			"CompanyName": "TrongAJTT",
+			"FileDescription": "Imify — Privacy-First Image Toolkit",
+			"LegalCopyright": "(c) 2026, TrongAJTT",
+			"ProductName": "Imify",
+			"Comments": "Privacy-first, 100% client-side image processing toolkit"
+		}
+	}
+}

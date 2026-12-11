@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [Unreleased]
 
+### Added
+
+- **Desktop App — Complete Tool Suite** (`apps/desktop`):
+  - All 14 shared workspace tools now available in the Tauri shell: Single & Batch
+    Processor, Image Splicing, Splitter, Image Filling (full template flow),
+    Collage Maker, Pattern Generator, Difference Checker, Image Inspector,
+    PDF Studio, Background Remover, Upscaler, QR Generator and QR Reader.
+  - Full desktop workspace shell: grouped left navigation from the shared tool
+    registry (i18n labels + icons), per-tool right configuration sidebars,
+    shared header with About/Settings/Asset Management/Attribution dialogs,
+    dark mode, and layout/performance preference persistence.
+  - Cross-tool navigation seam (`workspace-navigation`): the Quick Collage
+    shortcut and similar in-app jumps now switch tabs natively on desktop
+    instead of navigating URLs; external links (QR actions, release notes)
+    open through `tauri-plugin-opener`.
+  - Asset pipeline for desktop: `sync-shared-assets`/`sync-locales` now also
+    populate `apps/desktop/public` (WASM codecs, ONNX engine files, media
+    assets, EN/VI locales) and are chained into `tauri dev`/`tauri build`.
+- **Shared tab-based Filling flow**: promoted `FillingTab`, `FillingSidebarPanel`,
+  `FillingTemplateList` and `FillingBreadcrumb` from the extension into
+  `@imify/features` so extension and desktop share one implementation.
+- **Shared `ProcessorWorkspaceShell`**: preset select/workspace view switching
+  for Single/Batch Processor moved from the extension into `@imify/features`.
+
+### Changed
+
+- Extension options shell now imports the Filling flow and
+  `ProcessorWorkspaceShell` from `@imify/features` (removed ~1.2k lines of
+  local wrappers and dead code).
+- Tool registry entries carry a `showOnDesktopSidebar` flag with a
+  `getDesktopSidebarToolGroups()` helper for desktop navigation.
+
+### Fixed
+
+- `@imify/features/splicing` deep import resolved via a new `splicing/index.ts`
+  barrel (extension typecheck previously failed on this import).
+- GitHub star count passed as `string` to an i18n `count` interpolation in the
+  workspace header (type error).
+- Web splicing landing page referenced store actions (`applyPreset`,
+  `saveCurrentPreset`, ...) that were never destructured (web typecheck error).
+
 # Update v2.3.3 - 2026-08-28
 
 ### Added

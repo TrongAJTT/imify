@@ -1,0 +1,40 @@
+version: '3'
+
+info:
+  companyName: "TrongAJTT"
+  productName: "Imify"
+  productIdentifier: "com.imify.desktop"
+  description: "Imify — Privacy-First Image Toolkit"
+  copyright: "(c) 2026, TrongAJTT"
+  comments: "Privacy-first, 100% client-side image processing toolkit"
+  version: "2.3.3"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - dist
+      - public
+      - bin
+      - src/bindings
+      - .task
+    file:
+      - .DS_Store
+      - .gitignore
+      - .gitkeep
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build:dev
+      type: blocking
+    - cmd: pnpm sync:assets && pnpm dev:frontend -- --port 9245 --strictPort
+      type: background
+    - cmd: ./bin/Imify
+      type: primary
+      exit_policy: shutdown

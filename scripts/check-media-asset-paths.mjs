@@ -8,6 +8,7 @@ const repoRoot = path.resolve(scriptDir, "..")
 const mediaAssetsFile = path.join(repoRoot, "packages/features/src/shared/media-assets.ts")
 const extensionBootstrapFile = path.join(repoRoot, "apps/extension/src/adapters/bootstrap-extension-adapters.ts")
 const webPublicRoot = path.join(repoRoot, "apps/web/public")
+const desktopPublicRoot = path.join(repoRoot, "apps/desktop/public")
 
 function collectLogicalAssetPaths(source) {
   const matches = source.match(/"\/assets\/[^"]+"/g) ?? []
@@ -48,6 +49,13 @@ async function main() {
       await assertPathExists(webAssetPath)
     } catch {
       failures.push(`Missing web public asset file: ${webAssetPath}`)
+    }
+
+    const desktopAssetPath = path.join(desktopPublicRoot, relativePath)
+    try {
+      await assertPathExists(desktopAssetPath)
+    } catch {
+      failures.push(`Missing desktop public asset file: ${desktopAssetPath}`)
     }
   }
 
