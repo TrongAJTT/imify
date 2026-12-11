@@ -46,6 +46,31 @@ func (s *BridgeService) setApp(app *application.App) {
 	s.app = app
 }
 
+func filterForFilename(filename string) (fileFilterSpec, bool) {
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), ".")
+	filter, ok := extensionFilterMap[ext]
+	return filter, ok
+}
+
+func decodeBase64Payload(dataBase64 string) ([]byte, error) {
+	return base64.StdEncoding.DecodeString(dataBase64)
+}
+
+func validateExternalURL(rawURL string) (string, error) {
+	trimmed := strings.TrimSpace(rawURL)
+	if trimmed == "" {
+		return "", errors.New("empty url")
+	}
+	lower := strings.ToLower(trimmed)
+	if !strings.HasPrefix(lower, "http://") &&
+		!strings.HasPrefix(lower, "https://") &&
+		!strings.HasPrefix(lower, "mailto:") &&
+		!strings.HasPrefix(lower, "tel:") {
+		return "", errors.New("unsupported url scheme")
+	}
+	return trimmed, nil
+}
+
 // SaveFileBase64 prompts the user with a native Save As dialog and writes the decoded payload to disk.
 // Returns an empty string without error when the user cancels the dialog.
 func (s *BridgeService) SaveFileBase64(defaultName string, dataBase64 string) (string, error) {
@@ -53,7 +78,7 @@ func (s *BridgeService) SaveFileBase64(defaultName string, dataBase64 string) (s
 		return "", errors.New("desktop application is not initialized")
 	}
 
-	raw, err := base64.StdEncoding.DecodeString(dataBase64)
+	raw, err := decodeBase64Payload(dataBase64)
 	if err != nil {
 		return "", err
 	}
@@ -62,8 +87,7 @@ func (s *BridgeService) SaveFileBase64(defaultName string, dataBase64 string) (s
 		SetFilename(defaultName).
 		CanCreateDirectories(true)
 
-	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(defaultName)), ".")
-	if filter, ok := extensionFilterMap[ext]; ok {
+	if filter, ok := filterForFilename(defaultName); ok {
 		dialog.AddFilter(filter.name, filter.pattern)
 	}
 	dialog.AddFilter("All Files", "*.*")
@@ -87,16 +111,9 @@ func (s *BridgeService) OpenExternalURL(rawURL string) error {
 	if s.app == nil {
 		return errors.New("desktop application is not initialized")
 	}
-	trimmed := strings.TrimSpace(rawURL)
-	if trimmed == "" {
-		return errors.New("empty url")
+	validated, err := validateExternalURL(rawURL)
+	if err != nil {
+		return err
 	}
-	lower := strings.ToLower(trimmed)
-	if !strings.HasPrefix(lower, "http://") &&
-		!strings.HasPrefix(lower, "https://") &&
-		!strings.HasPrefix(lower, "mailto:") &&
-		!strings.HasPrefix(lower, "tel:") {
-		return errors.New("unsupported url scheme")
-	}
-	return s.app.Browser.OpenURL(trimmed)
+	return s.app.Browser.OpenURL(validated)
 }

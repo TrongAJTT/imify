@@ -39,6 +39,9 @@
     "package:all": "pnpm sync:assets && pnpm --filter @imify/extension package",
     "typecheck": "turbo typecheck",
     "lint": "turbo lint",
+    "test:desktop:go": "pnpm --filter @imify/desktop test:go",
+    "test:e2e": "pnpm --filter @imify/desktop test:e2e",
+    "test:desktop": "pnpm --filter @imify/desktop test",
     "clean": "turbo clean"
   },
   "devDependencies": {

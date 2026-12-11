@@ -14,21 +14,25 @@
     "sync:features": "node ../../scripts/sync-shared-assets.mjs",
     "sync:locales": "node ../../scripts/sync-locales.mjs",
     "sync:assets": "pnpm sync:features && pnpm sync:locales",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:go": "go test -v ./...",
+    "test:e2e": "playwright test",
+    "test": "pnpm test:go && pnpm test:e2e"
   },
   "dependencies": {
     "@imify/config": "workspace:*",
     "@imify/core": "workspace:*",
     "@imify/engine": "workspace:*",
     "@imify/features": "workspace:*",
+    "@imify/i18n": "workspace:*",
     "@imify/stores": "workspace:*",
     "@imify/ui": "workspace:*",
-    "@imify/i18n": "workspace:*",
     "@wailsio/runtime": "3.0.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/react": "18.2.48",
     "@types/react-dom": "18.2.18",
     "@vitejs/plugin-react": "^4.3.0",

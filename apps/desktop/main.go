@@ -13,17 +13,24 @@ import (
 //go:embed all:dist
 var assets embed.FS
 
+func portableWindowsWebviewPathFor(goos string, exePath string) string {
+	if goos != "windows" || exePath == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(exePath), "data", "webview")
+}
+
 // resolvePortableWindowsWebviewPath keeps WebView2 profile data (localStorage,
 // IndexedDB, cache) inside ./data/webview adjacent to Imify.exe on Windows.
 func resolvePortableWindowsWebviewPath() string {
-	if runtime.GOOS != "windows" {
-		return ""
-	}
 	exePath, err := os.Executable()
 	if err != nil {
 		return ""
 	}
-	webviewDir := filepath.Join(filepath.Dir(exePath), "data", "webview")
+	webviewDir := portableWindowsWebviewPathFor(runtime.GOOS, exePath)
+	if webviewDir == "" {
+		return ""
+	}
 	if err := os.MkdirAll(webviewDir, 0o755); err != nil {
 		return ""
 	}
