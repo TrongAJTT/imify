@@ -84,3 +84,19 @@ Never stack 8–12 open accordions in one long scrolling column:
 | Multi-option visual grid | `GridIconSelector` | Neutral cells with `sky` active border/tint. |
 | Single-select option list | `RadioCard` / `SelectChip` | Neutral default, `sky` when selected. |
 | Modal / Confirmation | `BaseDialog` / `ConfirmDialog` | `rounded-xl` elevated surface. |
+| 3-column Studio shell | `StudioWorkspaceShell` | Shared edge-to-edge layout (`leftSidebar` + `<main>` + `<aside>` / mobile `BottomSheet`). |
+| Left navigation sidebar | `StudioNavigationSidebar` | Collapsible (`56px` / configurable width) monochrome tool navigation. |
+
+---
+
+## 6. Unified Studio Shell (Web · Desktop · Extension)
+
+All tool workspaces across **Desktop**, **Extension**, and **Web (tool routes)** share `StudioWorkspaceShell` and `StudioNavigationSidebar` from `@imify/features/workspace-shell`:
+
+1. **Edge-to-Edge 3-Column Frame**:
+   - **Left (`StudioNavigationSidebar`)**: `slate-50` / `slate-900`, `border-r` hairline, collapsible to `56px` icon rail.
+   - **Center (`<main>`)**: `bg-white` / `bg-slate-950`, scrollable workspace canvas (`flex-1 min-w-0 overflow-y-auto`).
+   - **Right (`<aside>`)**: `slate-50` / `slate-900`, `border-l` hairline, width `min(widthPx, 40%)` (`BottomSheet` + `BottomSheetTriggerBar` on `< 800px`).
+2. **Web Hybrid Shell**:
+   - **Tool routes** (`/single-processor`, `/qr-generator`, ...): Full-viewport `h-dvh` Studio Shell on desktop (`>= 800px`) with `StudioNavigationSidebar` (no `All Tools` header dropdown) and a `28px` (`h-7`) bottom status bar; on `< 800px`, hides left sidebar and restores `All Tools` in `WebHeader`.
+   - **Monolithic / Landing routes** (`/`, `/extension`, `/recovery`, `/update`): Natural document scroll (`min-h-dvh`), floating header (`max-w-6xl`), `All Tools` dropdown, and full footer for SEO/legal links.

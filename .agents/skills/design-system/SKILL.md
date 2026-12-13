@@ -32,8 +32,10 @@ Before writing or editing any UI code in `packages/ui`, `packages/features`, `ap
 - **DON'T** add per-app CSS resets or scrollbar rules in `apps/*`; shared base tokens and scrollbars live in `packages/ui/src/styles/base.css`.
 
 ### 4. Navigation & Header Chrome
+- **DO** use `StudioWorkspaceShell` and `StudioNavigationSidebar` from `@imify/features/workspace-shell` for tool workspace shells instead of duplicating `<nav>`/`<main>`/`<aside>` layouts inside `apps/*`.
 - **DO** call `renderWorkspaceToolIcon(toolId, size)` without `{ colored: true }` in navigation sidebars and headers so icons stay monochrome `slate` and turn `sky` only when active.
 - **DO** keep topbar utility buttons (`TitleBarButton`) uniform `h-8 w-8 rounded-md` in neutral `slate`.
+- **DON'T** wrap Web tool workspaces in floating `rounded-xl` cards with outer `gap-4`; keep tool routes edge-to-edge Studio Shell while preserving floating header + full footer on monolithic Web pages (`/`, `/extension`, `/recovery`, `/update`).
 
 ## Pre-Finish UI Audit Checklist
 
