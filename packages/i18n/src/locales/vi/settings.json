@@ -15,7 +15,7 @@
     "sectionDesc": "Điều khiển hành vi mặc định và tùy chọn bố cục không gian làm việc.",
     "defaultScreen": "MÀN HÌNH MẶC ĐỊNH KHI MỞ",
     "defaultScreenDesc": "Chọn không gian làm việc nào sẽ mở theo mặc định.",
-    "defaultScreenLabel": "Không gian làm việc mặc định (chỉ Ext)",
+    "defaultScreenLabel": "Không gian làm việc mặc định",
     "preferRecentPreset": "Ưu tiên preset được dùng gần đây",
     "preferRecentPresetDesc": "Mở preset được sử dụng gần đây nhất khi truy cập các công cụ dựa trên preset, nếu có.",
     "layoutTitle": "CHIỀU RỘNG THANH BÊN KHÔNG GIAN LÀM VIỆC",

@@ -10,15 +10,12 @@ import {
   Download,
   Gauge,
   Globe,
-  History,
   Keyboard,
   ListTree,
-  PanelLeft,
   RotateCcw,
   ShieldAlert,
   Trash2,
   Upload,
-  X,
 } from "lucide-react";
 import { APP_CONFIG } from "@imify/core/config";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
@@ -28,7 +25,6 @@ import { useAssetStatistics } from "./asset-management-dialog";
 import { BaseDialog } from "@imify/ui/ui/base-dialog";
 import { Button } from "@imify/ui/ui/button";
 import {
-  CheckboxCard,
   DiscreteSlider,
   type DiscreteSliderOption,
   SelectInput,
@@ -65,9 +61,9 @@ import { LanguageSettingsTab } from "./language-settings-tab";
 import { useTranslation } from "@imify/i18n";
 
 const DEFAULT_ACTIVE_CLASS =
-  "bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm ring-1 ring-slate-300 dark:ring-slate-700";
+  "bg-sky-500/10 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400 font-semibold";
 const DEFAULT_INACTIVE_CLASS =
-  "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-200";
+  "text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100";
 import type { WorkspaceSettingsDialogTab } from "@imify/stores/stores/workspace-settings-dialog-store";
 import { useDialogMobileBreakpoint } from "./desktop-layout";
 
@@ -309,60 +305,36 @@ export function WorkspaceSettingsDialog({
       label: t("tabs.general"),
       description: t("general.sectionDesc"),
       icon: ListTree,
-      activeClassName: DEFAULT_ACTIVE_CLASS,
-      inactiveClassName: DEFAULT_INACTIVE_CLASS,
-      iconClassName: "text-sky-600 dark:text-sky-400",
-      bgClassName: "bg-sky-50 dark:bg-sky-500/10",
     },
     {
       id: "language" as const,
       label: t("tabs.language"),
       description: t("language.sectionDesc"),
       icon: Globe,
-      activeClassName: DEFAULT_ACTIVE_CLASS,
-      inactiveClassName: DEFAULT_INACTIVE_CLASS,
-      iconClassName: "text-teal-600 dark:text-teal-400",
-      bgClassName: "bg-teal-50 dark:bg-teal-500/10",
     },
     {
       id: "shortcuts" as const,
       label: t("tabs.shortcuts"),
       description: t("shortcuts.sectionDesc"),
       icon: Keyboard,
-      activeClassName: DEFAULT_ACTIVE_CLASS,
-      inactiveClassName: DEFAULT_INACTIVE_CLASS,
-      iconClassName: "text-indigo-600 dark:text-indigo-400",
-      bgClassName: "bg-indigo-50 dark:bg-indigo-500/10",
     },
     {
       id: "performance" as const,
       label: t("tabs.performance"),
       description: t("performance.sectionDesc"),
       icon: Gauge,
-      activeClassName: DEFAULT_ACTIVE_CLASS,
-      inactiveClassName: DEFAULT_INACTIVE_CLASS,
-      iconClassName: "text-emerald-600 dark:text-emerald-400",
-      bgClassName: "bg-emerald-50 dark:bg-emerald-500/10",
     },
     {
       id: "warnings" as const,
       label: t("tabs.warnings"),
       description: t("warnings.sectionDesc"),
       icon: ShieldAlert,
-      activeClassName: DEFAULT_ACTIVE_CLASS,
-      inactiveClassName: DEFAULT_INACTIVE_CLASS,
-      iconClassName: "text-amber-600 dark:text-amber-400",
-      bgClassName: "bg-amber-50 dark:bg-amber-500/10",
     },
     {
       id: "usage" as const,
       label: t("tabs.usage"),
       description: t("usage.sectionDesc"),
       icon: BarChart3,
-      activeClassName: DEFAULT_ACTIVE_CLASS,
-      inactiveClassName: DEFAULT_INACTIVE_CLASS,
-      iconClassName: "text-cyan-600 dark:text-cyan-400",
-      bgClassName: "bg-cyan-50 dark:bg-cyan-500/10",
       hidden: !enableUsageStatsTab,
     },
     {
@@ -370,10 +342,6 @@ export function WorkspaceSettingsDialog({
       label: t("tabs.data"),
       description: t("data.sectionDesc"),
       icon: Database,
-      activeClassName: DEFAULT_ACTIVE_CLASS,
-      inactiveClassName: DEFAULT_INACTIVE_CLASS,
-      iconClassName: "text-teal-600 dark:text-teal-400",
-      bgClassName: "bg-teal-50 dark:bg-teal-900/40",
     },
   ].filter((tab) => !tab.hidden);
 
@@ -391,10 +359,10 @@ export function WorkspaceSettingsDialog({
         }
       >
         <div
-          className={`shrink-0 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${
+          className={`shrink-0 border-slate-200 dark:border-slate-800 ${
             isMobileDialog
-              ? "w-full border-b border-r-0 pb-2 pt-2"
-              : "w-56 border-r pt-6 pb-4"
+              ? "w-full border-b border-r-0 bg-white dark:bg-slate-900 pb-2 pt-2"
+              : "w-56 border-r bg-slate-50/70 dark:bg-slate-950/40 pt-6 pb-4"
           }`}
         >
           <div className={`px-4 ${isMobileDialog ? "mb-1" : "mb-6"}`}>
@@ -433,49 +401,60 @@ export function WorkspaceSettingsDialog({
                 isMobileDialog ? "space-y-3 pb-6 pt-2" : "space-y-1"
               }`}
             >
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center rounded-lg transition-all ${
-                    isMobileDialog
-                      ? "w-full gap-3 p-4 border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 shadow-sm"
-                      : "w-full gap-3 px-3 py-2"
-                  } ${
-                    activeTab === tab.id
-                      ? tab.activeClassName
-                      : tab.inactiveClassName
-                  }`}
-                >
-                  <div
-                    className={`${isMobileDialog ? `rounded-lg ${tab.bgClassName} p-2 shadow-sm ${tab.iconClassName}` : tab.iconClassName}`}
+              {tabs.map((tab) => {
+                const isTabActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center rounded-md transition-colors ${
+                      isMobileDialog
+                        ? "w-full gap-3 p-3.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                        : "w-full gap-2.5 px-3 py-2 text-sm"
+                    } ${
+                      isTabActive
+                        ? DEFAULT_ACTIVE_CLASS
+                        : DEFAULT_INACTIVE_CLASS
+                    }`}
                   >
-                    <tab.icon size={isMobileDialog ? 18 : 16} />
-                  </div>
-                  <div className="flex-1 text-left">
-                    <BodyText
-                      className={`font-semibold ${
-                        activeTab === tab.id
-                          ? isMobileDialog
-                            ? ""
-                            : "text-slate-900 dark:text-slate-50"
-                          : (tab as any).labelClassName ||
-                            "!text-slate-800 dark:!text-slate-100"
+                    <div
+                      className={`shrink-0 ${
+                        isMobileDialog
+                          ? `rounded-md p-2 ${
+                              isTabActive
+                                ? "bg-sky-500/10 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                            }`
+                          : isTabActive
+                            ? "text-sky-600 dark:text-sky-400"
+                            : "text-slate-400 dark:text-slate-500"
                       }`}
                     >
-                      {tab.label}
-                    </BodyText>
+                      <tab.icon size={isMobileDialog ? 18 : 16} />
+                    </div>
+                    <div className="flex-1 text-left min-w-0">
+                      <BodyText
+                        className={
+                          isTabActive
+                            ? "font-semibold !text-sky-600 dark:!text-sky-400"
+                            : "font-medium !text-slate-700 dark:!text-slate-300"
+                        }
+                      >
+                        {tab.label}
+                      </BodyText>
+                      {isMobileDialog && (
+                        <MutedText className="text-[11px] leading-tight truncate">
+                          {tab.description}
+                        </MutedText>
+                      )}
+                    </div>
                     {isMobileDialog && (
-                      <MutedText className="text-[10px] leading-tight">
-                        {tab.description}
-                      </MutedText>
+                      <ChevronRight size={16} className="text-slate-400 shrink-0" />
                     )}
-                  </div>
-                  {isMobileDialog && (
-                    <ChevronRight size={16} className="text-slate-300" />
-                  )}
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </nav>
           )}
         </div>
@@ -483,7 +462,7 @@ export function WorkspaceSettingsDialog({
         {(!isMobileDialog || activeTab) && (
           <div className="flex-1 min-h-0 min-w-0 flex flex-col bg-white dark:bg-slate-900">
             <div
-              className={`flex-1 min-h-0 min-w-0 overflow-y-auto ${isMobileDialog ? "p-4 pt-5 pb-10" : "p-8 pt-12"}`}
+              className={`flex-1 min-h-0 min-w-0 overflow-y-auto ${isMobileDialog ? "p-4 pt-5 pb-10" : "px-8 pt-6 pb-8"}`}
             >
               {activeTab === "general" ? (
                 <div className="animate-in fade-in duration-300 space-y-5">
@@ -498,19 +477,20 @@ export function WorkspaceSettingsDialog({
                       title={t("general.defaultScreen")}
                       description={t("general.defaultScreenDesc")}
                     />
-                    <SelectInput
-                      label={t("general.defaultScreenLabel")}
-                      value={defaultScreenValue}
-                      options={defaultScreenOptions}
-                      onChange={onChangeDefaultScreenValue}
-                      disabled={!allowDefaultScreenChange}
-                    />
-                    <CheckboxCard
-                      title={t("general.preferRecentPreset")}
-                      subtitle={t("general.preferRecentPresetDesc")}
-                      icon={<History size={14} />}
+                    {allowDefaultScreenChange && (
+                      <SelectInput
+                        label={t("general.defaultScreenLabel")}
+                        value={defaultScreenValue}
+                        options={defaultScreenOptions}
+                        onChange={onChangeDefaultScreenValue}
+                      />
+                    )}
+                    <ToggleSwitch
+                      label={t("general.preferRecentPreset")}
+                      description={t("general.preferRecentPresetDesc")}
                       checked={preferRecentPresetEntry}
                       onChange={onChangePreferRecentPresetEntry}
+                      colorWhenEnabled="sky"
                     />
                   </section>
 
@@ -535,12 +515,12 @@ export function WorkspaceSettingsDialog({
                           }
                         />
                         {onChangeExpandNavOnHover && (
-                          <CheckboxCard
-                            title={t("general.expandNavOnHover")}
-                            subtitle={t("general.expandNavOnHoverDesc")}
-                            icon={<PanelLeft size={14} />}
+                          <ToggleSwitch
+                            label={t("general.expandNavOnHover")}
+                            description={t("general.expandNavOnHoverDesc")}
                             checked={layoutPreferences.expandNavOnHover}
                             onChange={onChangeExpandNavOnHover}
+                            colorWhenEnabled="sky"
                           />
                         )}
                       </>
@@ -693,7 +673,7 @@ export function WorkspaceSettingsDialog({
                         {t("usage.reset", "Reset")}
                       </Button>
                     </div>
-                    <div className="overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div className="overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
                       {usageEntries.length ? (
                         <div className="divide-y divide-slate-200 dark:divide-slate-700">
                           {usageEntries.map((entry) => (
@@ -734,7 +714,7 @@ export function WorkspaceSettingsDialog({
                       title={t("data.statsTitle", "DATA STATISTICS")}
                       description={t("data.statsDesc")}
                     />
-                    <div className="grid grid-cols-3 gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                    <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
                       <div className="flex flex-col gap-1">
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.totalPresets")}
@@ -755,7 +735,7 @@ export function WorkspaceSettingsDialog({
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.storageUsed")}
                         </span>
-                        <span className="text-2xl font-bold text-slate-850 dark:text-slate-100">
+                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
                           {stats.sizeKb}{" "}
                           <span className="text-xs font-semibold text-slate-500">
                             KB
@@ -770,7 +750,7 @@ export function WorkspaceSettingsDialog({
                       title={t("data.assetStatsTitle")}
                       description={t("data.assetStatsDesc")}
                     />
-                    <div className="grid grid-cols-3 gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                    <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
                       <div className="flex flex-col gap-1">
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.savedWatermarks")}
@@ -791,13 +771,13 @@ export function WorkspaceSettingsDialog({
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.storageOccupied")}
                         </span>
-                        <span className="text-2xl font-bold text-slate-850 dark:text-slate-100">
+                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
                           {assetStats.totalSizeFormatted}
                         </span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                    <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
                       <div className="flex flex-col gap-1">
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.googleFonts")}
@@ -818,7 +798,7 @@ export function WorkspaceSettingsDialog({
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.storageOccupied")}
                         </span>
-                        <span className="text-2xl font-bold text-slate-850 dark:text-slate-100">
+                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
                           {assetStats.fontSizeFormatted}
                         </span>
                       </div>
@@ -836,7 +816,7 @@ export function WorkspaceSettingsDialog({
                         <button
                           type="button"
                           onClick={() => setIsExportDialogOpen(true)}
-                          className="group flex flex-col items-start p-3.5 text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-slate-50 dark:hover:bg-slate-850 hover:border-sky-500/40 dark:hover:border-sky-500/40 transition-all cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                          className="group flex flex-col items-start p-3.5 text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-sky-500/40 dark:hover:border-sky-500/40 transition-all cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30"
                         >
                           <div className="flex items-center gap-2.5 w-full mb-1.5">
                             <div className="text-sky-600 dark:text-sky-400 group-hover:scale-105 transition-transform">
@@ -855,13 +835,13 @@ export function WorkspaceSettingsDialog({
                         <button
                           type="button"
                           onClick={() => setIsImportDialogOpen(true)}
-                          className="group flex flex-col items-start p-3.5 text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-slate-50 dark:hover:bg-slate-850 hover:border-emerald-500/40 dark:hover:border-emerald-500/40 transition-all cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                          className="group flex flex-col items-start p-3.5 text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-sky-500/40 dark:hover:border-sky-500/40 transition-all cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30"
                         >
                           <div className="flex items-center gap-2.5 w-full mb-1.5">
-                            <div className="text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform">
+                            <div className="text-sky-600 dark:text-sky-400 group-hover:scale-105 transition-transform">
                               <Upload size={16} />
                             </div>
-                            <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                            <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
                               {t("data.importData")}
                             </span>
                           </div>
@@ -878,7 +858,7 @@ export function WorkspaceSettingsDialog({
                       title={t("data.schemaTitle")}
                       description={t("data.schemaDesc")}
                     />
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-705 dark:bg-slate-900/40">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900/40">
                       <div className="flex items-center justify-between gap-3">
                         <div>
                           <BodyText className="font-semibold text-slate-800 dark:text-slate-200">
@@ -897,13 +877,13 @@ export function WorkspaceSettingsDialog({
                           <Button
                             type="button"
                             size="sm"
-                            className="bg-teal-600 hover:bg-teal-700 text-white rounded-lg px-4"
+                            className="bg-sky-600 hover:bg-sky-700 text-white rounded-md px-4"
                             onClick={handleMigrateSchema}
                           >
                             {t("data.migrateBtn")}
                           </Button>
                         ) : (
-                          <span className="text-xs font-semibold px-2.5 py-1 rounded bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50">
+                          <span className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
                             {t("data.schemaUpToDate")}
                           </span>
                         )}
@@ -913,7 +893,7 @@ export function WorkspaceSettingsDialog({
                     <button
                       type="button"
                       onClick={handleClearAllData}
-                      className="w-full group flex flex-col items-start p-3.5 text-left rounded-xl border border-rose-200/70 dark:border-rose-900/30 bg-rose-50/30 dark:bg-rose-950/10 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 hover:border-rose-400/50 dark:hover:border-rose-700/50 transition-all cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                      className="w-full group flex flex-col items-start p-3.5 text-left rounded-lg border border-rose-200/70 dark:border-rose-900/30 bg-rose-50/30 dark:bg-rose-950/10 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 hover:border-rose-400/50 dark:hover:border-rose-700/50 transition-all cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/20"
                     >
                       <div className="flex items-center gap-2.5 w-full mb-1.5">
                         <div className="text-rose-600 dark:text-rose-400 group-hover:scale-105 transition-transform">

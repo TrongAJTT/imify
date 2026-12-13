@@ -15,7 +15,7 @@
     "sectionDesc": "Control default behavior and workspace layout preferences.",
     "defaultScreen": "DEFAULT OPEN SCREEN",
     "defaultScreenDesc": "Choose which workspace opens by default.",
-    "defaultScreenLabel": "Default workspace (Ext only)",
+    "defaultScreenLabel": "Default workspace",
     "preferRecentPreset": "Prefer recently used preset",
     "preferRecentPresetDesc": "Open the most recently used preset when entering preset-based tools, if available.",
     "layoutTitle": "WORKSPACE SIDEBAR WIDTHS",
