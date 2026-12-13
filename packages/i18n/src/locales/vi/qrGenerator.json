@@ -137,6 +137,9 @@
   },
   "sidebar": {
     "configuration": "CẤU HÌNH",
+    "tabStyle": "Kiểu dáng",
+    "tabBranding": "Thương hiệu",
+    "tabOutput": "Xuất ảnh",
     "colorsPattern": "Màu sắc & Kiểu chấm",
     "colorsPatternDesc": "Màu sắc cơ bản và kiểu chấm QR",
     "foregroundColor": "Màu tiền cảnh",

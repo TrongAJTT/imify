@@ -137,6 +137,9 @@
   },
   "sidebar": {
     "configuration": "CONFIGURATION",
+    "tabStyle": "Style",
+    "tabBranding": "Branding",
+    "tabOutput": "Export",
     "colorsPattern": "Colors & Pattern",
     "colorsPatternDesc": "Base colors and dot style",
     "foregroundColor": "Foreground Color",

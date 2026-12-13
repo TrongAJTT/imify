@@ -13,6 +13,7 @@ import {
   SelectInput,
   TextInput,
   GridIconSelector,
+  SegmentedControl,
 } from "@imify/ui";
 import {
   Palette,
@@ -68,6 +69,7 @@ export function QrGeneratorSidebar({
   autoWideSidebarGridMinWidthPx = null,
 }: QrGeneratorSidebarProps) {
   const { t } = useTranslation("qrGenerator");
+  const [inspectorTab, setInspectorTab] = useState<"style" | "branding" | "output">("style");
   const {
     size,
     setSize,
@@ -163,7 +165,7 @@ export function QrGeneratorSidebar({
     }
   };
 
-  const sidebarItems: WorkspaceConfigSidebarItem[] = [
+  const styleItems: WorkspaceConfigSidebarItem[] = [
     {
       id: "qr-design-colors",
       label: "",
@@ -173,8 +175,7 @@ export function QrGeneratorSidebar({
           sublabel={t("sidebar.colorsPatternDesc")}
           icon={<Palette size={16} />}
           defaultOpen={true}
-          colorTheme="purple"
-          childrenClassName="p-3 space-y-3"
+          childrenClassName="px-3 pb-3 pt-1 space-y-3"
         >
           {/* Colors */}
           <div className="space-y-2">
@@ -268,8 +269,7 @@ export function QrGeneratorSidebar({
           sublabel={t("sidebar.markersDesc")}
           icon={<Grid2X2 size={16} />}
           defaultOpen={false}
-          colorTheme="blue"
-          childrenClassName="p-3 space-y-3"
+          childrenClassName="px-3 pb-3 pt-1 space-y-3"
         >
           {/* Marker Border */}
           <div className="space-y-1.5">
@@ -379,6 +379,9 @@ export function QrGeneratorSidebar({
         </AccordionCard>
       ),
     },
+  ];
+
+  const outputItems: WorkspaceConfigSidebarItem[] = [
     {
       id: "qr-quality-export",
       label: "",
@@ -388,8 +391,7 @@ export function QrGeneratorSidebar({
           sublabel={t("sidebar.qualityExportDesc")}
           icon={<Settings2 size={16} />}
           defaultOpen={true}
-          colorTheme="amber"
-          childrenClassName="p-3 space-y-3"
+          childrenClassName="px-3 pb-3 pt-1 space-y-3"
         >
           {/* Resolution */}
           <div className="pt-1">
@@ -437,6 +439,9 @@ export function QrGeneratorSidebar({
         </AccordionCard>
       ),
     },
+  ];
+
+  const brandingItems: WorkspaceConfigSidebarItem[] = [
     {
       id: "qr-logo-embed",
       label: "",
@@ -446,8 +451,7 @@ export function QrGeneratorSidebar({
           sublabel={logoUrl ? t("sidebar.logoActive") : t("sidebar.noLogo")}
           icon={<ImageIcon size={16} />}
           defaultOpen={true}
-          colorTheme="sky"
-          childrenClassName="p-3 space-y-3"
+          childrenClassName="px-3 pb-3 pt-1 space-y-3"
         >
           <div className="flex items-center gap-2">
             <input
@@ -527,8 +531,7 @@ export function QrGeneratorSidebar({
           sublabel={frameStyle === "none" ? t("sidebar.noFrame") : frameStyle}
           icon={<Type size={16} />}
           defaultOpen={false}
-          colorTheme="blue"
-          childrenClassName="p-3 space-y-3"
+          childrenClassName="px-3 pb-3 pt-1 space-y-3"
         >
           {/* Template Selector */}
           <div className="space-y-1.5">
@@ -624,7 +627,7 @@ export function QrGeneratorSidebar({
                   onChange={setSyncFrameColorWithForeground}
                   title={t("sidebar.syncFrameColor")}
                   subtitle={t("sidebar.syncFrameColorDesc")}
-                  icon={<Palette size={14} className="text-blue-500" />}
+                  icon={<Palette size={14} />}
                 />
                 {!syncFrameColorWithForeground && (
                   <div className="flex items-center justify-between pl-6 pr-2 pt-1.5 text-xs">
@@ -646,7 +649,7 @@ export function QrGeneratorSidebar({
                   onChange={setSyncTextColorWithBackground}
                   title={t("sidebar.syncTextColor")}
                   subtitle={t("sidebar.syncTextColorDesc")}
-                  icon={<Palette size={14} className="text-blue-500" />}
+                  icon={<Palette size={14} />}
                 />
                 {!syncTextColorWithBackground && (
                   <div className="flex items-center justify-between pl-6 pr-2 pt-1.5 text-xs">
@@ -670,12 +673,36 @@ export function QrGeneratorSidebar({
     },
   ];
 
+  const activeItems =
+    inspectorTab === "style"
+      ? styleItems
+      : inspectorTab === "branding"
+        ? brandingItems
+        : outputItems;
+
   return (
-    <WorkspaceConfigSidebarPanel
-      title={t("sidebar.configuration")}
-      items={sidebarItems}
-      twoColumn={enableWideSidebarGrid}
-      autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
-    />
+    <div className="flex flex-col">
+      <div className="sticky top-0 z-10 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-sm px-3 py-2">
+        <SegmentedControl
+          value={inspectorTab}
+          onChange={setInspectorTab}
+          ariaLabel={t("sidebar.configuration")}
+          wrapperClassName="w-full"
+          groupClassName="w-full grid grid-cols-3"
+          buttonClassName="justify-center px-2 py-1"
+          options={[
+            { value: "style", label: t("sidebar.tabStyle") },
+            { value: "branding", label: t("sidebar.tabBranding") },
+            { value: "output", label: t("sidebar.tabOutput") },
+          ]}
+        />
+      </div>
+      <WorkspaceConfigSidebarPanel
+        title={t("sidebar.configuration")}
+        items={activeItems}
+        twoColumn={enableWideSidebarGrid}
+        autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
+      />
+    </div>
   );
 }
