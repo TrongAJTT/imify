@@ -172,7 +172,7 @@ export function FillingTemplateListPanel({
       <BaseDialog
         isOpen={renameTemplate !== null}
         onClose={() => setRenameTemplate(null)}
-        contentClassName="rounded-2xl w-full max-w-md"
+        contentClassName="w-full max-w-md"
       >
         <div className="p-4 md:p-6">
           <div className="mb-4 flex items-center justify-between">

@@ -169,7 +169,7 @@ export function VisualAnalysisDialog({
     <BaseDialog
       isOpen={isOpen}
       onClose={() => setOpen(false)}
-      contentClassName="h-[70vh] max-h-[70vh] w-[min(1100px,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] overflow-x-hidden rounded-md p-3 sm:p-4 lg:p-5"
+      contentClassName="h-[70vh] max-h-[70vh] w-[min(1100px,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] overflow-x-hidden p-3 sm:p-4 lg:p-5"
     >
       <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 sm:gap-4 lg:gap-6">
         <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4 lg:flex-row lg:gap-6">

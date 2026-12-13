@@ -15,7 +15,7 @@ interface ShapePickerDialogProps {
 
 export function ShapePickerDialog({ isOpen, onClose, onSelect, onSelectTextLayer }: ShapePickerDialogProps) {
   return (
-    <BaseDialog isOpen={isOpen} onClose={onClose} contentClassName="rounded-xl w-[600px] max-w-[95vw]">
+    <BaseDialog isOpen={isOpen} onClose={onClose} contentClassName="w-[600px] max-w-[95vw]">
       <div className="p-5">
         <div className="flex items-center justify-between mb-4">
           <Subheading>Add Layer</Subheading>

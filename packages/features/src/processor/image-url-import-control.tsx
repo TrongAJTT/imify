@@ -49,7 +49,7 @@ export function ImageUrlImportControl({ allowMultiple, onProcessUrls, disabled =
       </Button>
       {isOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+          <div className="w-full max-w-2xl rounded-none border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{t("importImageUrlTitle")}</h3>

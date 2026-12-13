@@ -65,7 +65,7 @@ export function BatchDownloadConfirmDialog({
       />
 
       {/* Dialog */}
-      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-none shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="p-6">
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">

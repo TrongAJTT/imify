@@ -171,7 +171,7 @@ export function TemplateMethodDialog({
       <BaseDialog
         isOpen={isOpen}
         onClose={onClose}
-        contentClassName="rounded-2xl w-full max-w-2xl"
+        contentClassName="w-full max-w-2xl"
       >
         <div className="p-4 md:p-6">
           <div className="mb-4 flex items-center justify-between">

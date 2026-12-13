@@ -76,7 +76,7 @@ export function CanvasSizeDialog({
   const topRatio = selectedPreset ? calculateAspectRatio(selectedPreset.width, selectedPreset.height) : ""
 
   return (
-    <BaseDialog isOpen={isOpen} onClose={onClose} contentClassName="rounded-2xl w-[680px] max-w-[96vw]">
+    <BaseDialog isOpen={isOpen} onClose={onClose} contentClassName="w-[680px] max-w-[96vw]">
       <div className="p-4 sm:p-5 md:p-6">
         <div className="mb-3 sm:mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
