@@ -85,6 +85,8 @@ interface WorkspaceSettingsDialogProps {
   defaultScreenOptions: WorkspaceDefaultScreenOption[];
   onChangeDefaultScreenValue: (value: string) => void;
   showExtensionOnlyOptions?: boolean;
+  showNavigationSidebarOption?: boolean;
+  allowDefaultScreenChange?: boolean;
   preferRecentPresetEntry: boolean;
   onChangePreferRecentPresetEntry: (checked: boolean) => void;
   usageEntries: Array<{ id: string; name: string; count: number }>;
@@ -106,6 +108,8 @@ export function WorkspaceSettingsDialog({
   defaultScreenOptions,
   onChangeDefaultScreenValue,
   showExtensionOnlyOptions = false,
+  showNavigationSidebarOption = true,
+  allowDefaultScreenChange = showExtensionOnlyOptions,
   preferRecentPresetEntry,
   onChangePreferRecentPresetEntry,
   usageEntries,
@@ -496,7 +500,7 @@ export function WorkspaceSettingsDialog({
                       value={defaultScreenValue}
                       options={defaultScreenOptions}
                       onChange={onChangeDefaultScreenValue}
-                      disabled={!showExtensionOnlyOptions}
+                      disabled={!allowDefaultScreenChange}
                     />
                     <CheckboxCard
                       title={t("general.preferRecentPreset")}
@@ -512,7 +516,7 @@ export function WorkspaceSettingsDialog({
                       title={t("general.layoutTitle")}
                       description={t("general.layoutDesc")}
                     />
-                    {showExtensionOnlyOptions && (
+                    {showNavigationSidebarOption && (
                       <DiscreteSlider
                         label={t("general.navWidthLabel")}
                         value={layoutPreferences.navigationSidebarLevel}
@@ -525,7 +529,6 @@ export function WorkspaceSettingsDialog({
                         valueFormatter={(option) =>
                           `${option.label} (${navigationWidthPx}px)`
                         }
-                        disabled={!showExtensionOnlyOptions}
                       />
                     )}
                     <DiscreteSlider
