@@ -394,8 +394,8 @@ export function AssetAIModelsTab() {
                                 key={variant.id}
                                 className={`group relative p-4 rounded-xl border transition-all duration-300 flex flex-col justify-start gap-1.5 ${
                                   isCached
-                                    ? "bg-emerald-50/20 border-emerald-200 dark:bg-emerald-500/5 dark:border-emerald-500/30 shadow-[0_4px_12px_-2px_rgba(16,185,129,0.12)]"
-                                    : "bg-white dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.15)] hover:border-pink-300 dark:hover:border-pink-500/40"
+                                    ? "bg-emerald-50/20 border-emerald-200 dark:bg-emerald-500/5 dark:border-emerald-500/30"
+                                    : "bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 hover:border-sky-400 dark:hover:border-sky-500/50"
                                 }`}
                               >
                                 {/* Absolute Action Button (Only show delete button when cached; hide download button since loading is managed inline inside tools) */}

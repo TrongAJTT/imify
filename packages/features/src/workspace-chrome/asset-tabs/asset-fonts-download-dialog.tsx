@@ -131,7 +131,7 @@ export function DownloadFontDialog({
                 type="checkbox"
                 checked={agreed}
                 onChange={(e) => setAgreed(e.target.checked)}
-                className="peer h-5 w-5 cursor-pointer appearance-none rounded border border-slate-300 bg-white transition-all checked:border-violet-500 checked:bg-violet-500 dark:border-slate-700 dark:bg-slate-900"
+                className="peer h-5 w-5 cursor-pointer appearance-none rounded border border-slate-300 bg-white transition-all checked:border-sky-500 checked:bg-sky-500 dark:border-slate-700 dark:bg-slate-900"
               />
               <svg
                 className="absolute left-1 top-1 h-3 w-3 fill-white opacity-0 transition-opacity peer-checked:opacity-100"

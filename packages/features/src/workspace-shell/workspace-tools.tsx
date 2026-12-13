@@ -258,17 +258,19 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
 export function renderWorkspaceWorkspaceIcon(
   toolId: string,
   size = 16,
+  options?: { colored?: boolean },
 ): React.ReactNode {
   // Backwards compatibility alias helper
-  return renderWorkspaceToolIcon(toolId, size);
+  return renderWorkspaceToolIcon(toolId, size, options);
 }
 
 export function renderWorkspaceToolIcon(
   toolId: string,
   size = 16,
+  options?: { colored?: boolean },
 ): React.ReactNode {
   const tool = WORKSPACE_TOOLS.find((entry) => entry.id === toolId);
-  const className = tool?.iconColorClassName;
+  const className = options?.colored ? tool?.iconColorClassName : undefined;
 
   switch (toolId) {
     case "single-processor":

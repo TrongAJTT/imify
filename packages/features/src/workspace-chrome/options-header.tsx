@@ -85,10 +85,10 @@ function TitleBarButton({
     <button
       type="button"
       onClick={onClick}
-      className={`${label ? "px-3" : "w-9"} h-9 flex items-center justify-center gap-2 rounded hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors ${textColors} ${isDonate && label ? "border border-rose-200 text-rose-500 dark:border-rose-700/70 dark:text-rose-400 hover:border-rose-300 dark:hover:border-rose-600 hover:text-rose-600 dark:hover:text-rose-300" : ""} ${className}`}
+      className={`${label ? "px-2.5" : "w-8"} h-8 flex items-center justify-center gap-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${textColors} ${isDonate && label ? "border border-rose-200 text-rose-500 dark:border-rose-700/70 dark:text-rose-400 hover:border-rose-300 dark:hover:border-rose-600 hover:text-rose-600 dark:hover:text-rose-300" : ""} ${className}`}
     >
       {children}
-      {label ? <span className="text-xs font-bold">{label}</span> : null}
+      {label ? <span className="text-xs font-semibold">{label}</span> : null}
     </button>
   );
 
@@ -398,9 +398,9 @@ export function WorkspaceOptionsHeader({
                   ? t("header.tooltips.lightMode")
                   : t("header.tooltips.darkMode")
               }
-              className="ml-2 text-amber-500/90 hover:text-amber-600 dark:text-amber-400/50 dark:hover:text-amber-300"
+              className="ml-1"
             >
-              {isDark ? <Moon size={18} /> : <Sun size={18} />}
+              {isDark ? <Moon size={16} /> : <Sun size={16} />}
             </TitleBarButton>
 
             {/* Toggle Fullscreen Button */}
@@ -411,9 +411,8 @@ export function WorkspaceOptionsHeader({
                   ? t("header.tooltips.exitFullscreen")
                   : t("header.tooltips.enterFullscreen")
               }
-              className="text-slate-500/90 hover:text-slate-700 dark:text-slate-400/50 dark:hover:text-slate-200"
             >
-              {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </TitleBarButton>
 
             {/* Dev Tools Button */}
@@ -421,9 +420,8 @@ export function WorkspaceOptionsHeader({
               <TitleBarButton
                 onClick={onOpenDevTools}
                 tooltipText={t("header.tooltips.devTools")}
-                className="text-violet-500/90 hover:text-violet-600 dark:text-violet-400/50 dark:hover:text-violet-300"
               >
-                <Code2 size={18} />
+                <Code2 size={16} />
               </TitleBarButton>
             )}
 
@@ -431,27 +429,24 @@ export function WorkspaceOptionsHeader({
             <TitleBarButton
               onClick={onOpenAssetManagement}
               tooltipText={t("header.tooltips.assetManagement")}
-              className="text-emerald-500/90 hover:text-emerald-600 dark:text-emerald-400/50 dark:hover:text-emerald-300"
             >
-              <Library size={18} />
+              <Library size={16} />
             </TitleBarButton>
 
             {/* About Button */}
             <TitleBarButton
               onClick={onOpenAbout}
               tooltipText={t("header.tooltips.about")}
-              className="text-sky-500/90 hover:text-sky-600 dark:text-sky-400/50 dark:hover:text-sky-300"
             >
-              <Info size={18} />
+              <Info size={16} />
             </TitleBarButton>
 
             {/* Settings Button */}
             <TitleBarButton
               onClick={onOpenSettings}
               tooltipText={t("header.tooltips.settings")}
-              className="text-slate-500/90 hover:text-slate-700 dark:text-slate-400/50 dark:hover:text-slate-200"
             >
-              <Settings size={18} />
+              <Settings size={16} />
             </TitleBarButton>
           </div>
         ) : (

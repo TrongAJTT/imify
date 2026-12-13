@@ -127,7 +127,7 @@ function SortablePresetCard({
       style={style}
       className={`group relative flex flex-col items-center gap-1.5 rounded-md border p-2 transition-all select-none ${
         isSelected
-          ? "border-amber-500 bg-amber-50/70 ring-2 ring-amber-400/80 dark:border-amber-500 dark:bg-amber-900/20"
+          ? "border-sky-500 bg-sky-50/70 ring-2 ring-sky-400/70 dark:border-sky-500 dark:bg-sky-500/10"
           : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800/80"
       }`}
     >
@@ -194,7 +194,7 @@ function SortablePresetCard({
                 if (e.key === "Escape") handleCancelRename();
               }}
               autoFocus
-              className="w-full rounded border border-amber-400 bg-white dark:bg-slate-800 px-1 py-0.5 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none"
+              className="w-full rounded border border-sky-400 bg-white dark:bg-slate-800 px-1 py-0.5 text-[11px] text-slate-800 dark:text-slate-200 focus:outline-none"
               maxLength={30}
             />
             <button
@@ -493,7 +493,7 @@ export function CollagePresetGrid({
                 </div>
 
                 {customCount > 0 && (
-                  <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 px-2 py-0.5 rounded-full">
                     {customCount} {t("presetGrid.customBadge")}
                   </span>
                 )}

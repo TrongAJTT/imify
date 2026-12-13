@@ -88,31 +88,31 @@ export function GithubStarDonate({ onOpenDonate }: GithubStarDonateProps = {}) {
   const { t } = useTranslation("workspace");
 
   return (
-    <div className="inline-flex items-center h-9 rounded-xl border border-slate-300 bg-slate-50/50 p-0.5 hover:border-slate-400 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-slate-700 transition-colors select-none">
+    <div className="inline-flex items-center h-8 rounded-md border border-slate-200 bg-white/80 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-slate-700 transition-colors select-none">
       {/* GitHub Stars */}
       <Tooltip content={t("header.tooltips.github")}>
         <a
           href={IMIFY_LINKS.repository}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 h-full pl-3 pr-2.5 rounded-l-full text-[11px] font-bold text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
+          className="group flex items-center gap-1.5 h-full pl-2.5 pr-2 rounded-l-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-colors"
         >
           <Github
             size={14}
             className="shrink-0 text-slate-400 dark:text-slate-400"
           />
-          <span className="tabular-nums min-w-[8px] text-center font-bold">
+          <span className="tabular-nums min-w-[8px] text-center font-semibold">
             {stars}
           </span>
           <Star
             size={13}
-            className="text-amber-400 dark:text-amber-500 fill-amber-400 dark:fill-amber-500 shrink-0"
+            className="text-slate-400 group-hover:text-amber-500 group-hover:fill-amber-400 dark:text-slate-500 dark:group-hover:text-amber-400 dark:group-hover:fill-amber-400 shrink-0 transition-colors"
           />
         </a>
       </Tooltip>
 
       {/* Vertical Divider */}
-      <div className="w-px h-4 bg-slate-300 dark:bg-slate-800 self-center shrink-0" />
+      <div className="w-px h-4 bg-slate-200 dark:bg-slate-800 self-center shrink-0" />
 
       {/* Donate Button */}
       <Tooltip content={t("header.tooltips.donate")}>
@@ -120,11 +120,11 @@ export function GithubStarDonate({ onOpenDonate }: GithubStarDonateProps = {}) {
           href={IMIFY_LINKS.sponsor}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center justify-center w-9 h-full rounded-r-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-rose-500 dark:hover:text-rose-400 transition-colors group"
+          className="flex items-center justify-center w-8 h-full rounded-r-md text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-rose-500 dark:hover:text-rose-400 transition-colors group"
         >
           <Heart
             size={14}
-            className="fill-rose-400 stroke-rose-400 dark:fill-rose-600 dark:stroke-rose-600 group-hover:scale-125 transition-transform duration-200"
+            className="text-slate-400 dark:text-slate-500 group-hover:text-rose-500 group-hover:fill-rose-500 dark:group-hover:text-rose-400 dark:group-hover:fill-rose-400 group-hover:scale-110 transition-all duration-200"
           />
         </a>
       </Tooltip>

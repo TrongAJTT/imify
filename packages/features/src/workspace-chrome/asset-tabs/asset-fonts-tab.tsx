@@ -453,9 +453,9 @@ export function AssetFontsTab() {
               {isLocalFontAccessSupported() && (
                 <div
                   onClick={handleOpenSystemPicker}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm hover:border-violet-500 dark:hover:border-violet-500 transition-all cursor-pointer flex gap-4 items-center group"
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 shadow-sm hover:border-sky-500 dark:hover:border-sky-500 transition-colors cursor-pointer flex gap-4 items-center group"
                 >
-                  <div className="p-3 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-500 group-hover:scale-105 transition-transform">
+                  <div className="p-3 rounded-md bg-sky-50 dark:bg-sky-500/10 text-sky-500 group-hover:scale-105 transition-transform">
                     <Monitor size={22} />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -472,9 +472,9 @@ export function AssetFontsTab() {
               {/* Card 2: File Upload */}
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm hover:border-violet-500 dark:hover:border-violet-500 transition-all cursor-pointer flex gap-4 items-center group"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 shadow-sm hover:border-sky-500 dark:hover:border-sky-500 transition-colors cursor-pointer flex gap-4 items-center group"
               >
-                <div className="p-3 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-500 group-hover:scale-105 transition-transform">
+                <div className="p-3 rounded-md bg-sky-50 dark:bg-sky-500/10 text-sky-500 group-hover:scale-105 transition-transform">
                   <Upload size={22} />
                 </div>
                 <div className="flex-1 min-w-0">
