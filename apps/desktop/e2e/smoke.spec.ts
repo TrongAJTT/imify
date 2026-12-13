@@ -95,6 +95,44 @@ test.describe("Desktop Shell Smoke", () => {
     await expandHoverSwitch.click();
     await expect(expandHoverSwitch).toHaveAttribute("aria-checked", "true");
 
+    // DiscreteSlider: dragging out of dialog bounds should update value without closing dialog
+    const firstSlider = settingsDialog.locator('input[type="range"]').first();
+    const sliderBox = await firstSlider.boundingBox();
+    expect(sliderBox).not.toBeNull();
+    if (sliderBox) {
+      await page.mouse.move(
+        sliderBox.x + sliderBox.width * 0.2,
+        sliderBox.y + sliderBox.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(10, sliderBox.y + sliderBox.height / 2, { steps: 3 });
+      await page.mouse.up();
+    }
+    await expect(settingsDialog).toBeVisible();
+    await settingsDialog.getByRole("button", { name: "Default" }).first().click();
+
+    // Shortkeys tab: compact search with inline clear button
+    await settingsDialog.getByRole("button", { name: "Shortkeys" }).click();
+    const searchInput = settingsDialog.getByRole("textbox", {
+      name: "Search shortcuts",
+    });
+    await searchInput.fill("Zoom");
+    await expect(settingsDialog.getByText("Switch to Zoom mode")).toBeVisible();
+    await settingsDialog.getByRole("button", { name: "Clear Search" }).click();
+    await expect(searchInput).toHaveValue("");
+
+    // Data Management tab: unified Asset Statistics card & Clear All Data row
+    await settingsDialog
+      .getByRole("button", { name: "Data Management" })
+      .click();
+    const assetStatsCard = settingsDialog.getByTestId("asset-stats-card");
+    await expect(assetStatsCard).toBeVisible();
+    await expect(assetStatsCard.getByText("ASSET STORAGE")).toBeVisible();
+    await expect(assetStatsCard.getByText("FONT STORAGE")).toBeVisible();
+    await expect(
+      settingsDialog.getByRole("button", { name: "Clear All Data" }),
+    ).toBeVisible();
+
     await closeBtn.click();
     await expect(settingsDialog).toBeHidden();
 
