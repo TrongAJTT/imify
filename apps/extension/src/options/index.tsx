@@ -5,7 +5,7 @@ import { Storage } from "@plasmohq/storage"
 import { useStorage } from "@plasmohq/storage/hook"
 import { useMemo, useRef, useState, useEffect, useCallback } from "react"
 import { bootstrapExtensionAdapters } from "@/adapters/bootstrap-extension-adapters"
-import { SidebarPanel, BottomSheet, BottomSheetTriggerBar } from "@imify/ui"
+import { SidebarPanel } from "@imify/ui"
 import { PopupApp } from "@/popup/popup-app"
 import SidePanelLiteApp from "@/sidepanel/sidepanel-lite-app"
 import SidepanelAuditSnapshotApp from "@/sidepanel/sidepanel-audit-snapshot-app"
@@ -25,7 +25,9 @@ import {
   useIsDesktopLayout,
   getExtensionSidebarToolGroups,
   renderWorkspaceToolIcon,
-  getWorkspaceToolLabel
+  getWorkspaceToolLabel,
+  StudioNavigationSidebar,
+  StudioWorkspaceShell,
 } from "@imify/features/workspace-shell"
 import { GlobalModalsHost } from "@imify/features/shared/global-modals-host"
 import { useDevModeEnabled } from "@imify/features"
@@ -78,10 +80,8 @@ import {
 import { ContextMenuSettingsTab } from "@/options/components/context-menu/context-menu-settings-tab"
 import { ContextMenuInfoPanel } from "@/options/components/context-menu/context-menu-info-panel"
 import { SingleProcessorTab } from "@/options/components/single-processor-tab"
-import { TabButton } from "@/options/components/tab-button"
 import { type OptionsTab, type PersistedStorageState, TAB_ITEMS } from "@/options/shared"
 import {
-  CONFIGURATION_SIDEBAR_MAX_PERCENT,
   DEFAULT_WORKSPACE_LAYOUT_PREFERENCES,
   getConfigurationSidebarWidthPx,
   getNavigationSidebarWidthPx,
@@ -105,11 +105,6 @@ import { useWorkspaceHeaderStore } from "@imify/stores/stores/workspace-header-s
 import { useWorkspaceSettingsDialogStore } from "@imify/stores/stores/workspace-settings-dialog-store"
 import { FeatureBreadcrumb } from "@imify/features/shared/feature-breadcrumb"
 import { useContextMenuStateActions } from "@/options/hooks/use-context-menu-state-actions"
-import { Tooltip } from "@imify/ui/ui/tooltip"
-import {
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react"
 import { AttributionDialogWrapper } from "./components/attribution-dialog-wrapper"
 import { getStorageState, onStorageStateChanged, setStorageState } from "@/adapters/chrome-storage-state"
 import { useKeyPress } from "./hooks/use-key-press"
@@ -757,228 +752,118 @@ export default function OptionsPage() {
 
       {/* Main workspace */}
       <EditorProvider>
-        <div className="flex-1 flex overflow-hidden min-h-0">
-
-          {/* Left sidebar nav */}
-          <nav
-            className="shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col overflow-y-auto transition-[width] duration-200"
-            style={{ width: isNavCollapsed ? 56 : navigationSidebarWidth }}>
-            <div className="pt-4 pb-2 px-2 flex flex-col gap-0.5">
-              <div
-                className={`${isNavCollapsed ? "px-0 pb-2 justify-center" : "px-3 pb-2 pt-0.5 justify-between"
-                  } flex items-center`}
-              >
-                {!isNavCollapsed ? (
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-600">
-                    Features
-                  </div>
-                ) : null}
-
-                <Tooltip
-                  content={isNavCollapsed ? "Expand navigation" : "Collapse navigation"}
-                  variant="nowrap"
-                >
-                  <button
-                    type="button"
-                    onClick={() => void setIsNavCollapsed(!isNavCollapsed)}
-                    className="h-7 w-7 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
-                    aria-label={isNavCollapsed ? "Expand navigation" : "Collapse navigation"}>
-                    {isNavCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-                  </button>
-                </Tooltip>
-              </div>
-              {EXTENSION_SIDEBAR_GROUPS.map((group) => (
-                <div key={group.title} className="space-y-0.5">
-                  {!isNavCollapsed ? (
-                    <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-600">
-                      {group.title}
-                    </div>
-                  ) : null}
-                  {group.items.map((tool) => (
-                    <TabButton
-                      key={tool.id}
-                      active={tool.tabId === activeTab}
-                      label={tool.label}
-                      icon={renderWorkspaceToolIcon(tool.id, 18)}
-                      onClick={() => setActiveTab(tool.tabId)}
-                      collapsed={isNavCollapsed}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </nav>
-
-          {/* Content column */}
-          <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-            {/* Sub-tab bar for Context Menu */}
-            {activeTab === "context-menu" && (
+        <StudioWorkspaceShell
+          leftSidebar={
+            <StudioNavigationSidebar
+              headerLabel="Features"
+              groups={EXTENSION_SIDEBAR_GROUPS.map((group) => ({
+                title: group.title,
+                items: group.items.map((tool) => ({
+                  id: tool.id,
+                  label: tool.label,
+                  icon: renderWorkspaceToolIcon(tool.id, 18),
+                  active: tool.tabId === activeTab,
+                  onClick: () => setActiveTab(tool.tabId),
+                })),
+              }))}
+              collapsed={isNavCollapsed}
+              onToggleCollapse={() => void setIsNavCollapsed(!isNavCollapsed)}
+              widthPx={navigationSidebarWidth}
+            />
+          }
+          subHeader={
+            activeTab === "context-menu" ? (
               <div className="flex shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-6">
                 {CONTEXT_MENU_SUB_TABS.map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => void setActiveContextMenuSubTab(tab.id)}
-                    className={`flex items-center gap-1.5 px-3 h-10 text-[13px] font-medium border-b-2 -mb-px transition-colors ${safeActiveContextMenuSubTab === tab.id
-                      ? "border-sky-500 text-sky-600 dark:border-sky-400 dark:text-sky-400"
-                      : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                      }`}
+                    className={`flex items-center gap-1.5 px-3 h-10 text-[13px] font-medium border-b-2 -mb-px transition-colors ${
+                      safeActiveContextMenuSubTab === tab.id
+                        ? "border-sky-500 text-sky-600 dark:border-sky-400 dark:text-sky-400"
+                        : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                    }`}
                   >
                     <span className="shrink-0">{tab.icon}</span>
                     {tab.label}
                   </button>
                 ))}
               </div>
-            )}
+            ) : null
+          }
+          rightSidebar={
+            hasConfigSidebar ? (
+              <div className={!isDesktopLayout ? "flex flex-col gap-6" : undefined}>
+                {activeTab === "single" && (
+                  <ProcessorSidebarShellWrapper
+                    context="single"
+                    performancePreferences={safePerformancePreferences}
+                    onOpenSettings={() => openSettingsDialog("performance")}
+                    enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
+                  />
+                )}
 
-            {/* Scrollable content */}
-            <main className={`flex-1 overflow-y-auto md:bg-white md:dark:bg-slate-950 p-2 md:p-6 ${!isDesktopLayout && hasConfigSidebar ? "pb-14" : ""}`}>
-              {tabContent}
-            </main>
-          </div>
+                {activeTab === "batch" && (
+                  <ProcessorSidebarShellWrapper
+                    context="batch"
+                    performancePreferences={safePerformancePreferences}
+                    onOpenSettings={() => openSettingsDialog("performance")}
+                    enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
+                  />
+                )}
 
-          {/* Right panel (Desktop) */}
-          {isDesktopLayout ? (
-            <aside
-              className="shrink-0 border-l border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col overflow-y-auto"
-              style={{ width: `min(${configurationSidebarWidth}px, ${CONFIGURATION_SIDEBAR_MAX_PERCENT}%)` }}>
-              {activeTab === "single" && (
-                <ProcessorSidebarShellWrapper
-                  context="single"
-                  performancePreferences={safePerformancePreferences}
-                  onOpenSettings={() => openSettingsDialog("performance")}
-                  enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
-                />
-              )}
+                {activeTab === "splicing" && (
+                  <SplicingSidebarShell
+                    performancePreferences={safePerformancePreferences}
+                    onPreviewQualityChange={handleSidebarPreviewQualityChange}
+                    onOpenSettings={() => openSettingsDialog("performance")}
+                    enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
+                  />
+                )}
 
-              {activeTab === "batch" && (
-                <ProcessorSidebarShellWrapper
-                  context="batch"
-                  performancePreferences={safePerformancePreferences}
-                  onOpenSettings={() => openSettingsDialog("performance")}
-                  enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
-                />
-              )}
+                {activeTab === "splitter" && (
+                  <SplitterSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
 
-              {activeTab === "splicing" && (
-                <SplicingSidebarShell
-                  performancePreferences={safePerformancePreferences}
-                  onPreviewQualityChange={handleSidebarPreviewQualityChange}
-                  onOpenSettings={() => openSettingsDialog("performance")}
-                  enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
-                />
-              )}
+                {activeTab === "filling" && (
+                  <FillingSidebarPanel enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
 
-              {activeTab === "splitter" && (
-                <SplitterSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
+                {activeTab === "pattern" && (
+                  <PatternSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
 
-              {activeTab === "filling" && (
-                <FillingSidebarPanel enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
+                {activeTab === "diffchecker" && (
+                  <DiffcheckerSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
 
-              {activeTab === "pattern" && (
-                <PatternSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
+                {activeTab === "inspector" && (
+                  <InspectorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
+                {activeTab === "background-remover" && (
+                  <BackgroundRemoverSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
+                {activeTab === "qr-generator" && (
+                  <QrGeneratorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
+                {activeTab === "qr-reader" && (
+                  <QrReaderSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
+                )}
 
-              {activeTab === "diffchecker" && (
-                <DiffcheckerSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
-
-              {activeTab === "inspector" && (
-                <InspectorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
-              {activeTab === "background-remover" && (
-                <BackgroundRemoverSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
-              {activeTab === "qr-generator" && (
-                <QrGeneratorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
-              {activeTab === "qr-reader" && (
-                <QrReaderSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-              )}
-
-              <TabInfoPanel activeTab={activeTab} />
-            </aside>
-          ) : (
-            /* Mobile Bottom Sheet for Configuration */
-            hasConfigSidebar && (
-              <>
-                <BottomSheet 
-                  isOpen={isMobileSidebarOpen} 
-                  onClose={() => setIsMobileSidebarOpen(false)}
-                  title={getBottomSheetTitle()}
-                >
-                  <div className="flex flex-col gap-6">
-                    {activeTab === "single" && (
-                      <ProcessorSidebarShellWrapper
-                        context="single"
-                        performancePreferences={safePerformancePreferences}
-                        onOpenSettings={() => openSettingsDialog("performance")}
-                        enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
-                      />
-                    )}
-
-                    {activeTab === "batch" && (
-                      <ProcessorSidebarShellWrapper
-                        context="batch"
-                        performancePreferences={safePerformancePreferences}
-                        onOpenSettings={() => openSettingsDialog("performance")}
-                        enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
-                      />
-                    )}
-
-                    {activeTab === "splicing" && (
-                      <SplicingSidebarShell
-                        performancePreferences={safePerformancePreferences}
-                        onPreviewQualityChange={handleSidebarPreviewQualityChange}
-                        onOpenSettings={() => openSettingsDialog("performance")}
-                        enableWideSidebarGrid={enableWideWorkspaceSidebarGrid}
-                      />
-                    )}
-
-                    {activeTab === "splitter" && (
-                      <SplitterSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-
-                    {activeTab === "filling" && (
-                      <FillingSidebarPanel enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-
-                    {activeTab === "pattern" && (
-                      <PatternSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-
-                    {activeTab === "diffchecker" && (
-                      <DiffcheckerSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-
-                    {activeTab === "inspector" && (
-                      <InspectorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-                    {activeTab === "background-remover" && (
-                      <BackgroundRemoverSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-                    {activeTab === "qr-generator" && (
-                      <QrGeneratorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-                    {activeTab === "qr-reader" && (
-                      <QrReaderSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                    )}
-
-                    <TabInfoPanel activeTab={activeTab} />
-                  </div>
-                </BottomSheet>
-
-                {/* Persistent Trigger Bar at bottom - Compact Version (Extension) */}
-                <BottomSheetTriggerBar
-                  onClick={() => setIsMobileSidebarOpen(true)}
-                  title={getBottomSheetTitle() || "Configuration"}
-                />
-              </>
-            )
-          )}
-        </div>
+                <TabInfoPanel activeTab={activeTab} />
+              </div>
+            ) : null
+          }
+          rightSidebarWidthPx={configurationSidebarWidth}
+          rightSidebarTitle={getBottomSheetTitle() || "Configuration"}
+          isDesktopLayout={isDesktopLayout}
+          isMobileSidebarOpen={isMobileSidebarOpen}
+          onMobileSidebarOpenChange={setIsMobileSidebarOpen}
+          mainClassName="md:bg-white md:dark:bg-slate-950"
+        >
+          {tabContent}
+        </StudioWorkspaceShell>
       </EditorProvider>
     </div>
   )

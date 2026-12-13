@@ -5,7 +5,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { installDesktopNavigationAdapter } from "./adapters/desktop-navigation-adapter";
 import { installDesktopSaveAdapter } from "./adapters/desktop-save-adapter";
 import { useTranslation } from "@imify/i18n";
@@ -45,12 +44,12 @@ import {
 import { PdfStudioSidebarShell } from "@imify/features/pdf-studio";
 import { BackgroundRemoverSidebarShell } from "@imify/features/background-removal";
 import { UpscalerSidebarShell } from "@imify/features/upscaler";
-import { Tooltip } from "@imify/ui";
 import { FeatureBreadcrumb } from "@imify/features/shared/feature-breadcrumb";
 import {
-  CONFIGURATION_SIDEBAR_MAX_PERCENT,
   getConfigurationSidebarWidthPx,
   getNavigationSidebarWidthPx,
+  StudioNavigationSidebar,
+  StudioWorkspaceShell,
 } from "@imify/features/workspace-shell";
 import {
   DEFAULT_PREFER_RECENT_PRESET_ENTRY,
@@ -81,7 +80,6 @@ import {
 import { UpscalerTab } from "./features/upscaler-tab";
 import { BackgroundRemoverTab } from "./features/background-remover-tab";
 import { CollageMakerTab } from "./features/collage-maker-tab";
-import { TabButton } from "./components/tab-button";
 
 const DESKTOP_DEFAULT_TOOL_KEY = "imify_desktop_default_tool";
 const DESKTOP_NAV_COLLAPSED_KEY = "imify_desktop_nav_collapsed";
@@ -616,6 +614,8 @@ export function App() {
         usageEntries={[]}
         onResetUsageStats={() => {}}
         enableUsageStatsTab={false}
+        showNavigationSidebarOption={true}
+        allowDefaultScreenChange={true}
         layoutPreferences={layoutPreferences}
         onChangeNavigationSidebarLevel={onChangeNavigationSidebarLevel}
         onChangeConfigurationSidebarLevel={onChangeConfigurationSidebarLevel}
@@ -628,90 +628,37 @@ export function App() {
       <GlobalModalsHost />
 
       <EditorProvider>
-        <div className="flex-1 flex overflow-hidden min-h-0">
-          {/* Left navigation sidebar */}
-          <nav
-            className="shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col overflow-y-auto transition-[width] duration-200"
-            style={{ width: isNavCollapsed ? 56 : navigationSidebarWidth }}
-          >
-            <div className="pt-4 pb-2 px-2 flex flex-col gap-0.5">
-              <div
-                className={`${
-                  isNavCollapsed
-                    ? "px-0 pb-2 justify-center"
-                    : "px-3 pb-2 pt-0.5 justify-between"
-                } flex items-center`}
-              >
-                {!isNavCollapsed ? (
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-600">
-                    Imify
-                  </div>
-                ) : null}
-                <Tooltip
-                  content={
-                    isNavCollapsed ? "Expand navigation" : "Collapse navigation"
-                  }
-                  variant="nowrap"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setIsNavCollapsed(!isNavCollapsed)}
-                    className="h-7 w-7 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
-                    aria-label={
-                      isNavCollapsed ? "Expand navigation" : "Collapse navigation"
-                    }
-                  >
-                    {isNavCollapsed ? (
-                      <PanelLeftOpen size={16} />
-                    ) : (
-                      <PanelLeftClose size={16} />
-                    )}
-                  </button>
-                </Tooltip>
-              </div>
-              {desktopToolGroups.map((group) => (
-                <div key={group.title} className="space-y-0.5">
-                  {!isNavCollapsed ? (
-                    <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-600">
-                      {group.title}
-                    </div>
-                  ) : null}
-                  {group.items.map((tool) => (
-                    <TabButton
-                      key={tool.id}
-                      active={tool.id === activeTool}
-                      label={tool.label}
-                      icon={renderWorkspaceToolIcon(tool.id, 18)}
-                      onClick={() => setActiveTool(tool.id as DesktopToolId)}
-                      collapsed={isNavCollapsed}
-                    />
-                  ))}
-                </div>
-              ))}
+        <StudioWorkspaceShell
+          leftSidebar={
+            <StudioNavigationSidebar
+              headerLabel="Imify"
+              groups={desktopToolGroups.map((group) => ({
+                title: group.title,
+                items: group.items.map((tool) => ({
+                  id: tool.id,
+                  label: tool.label,
+                  icon: renderWorkspaceToolIcon(tool.id, 18),
+                  active: tool.id === activeTool,
+                  onClick: () => setActiveTool(tool.id as DesktopToolId),
+                })),
+              }))}
+              collapsed={isNavCollapsed}
+              onToggleCollapse={() => setIsNavCollapsed(!isNavCollapsed)}
+              widthPx={navigationSidebarWidth}
+            />
+          }
+          rightSidebar={configurationSidebar}
+          rightSidebarWidthPx={configurationSidebarWidth}
+          isDesktopLayout={true}
+        >
+          {isReady ? (
+            tabContent
+          ) : (
+            <div className="flex h-full items-center justify-center">
+              <WorkspaceLoadingState />
             </div>
-          </nav>
-
-          {/* Main workspace */}
-          <main className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 p-2 md:p-6">
-            {isReady ? (
-              tabContent
-            ) : (
-              <div className="flex h-full items-center justify-center">
-                <WorkspaceLoadingState />
-              </div>
-            )}
-          </main>
-
-          {/* Right configuration sidebar */}
-          <aside
-            className="shrink-0 border-l border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col overflow-y-auto"
-            style={{
-              width: `min(${configurationSidebarWidth}px, ${CONFIGURATION_SIDEBAR_MAX_PERCENT}%)`,
-            }}
-          >
-            {configurationSidebar}
-          </aside>
-        </div>
+          )}
+        </StudioWorkspaceShell>
       </EditorProvider>
     </div>
   );
