@@ -714,12 +714,12 @@ export function WorkspaceSettingsDialog({
                       title={t("data.statsTitle", "DATA STATISTICS")}
                       description={t("data.statsDesc")}
                     />
-                    <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                    <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
                       <div className="flex flex-col gap-1">
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.totalPresets")}
                         </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
+                        <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
                           {unifiedPresetStats.totalCount}
                         </span>
                       </div>
@@ -727,7 +727,7 @@ export function WorkspaceSettingsDialog({
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.persistedStores")}
                         </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
+                        <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
                           {stats.storeCount}
                         </span>
                       </div>
@@ -735,7 +735,7 @@ export function WorkspaceSettingsDialog({
                         <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                           {t("data.storageUsed")}
                         </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
+                        <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
                           {stats.sizeKb}{" "}
                           <span className="text-xs font-semibold text-slate-500">
                             KB
@@ -750,57 +750,62 @@ export function WorkspaceSettingsDialog({
                       title={t("data.assetStatsTitle")}
                       description={t("data.assetStatsDesc")}
                     />
-                    <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                          {t("data.savedWatermarks")}
-                        </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-                          {assetStats.watermarkCount}
-                        </span>
+                    <div
+                      data-testid="asset-stats-card"
+                      className="divide-y divide-slate-200/80 rounded-lg border border-slate-200 bg-slate-50/50 dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-950/40"
+                    >
+                      <div className="grid grid-cols-3 gap-4 p-3.5">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                            {t("data.savedWatermarks")}
+                          </span>
+                          <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                            {assetStats.watermarkCount}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                            {t("data.cachedModels")}
+                          </span>
+                          <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                            {assetStats.cachedModelCount}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                            {t("data.assetStorage", "ASSET STORAGE")}
+                          </span>
+                          <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                            {assetStats.totalSizeFormatted}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                          {t("data.cachedModels")}
-                        </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-                          {assetStats.cachedModelCount}
-                        </span>
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                          {t("data.storageOccupied")}
-                        </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-                          {assetStats.totalSizeFormatted}
-                        </span>
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/40">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                          {t("data.googleFonts")}
-                        </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-                          {assetStats.googleFontCount}
-                        </span>
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                          {t("data.customFonts")}
-                        </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-                          {assetStats.customFontCount}
-                        </span>
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                          {t("data.storageOccupied")}
-                        </span>
-                        <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-                          {assetStats.fontSizeFormatted}
-                        </span>
+                      <div className="grid grid-cols-3 gap-4 p-3.5">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                            {t("data.googleFonts")}
+                          </span>
+                          <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                            {assetStats.googleFontCount}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                            {t("data.customFonts")}
+                          </span>
+                          <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                            {assetStats.customFontCount}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                            {t("data.fontStorage", "FONT STORAGE")}
+                          </span>
+                          <span className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                            {assetStats.fontSizeFormatted}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </section>
@@ -819,7 +824,7 @@ export function WorkspaceSettingsDialog({
                           className="group flex flex-col items-start p-3.5 text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-sky-500/40 dark:hover:border-sky-500/40 transition-all cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30"
                         >
                           <div className="flex items-center gap-2.5 w-full mb-1.5">
-                            <div className="text-sky-600 dark:text-sky-400 group-hover:scale-105 transition-transform">
+                            <div className="text-sky-600 dark:text-sky-400">
                               <Download size={16} />
                             </div>
                             <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
@@ -838,7 +843,7 @@ export function WorkspaceSettingsDialog({
                           className="group flex flex-col items-start p-3.5 text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-sky-500/40 dark:hover:border-sky-500/40 transition-all cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30"
                         >
                           <div className="flex items-center gap-2.5 w-full mb-1.5">
-                            <div className="text-sky-600 dark:text-sky-400 group-hover:scale-105 transition-transform">
+                            <div className="text-sky-600 dark:text-sky-400">
                               <Upload size={16} />
                             </div>
                             <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
@@ -858,7 +863,7 @@ export function WorkspaceSettingsDialog({
                       title={t("data.schemaTitle")}
                       description={t("data.schemaDesc")}
                     />
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900/40">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-900/40">
                       <div className="flex items-center justify-between gap-3">
                         <div>
                           <BodyText className="font-semibold text-slate-800 dark:text-slate-200">
@@ -883,30 +888,32 @@ export function WorkspaceSettingsDialog({
                             {t("data.migrateBtn")}
                           </Button>
                         ) : (
-                          <span className="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
+                          <span className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
                             {t("data.schemaUpToDate")}
                           </span>
                         )}
                       </div>
                     </div>
-                    {/* Clear / Reset Card */}
-                    <button
-                      type="button"
-                      onClick={handleClearAllData}
-                      className="w-full group flex flex-col items-start p-3.5 text-left rounded-lg border border-rose-200/70 dark:border-rose-900/30 bg-rose-50/30 dark:bg-rose-950/10 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 hover:border-rose-400/50 dark:hover:border-rose-700/50 transition-all cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/20"
-                    >
-                      <div className="flex items-center gap-2.5 w-full mb-1.5">
-                        <div className="text-rose-600 dark:text-rose-400 group-hover:scale-105 transition-transform">
-                          <Trash2 size={16} />
-                        </div>
-                        <span className="font-semibold text-sm text-rose-700 dark:text-rose-300 group-hover:text-rose-600 dark:group-hover:text-rose-200 transition-colors">
+                    <div className="flex flex-col gap-3 rounded-lg border border-rose-200/80 bg-rose-50/30 px-3.5 py-3 dark:border-rose-900/40 dark:bg-rose-950/10 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <BodyText className="font-semibold text-rose-700 dark:text-rose-300">
                           {t("data.clearData")}
-                        </span>
+                        </BodyText>
+                        <MutedText className="text-xs">
+                          {t("data.clearDataDesc")}
+                        </MutedText>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
-                        {t("data.clearDataDesc")}
-                      </p>
-                    </button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleClearAllData}
+                        className="shrink-0 rounded-md border-rose-200 bg-white text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-800/60 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                      >
+                        <Trash2 size={14} />
+                        {t("data.clearData")}
+                      </Button>
+                    </div>
                   </section>
                 </div>
               ) : null}

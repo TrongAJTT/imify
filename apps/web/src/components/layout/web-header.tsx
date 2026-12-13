@@ -137,13 +137,43 @@ export function WebHeader() {
       ),
     );
   const [layoutPreferences, setLayoutPreferences] =
-    useState<WorkspaceLayoutPreferences>(() =>
-      safeRead(
+    useState<WorkspaceLayoutPreferences>(DEFAULT_WORKSPACE_LAYOUT_PREFERENCES);
+  const layoutPreferencesRef = React.useRef(layoutPreferences);
+  layoutPreferencesRef.current = layoutPreferences;
+
+  React.useEffect(() => {
+    const syncLayoutPreferences = () => {
+      const next = safeRead(
         WORKSPACE_LAYOUT_PREFERENCES_KEY,
         DEFAULT_WORKSPACE_LAYOUT_PREFERENCES,
         normalizeWorkspaceLayoutPreferences,
-      ),
-    );
+      );
+      layoutPreferencesRef.current = next;
+      setLayoutPreferences(next);
+    };
+
+    syncLayoutPreferences();
+    window.addEventListener(LAYOUT_PREFERENCES_EVENT, syncLayoutPreferences);
+    window.addEventListener("storage", syncLayoutPreferences);
+    return () => {
+      window.removeEventListener(
+        LAYOUT_PREFERENCES_EVENT,
+        syncLayoutPreferences,
+      );
+      window.removeEventListener("storage", syncLayoutPreferences);
+    };
+  }, []);
+
+  const updateLayoutPreferences = useCallback(
+    (patch: Partial<WorkspaceLayoutPreferences>) => {
+      const next = { ...layoutPreferencesRef.current, ...patch };
+      layoutPreferencesRef.current = next;
+      setLayoutPreferences(next);
+      safeWrite(WORKSPACE_LAYOUT_PREFERENCES_KEY, next);
+      publishLayoutPreferencesChanged();
+    },
+    [],
+  );
   const [performancePreferences, setPerformancePreferences] = useState(() =>
     safeRead(
       PERFORMANCE_PREFERENCES_KEY,
@@ -340,30 +370,15 @@ export function WebHeader() {
         usageEntries={[]}
         onResetUsageStats={() => undefined}
         layoutPreferences={layoutPreferences}
-        onChangeNavigationSidebarLevel={(level) => {
-          const next = { ...layoutPreferences, navigationSidebarLevel: level };
-          setLayoutPreferences(next);
-          safeWrite(WORKSPACE_LAYOUT_PREFERENCES_KEY, next);
-          publishLayoutPreferencesChanged();
-        }}
-        onChangeConfigurationSidebarLevel={(level) => {
-          const next = {
-            ...layoutPreferences,
-            configurationSidebarLevel: level,
-          };
-          setLayoutPreferences(next);
-          safeWrite(WORKSPACE_LAYOUT_PREFERENCES_KEY, next);
-          publishLayoutPreferencesChanged();
-        }}
-        onChangeExpandNavOnHover={(enabled) => {
-          const next = {
-            ...layoutPreferences,
-            expandNavOnHover: enabled,
-          };
-          setLayoutPreferences(next);
-          safeWrite(WORKSPACE_LAYOUT_PREFERENCES_KEY, next);
-          publishLayoutPreferencesChanged();
-        }}
+        onChangeNavigationSidebarLevel={(level) =>
+          updateLayoutPreferences({ navigationSidebarLevel: level })
+        }
+        onChangeConfigurationSidebarLevel={(level) =>
+          updateLayoutPreferences({ configurationSidebarLevel: level })
+        }
+        onChangeExpandNavOnHover={(enabled) =>
+          updateLayoutPreferences({ expandNavOnHover: enabled })
+        }
         performancePreferences={performancePreferences}
         onChangePerformancePreferences={(value) => {
           const next = normalizePerformancePreferences(value);

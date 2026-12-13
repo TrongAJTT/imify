@@ -1,12 +1,11 @@
 import React from "react"
 import { useMemo, useState } from "react"
-import { RotateCcw, X } from "lucide-react"
+import { RotateCcw, Search, X } from "lucide-react"
 
 import { ShortcutBindingInput } from "@imify/ui/ui/shortcut-binding-input"
 import { SettingsItemHeader } from "@imify/ui/ui/settings-item-header"
 import { SettingsSectionHeader } from "@imify/ui/ui/settings-section-header"
 import { Button } from "@imify/ui/ui/button"
-import { TextInput } from "@imify/ui/ui/text-input"
 import { useShortcutPreferences } from "@imify/stores/use-shortcut-preferences"
 import {
   DEFAULT_SHORTCUT_PREFERENCES,
@@ -125,31 +124,40 @@ export function SettingsShortcutsPanel({ isMobile }: { isMobile?: boolean }) {
           />
           <Button
             type="button"
+            size="sm"
             variant="outline"
-            className="rounded-lg border-slate-200 dark:border-slate-700"
+            className="shrink-0 rounded-md border-slate-200 dark:border-slate-700"
             onClick={resetAllShortcutBindings}
           >
-            <RotateCcw size={14} />
+            <RotateCcw size={13} />
             {t("shortcuts.resetAll", "Reset All")}
           </Button>
         </div>
 
-        <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-          <TextInput
-            label={t("shortcuts.searchLabel", "Search shortcuts")}
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder={t("shortcuts.searchPlaceholder", "Search by action name or key combination (e.g. Ctrl+Shift+E)")}
+        <div className="relative">
+          <Search
+            size={14}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
           />
-          <Button
-            type="button"
-            variant="outline"
-            className="rounded-lg border-slate-200 dark:border-slate-700"
-            onClick={() => setSearchQuery("")}
-            disabled={!searchQuery.trim()}
-          >
-            {t("shortcuts.clearSearch", "Clear Search")}
-          </Button>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            aria-label={t("shortcuts.searchLabel", "Search shortcuts")}
+            placeholder={t("shortcuts.searchPlaceholder", "Search by action name or key combination (e.g. Ctrl+Shift+E)")}
+            className="h-9 w-full rounded-md border border-slate-200 bg-white pl-9 pr-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+          />
+          {searchQuery.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label={t("shortcuts.clearSearch", "Clear Search")}
+              title={t("shortcuts.clearSearch", "Clear Search")}
+              className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X size={13} />
+            </button>
+          ) : null}
         </div>
 
         {!isLoading && searchQuery.trim() ? (
@@ -175,62 +183,92 @@ export function SettingsShortcutsPanel({ isMobile }: { isMobile?: boolean }) {
 
         {filteredGroupedDefinitions.map(([category, items]) => (
           <div key={category} className="space-y-2">
-            <MutedText className="text-xs font-semibold uppercase tracking-wide">
+            <MutedText className="text-[11px] font-semibold uppercase tracking-wider">
               {t(`shortcuts.categories.${category}`, category)}
             </MutedText>
-            {items.map((definition) => {
-              const conflicts = conflictMap.get(definition.id) ?? []
-              return (
-                <div
-                  key={definition.id}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/40 px-3 py-3"
-                >
-                  <div className="grid gap-3 md:grid-cols-2 md:items-start">
-                    <div className="space-y-1">
-                      <BodyText className="font-medium">{t(`shortcuts.actions.${definition.id}.label`, definition.label)}</BodyText>
-                      <MutedText className="text-xs">{t(`shortcuts.actions.${definition.id}.description`, definition.description)}</MutedText>
-                      <MutedText className="text-[11px]">
-                        {t("shortcuts.defaultLabel", { binding: formatShortcutBinding(DEFAULT_SHORTCUT_PREFERENCES[definition.id]).replace("Unassigned", t("shortcuts.unassigned", "Unassigned")) })}
-                      </MutedText>
-                    </div>
+            <div className="divide-y divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-slate-800/80 dark:border-slate-800 dark:bg-slate-900/40">
+              {items.map((definition) => {
+                const conflicts = conflictMap.get(definition.id) ?? []
+                const currentBinding = preferences[definition.id]
+                const defaultBinding = DEFAULT_SHORTCUT_PREFERENCES[definition.id]
+                const isDefault =
+                  shortcutBindingToIdentifier(currentBinding) ===
+                  shortcutBindingToIdentifier(defaultBinding)
+                const clearLabel = t("shortcuts.clear", "Clear")
+                const resetLabel = t("shortcuts.reset", "Reset")
 
-                    <div className="space-y-2">
-                      <ShortcutBindingInput
-                        value={preferences[definition.id]}
-                        onChange={(nextBinding) => setShortcutBinding(definition.id, nextBinding)}
-                      />
-                      <div className="flex items-center justify-end gap-2">
+                return (
+                  <div
+                    key={definition.id}
+                    className="px-3.5 py-2.5 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30"
+                  >
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <BodyText className="text-sm font-medium">
+                            {t(`shortcuts.actions.${definition.id}.label`, definition.label)}
+                          </BodyText>
+                          <MutedText className="font-mono text-[11px]">
+                            {t("shortcuts.defaultLabel", {
+                              binding: formatShortcutBinding(defaultBinding).replace(
+                                "Unassigned",
+                                t("shortcuts.unassigned", "Unassigned")
+                              ),
+                            })}
+                          </MutedText>
+                        </div>
+                        <MutedText className="text-xs leading-relaxed">
+                          {t(`shortcuts.actions.${definition.id}.description`, definition.description)}
+                        </MutedText>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <ShortcutBindingInput
+                          value={currentBinding}
+                          onChange={(nextBinding) => setShortcutBinding(definition.id, nextBinding)}
+                          className="w-[132px]"
+                        />
                         <Button
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                          aria-label={clearLabel}
+                          title={clearLabel}
+                          className="h-8 w-8 rounded-md p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                           onClick={() => setShortcutBinding(definition.id, null)}
-                          disabled={!preferences[definition.id]}
+                          disabled={!currentBinding}
                         >
                           <X size={14} />
-                          {t("shortcuts.clear", "Clear")}
                         </Button>
                         <Button
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                          aria-label={resetLabel}
+                          title={resetLabel}
+                          className="h-8 w-8 rounded-md p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                           onClick={() => resetShortcutBinding(definition.id)}
+                          disabled={isDefault}
                         >
-                          {t("shortcuts.reset", "Reset")}
+                          <RotateCcw size={13} />
                         </Button>
                       </div>
                     </div>
+                    {conflicts.length ? (
+                      <MutedText className="mt-1.5 text-xs !text-amber-700 dark:!text-amber-300">
+                        {t("shortcuts.conflict", {
+                          actions: conflicts
+                            .map((actionId) =>
+                              t(`shortcuts.actions.${actionId}.label`, definitionMap[actionId]?.label ?? actionId)
+                            )
+                            .join(", "),
+                        })}
+                      </MutedText>
+                    ) : null}
                   </div>
-                  {conflicts.length ? (
-                    <MutedText className="mt-2 text-xs !text-amber-700 dark:!text-amber-300">
-                      {t("shortcuts.conflict", { actions: conflicts.map((actionId) => t(`shortcuts.actions.${actionId}.label`, definitionMap[actionId]?.label ?? actionId)).join(", ") })}
-                    </MutedText>
-                  ) : null}
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         ))}
       </section>
