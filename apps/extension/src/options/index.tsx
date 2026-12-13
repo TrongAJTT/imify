@@ -732,6 +732,12 @@ export default function OptionsPage() {
             configurationSidebarLevel: level
           })
         }}
+        onChangeExpandNavOnHover={(enabled: boolean) => {
+          void setLayoutPreferences({
+            ...safeLayoutPreferences,
+            expandNavOnHover: enabled
+          })
+        }}
         performancePreferences={performancePreferences}
         onChangePerformancePreferences={(value) => {
           setLivePerformancePreferences(value)
@@ -769,6 +775,7 @@ export default function OptionsPage() {
               collapsed={isNavCollapsed}
               onToggleCollapse={() => void setIsNavCollapsed(!isNavCollapsed)}
               widthPx={navigationSidebarWidth}
+              expandOnHover={safeLayoutPreferences.expandNavOnHover}
             />
           }
           subHeader={

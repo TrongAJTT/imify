@@ -127,6 +127,7 @@ export function WorkspaceShell({
       collapsed={isNavCollapsed}
       onToggleCollapse={handleToggleCollapse}
       widthPx={navigationSidebarWidth}
+      expandOnHover={layoutPreferences.expandNavOnHover}
     />
   ) : null;
 

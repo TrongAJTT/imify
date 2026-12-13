@@ -13,6 +13,7 @@ import {
   History,
   Keyboard,
   ListTree,
+  PanelLeft,
   RotateCcw,
   ShieldAlert,
   Trash2,
@@ -94,6 +95,7 @@ interface WorkspaceSettingsDialogProps {
   layoutPreferences: WorkspaceLayoutPreferences;
   onChangeNavigationSidebarLevel: (level: SidebarWidthLevel) => void;
   onChangeConfigurationSidebarLevel: (level: SidebarWidthLevel) => void;
+  onChangeExpandNavOnHover?: (enabled: boolean) => void;
   performancePreferences: PerformancePreferences;
   onChangePerformancePreferences: (value: PerformancePreferences) => void;
   enableUsageStatsTab?: boolean;
@@ -117,6 +119,7 @@ export function WorkspaceSettingsDialog({
   layoutPreferences,
   onChangeNavigationSidebarLevel,
   onChangeConfigurationSidebarLevel,
+  onChangeExpandNavOnHover,
   performancePreferences,
   onChangePerformancePreferences,
   enableUsageStatsTab = true,
@@ -517,19 +520,30 @@ export function WorkspaceSettingsDialog({
                       description={t("general.layoutDesc")}
                     />
                     {showNavigationSidebarOption && (
-                      <DiscreteSlider
-                        label={t("general.navWidthLabel")}
-                        value={layoutPreferences.navigationSidebarLevel}
-                        options={navigationWidthSliderOptions}
-                        onChange={(value) =>
-                          onChangeNavigationSidebarLevel(
-                            value as SidebarWidthLevel,
-                          )
-                        }
-                        valueFormatter={(option) =>
-                          `${option.label} (${navigationWidthPx}px)`
-                        }
-                      />
+                      <>
+                        <DiscreteSlider
+                          label={t("general.navWidthLabel")}
+                          value={layoutPreferences.navigationSidebarLevel}
+                          options={navigationWidthSliderOptions}
+                          onChange={(value) =>
+                            onChangeNavigationSidebarLevel(
+                              value as SidebarWidthLevel,
+                            )
+                          }
+                          valueFormatter={(option) =>
+                            `${option.label} (${navigationWidthPx}px)`
+                          }
+                        />
+                        {onChangeExpandNavOnHover && (
+                          <CheckboxCard
+                            title={t("general.expandNavOnHover")}
+                            subtitle={t("general.expandNavOnHoverDesc")}
+                            icon={<PanelLeft size={14} />}
+                            checked={layoutPreferences.expandNavOnHover}
+                            onChange={onChangeExpandNavOnHover}
+                          />
+                        )}
+                      </>
                     )}
                     <DiscreteSlider
                       label={t("general.configWidthLabel")}

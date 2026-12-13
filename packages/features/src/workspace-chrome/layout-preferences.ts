@@ -15,6 +15,7 @@ export const CONFIGURATION_SIDEBAR_MAX_PERCENT = 40
 export interface WorkspaceLayoutPreferences {
   navigationSidebarLevel: SidebarWidthLevel
   configurationSidebarLevel: SidebarWidthLevel
+  expandNavOnHover: boolean
 }
 
 export const NAVIGATION_SIDEBAR_WIDTH_OPTIONS: readonly SidebarWidthOption[] = [
@@ -38,7 +39,8 @@ export const CONFIGURATION_SIDEBAR_WIDTH_OPTIONS: readonly SidebarWidthOption[] 
 
 export const DEFAULT_WORKSPACE_LAYOUT_PREFERENCES: WorkspaceLayoutPreferences = {
   navigationSidebarLevel: 2,
-  configurationSidebarLevel: 2
+  configurationSidebarLevel: 2,
+  expandNavOnHover: true
 }
 
 function normalizeSidebarLevel(value: unknown, fallback: SidebarWidthLevel): SidebarWidthLevel {
@@ -61,7 +63,11 @@ export function normalizeWorkspaceLayoutPreferences(value: unknown): WorkspaceLa
     configurationSidebarLevel: normalizeSidebarLevel(
       input.configurationSidebarLevel,
       DEFAULT_WORKSPACE_LAYOUT_PREFERENCES.configurationSidebarLevel
-    )
+    ),
+    expandNavOnHover:
+      typeof input.expandNavOnHover === "boolean"
+        ? input.expandNavOnHover
+        : DEFAULT_WORKSPACE_LAYOUT_PREFERENCES.expandNavOnHover
   }
 }
 

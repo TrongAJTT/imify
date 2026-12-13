@@ -20,7 +20,9 @@
     "preferRecentPresetDesc": "Mở preset được sử dụng gần đây nhất khi truy cập các công cụ dựa trên preset, nếu có.",
     "layoutTitle": "CHIỀU RỘNG THANH BÊN KHÔNG GIAN LÀM VIỆC",
     "layoutDesc": "Điều chỉnh chiều rộng thanh bên trái và phải với các bước cài đặt sẵn.",
-    "navWidthLabel": "Chiều rộng thanh bên điều hướng (chỉ Ext)",
+    "navWidthLabel": "Chiều rộng thanh bên điều hướng",
+    "expandNavOnHover": "Mở rộng thanh điều hướng khi di chuột",
+    "expandNavOnHoverDesc": "Tạm thời bung nổi thanh điều hướng bên trái khi di chuột qua lúc đang thu gọn.",
     "configWidthLabel": "Chiều rộng thanh bên cấu hình",
     "configWidthFormatter": "{{label}} ({{width}}px)",
     "configWidthFormatterPercent": "{{label}} ({{width}}px, {{percent}}%)"

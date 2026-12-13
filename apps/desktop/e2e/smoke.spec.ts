@@ -36,16 +36,20 @@ test.describe("Desktop Shell Smoke", () => {
       const btn = toolButtons.nth(i);
       await btn.click();
       await expect(main).toBeVisible();
-      const textLen = (await main.innerText()).trim().length;
-      expect(textLen).toBeGreaterThan(0);
+      await expect
+        .poll(async () => (await main.innerText()).trim().length)
+        .toBeGreaterThan(0);
     }
 
-    // Sidebar collapse / expand
+    // Sidebar collapse / expand & hover-to-expand overlay
     await page.getByRole("button", { name: "Collapse navigation" }).click();
-    await expect(
-      page.getByRole("button", { name: "Expand navigation" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Expand navigation" }).click();
+    const expandBtn = page.getByRole("button", { name: "Expand navigation" });
+    await expect(expandBtn).toBeVisible();
+    await nav.hover();
+    await expect(nav.getByText("Single Processor")).toBeVisible();
+    await main.hover();
+    await expect(nav.getByText("Single Processor")).toBeHidden();
+    await expandBtn.click();
     await expect(
       page.getByRole("button", { name: "Collapse navigation" }),
     ).toBeVisible();

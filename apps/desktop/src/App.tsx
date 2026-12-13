@@ -169,6 +169,7 @@ export function App() {
     enableWideSidebarGrid,
     onChangeNavigationSidebarLevel,
     onChangeConfigurationSidebarLevel,
+    onChangeExpandNavOnHover,
   } = useWorkspaceLayoutPreferences();
 
   const { i18n: i18nInstance } = useTranslation("workspace");
@@ -619,6 +620,7 @@ export function App() {
         layoutPreferences={layoutPreferences}
         onChangeNavigationSidebarLevel={onChangeNavigationSidebarLevel}
         onChangeConfigurationSidebarLevel={onChangeConfigurationSidebarLevel}
+        onChangeExpandNavOnHover={onChangeExpandNavOnHover}
         performancePreferences={performancePreferences}
         onChangePerformancePreferences={(value) => {
           persistPerformancePreferences(value);
@@ -645,6 +647,7 @@ export function App() {
               collapsed={isNavCollapsed}
               onToggleCollapse={() => setIsNavCollapsed(!isNavCollapsed)}
               widthPx={navigationSidebarWidth}
+              expandOnHover={layoutPreferences.expandNavOnHover}
             />
           }
           rightSidebar={configurationSidebar}

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Tooltip } from "@imify/ui/ui/tooltip";
 
@@ -24,6 +24,9 @@ export interface StudioNavButtonProps {
   onClick: () => void;
   collapsed?: boolean;
 }
+
+const HOVER_OPEN_DELAY_MS = 120;
+const HOVER_CLOSE_DELAY_MS = 150;
 
 export function StudioNavButton({
   active,
@@ -77,6 +80,7 @@ export interface StudioNavigationSidebarProps {
   onToggleCollapse: () => void;
   widthPx: number;
   collapsedWidthPx?: number;
+  expandOnHover?: boolean;
   expandLabel?: string;
   collapseLabel?: string;
 }
@@ -88,25 +92,92 @@ export function StudioNavigationSidebar({
   onToggleCollapse,
   widthPx,
   collapsedWidthPx = 56,
+  expandOnHover = true,
   expandLabel = "Expand navigation",
   collapseLabel = "Collapse navigation",
 }: StudioNavigationSidebarProps) {
+  const [isHoverExpanded, setIsHoverExpanded] = useState(false);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!collapsed || !expandOnHover) {
+      clearTimers();
+      setIsHoverExpanded(false);
+    }
+  }, [collapsed, expandOnHover, clearTimers]);
+
+  useEffect(() => {
+    return () => {
+      clearTimers();
+    };
+  }, [clearTimers]);
+
+  const handleMouseEnter = useCallback(() => {
+    if (!collapsed || !expandOnHover) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      !window.matchMedia("(hover: hover)").matches
+    ) {
+      return;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (isHoverExpanded || openTimerRef.current) return;
+    openTimerRef.current = setTimeout(() => {
+      openTimerRef.current = null;
+      setIsHoverExpanded(true);
+    }, HOVER_OPEN_DELAY_MS);
+  }, [collapsed, expandOnHover, isHoverExpanded]);
+
+  const handleMouseLeave = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (!isHoverExpanded) return;
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setIsHoverExpanded(false);
+    }, HOVER_CLOSE_DELAY_MS);
+  }, [isHoverExpanded]);
+
+  const isOverlayActive = collapsed && expandOnHover && isHoverExpanded;
+  const showExpandedLabels = !collapsed || isOverlayActive;
   const toggleLabel = collapsed ? expandLabel : collapseLabel;
 
-  return (
+  const navNode = (
     <nav
-      className="shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col overflow-y-auto transition-[width] duration-200"
-      style={{ width: collapsed ? collapsedWidthPx : widthPx }}
+      className={`border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col overflow-y-auto transition-[width,box-shadow] duration-200 ${
+        isOverlayActive
+          ? "absolute inset-y-0 left-0 z-30 shadow-xl"
+          : "shrink-0 h-full"
+      }`}
+      style={{ width: showExpandedLabels ? widthPx : collapsedWidthPx }}
     >
       <div className="pt-4 pb-2 px-2 flex flex-col gap-0.5">
         <div
           className={`${
-            collapsed
+            !showExpandedLabels
               ? "px-0 pb-2 justify-center"
               : "px-3 pb-2 pt-0.5 justify-between"
           } flex items-center`}
         >
-          {!collapsed ? (
+          {showExpandedLabels ? (
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-600 truncate">
               {headerLabel}
             </div>
@@ -115,7 +186,11 @@ export function StudioNavigationSidebar({
           <Tooltip content={toggleLabel} variant="nowrap">
             <button
               type="button"
-              onClick={onToggleCollapse}
+              onClick={() => {
+                clearTimers();
+                setIsHoverExpanded(false);
+                onToggleCollapse();
+              }}
               className="h-7 w-7 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
               aria-label={toggleLabel}
             >
@@ -130,7 +205,7 @@ export function StudioNavigationSidebar({
 
         {groups.map((group) => (
           <div key={group.title} className="space-y-0.5">
-            {!collapsed ? (
+            {showExpandedLabels ? (
               <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-600 truncate">
                 {group.title}
               </div>
@@ -142,13 +217,34 @@ export function StudioNavigationSidebar({
                 active={item.active}
                 label={item.label}
                 icon={item.icon}
-                onClick={item.onClick}
-                collapsed={collapsed}
+                onClick={() => {
+                  if (isOverlayActive) {
+                    clearTimers();
+                    setIsHoverExpanded(false);
+                  }
+                  item.onClick();
+                }}
+                collapsed={!showExpandedLabels}
               />
             ))}
           </div>
         ))}
       </div>
     </nav>
+  );
+
+  if (!collapsed) {
+    return navNode;
+  }
+
+  return (
+    <div
+      className="relative shrink-0 h-full"
+      style={{ width: collapsedWidthPx }}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      {navNode}
+    </div>
   );
 }

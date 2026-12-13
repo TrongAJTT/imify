@@ -24,6 +24,7 @@ export function useWorkspaceLayoutPreferences(): {
   enableWideSidebarGrid: boolean;
   onChangeNavigationSidebarLevel: (level: SidebarWidthLevel) => void;
   onChangeConfigurationSidebarLevel: (level: SidebarWidthLevel) => void;
+  onChangeExpandNavOnHover: (enabled: boolean) => void;
 } {
   const [layoutPreferences, setLayoutPreferences] = useState(
     () => readLayoutPreferences(),
@@ -79,10 +80,23 @@ export function useWorkspaceLayoutPreferences(): {
     [persist],
   );
 
+  const onChangeExpandNavOnHover = useCallback(
+    (enabled: boolean) => {
+      persist(
+        normalizeWorkspaceLayoutPreferences({
+          ...readLayoutPreferences(),
+          expandNavOnHover: enabled,
+        }),
+      );
+    },
+    [persist],
+  );
+
   return {
     layoutPreferences,
     enableWideSidebarGrid: layoutPreferences.configurationSidebarLevel >= 5,
     onChangeNavigationSidebarLevel,
     onChangeConfigurationSidebarLevel,
+    onChangeExpandNavOnHover,
   };
 }

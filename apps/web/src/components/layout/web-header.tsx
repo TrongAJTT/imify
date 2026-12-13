@@ -355,6 +355,15 @@ export function WebHeader() {
           safeWrite(WORKSPACE_LAYOUT_PREFERENCES_KEY, next);
           publishLayoutPreferencesChanged();
         }}
+        onChangeExpandNavOnHover={(enabled) => {
+          const next = {
+            ...layoutPreferences,
+            expandNavOnHover: enabled,
+          };
+          setLayoutPreferences(next);
+          safeWrite(WORKSPACE_LAYOUT_PREFERENCES_KEY, next);
+          publishLayoutPreferencesChanged();
+        }}
         performancePreferences={performancePreferences}
         onChangePerformancePreferences={(value) => {
           const next = normalizePerformancePreferences(value);

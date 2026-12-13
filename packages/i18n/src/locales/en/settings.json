@@ -20,7 +20,9 @@
     "preferRecentPresetDesc": "Open the most recently used preset when entering preset-based tools, if available.",
     "layoutTitle": "WORKSPACE SIDEBAR WIDTHS",
     "layoutDesc": "Tune left and right sidebar width with preset steps.",
-    "navWidthLabel": "Navigation sidebar width (Ext only)",
+    "navWidthLabel": "Navigation sidebar width",
+    "expandNavOnHover": "Expand navigation on hover",
+    "expandNavOnHoverDesc": "Temporarily float open the left navigation sidebar when hovering over the collapsed rail.",
     "configWidthLabel": "Configuration sidebar width",
     "configWidthFormatter": "{{label}} ({{width}}px)",
     "configWidthFormatterPercent": "{{label}} ({{width}}px, {{percent}}%)"
