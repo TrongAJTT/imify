@@ -52,36 +52,38 @@ export function WebFooter() {
 
   if (!isFullFooter) {
     return (
-      <footer className="border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex w-full items-center justify-between px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-4">
+      <footer className="h-7 shrink-0 border-t border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex h-full w-full items-center justify-between px-4 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-3 min-w-0">
             <span
               suppressHydrationWarning
-              className="font-semibold text-slate-900 dark:text-slate-100"
+              className="font-semibold text-slate-700 dark:text-slate-200 shrink-0"
             >
               Imify Web v{displayVersion}
             </span>
-            <span className="h-3 w-px bg-slate-200 dark:bg-slate-800" />
-            <span className="hidden md:inline">{t("footer.shortDesc")}</span>
+            <span className="hidden md:inline h-3 w-px bg-slate-200 dark:bg-slate-800" />
+            <span className="hidden md:inline truncate">
+              {t("footer.shortDesc")}
+            </span>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4 shrink-0">
             <Link
               href={APP_ROUTES.RECOVERY}
-              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
             >
               {t("footer.recovery")}
             </Link>
             <Link
               href={IMIFY_LINKS.terms}
               target="_blank"
-              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
             >
               {t("footer.terms")}
             </Link>
             <Link
               href={IMIFY_LINKS.privacy}
               target="_blank"
-              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
             >
               {t("footer.privacy")}
             </Link>

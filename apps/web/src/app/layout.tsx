@@ -3,6 +3,7 @@ import "./globals.css"
 import { AppProviders } from "./app-providers"
 import { WebFooter } from "@/components/layout/web-footer"
 import { WebHeader } from "@/components/layout/web-header"
+import { WebAppFrame } from "@/components/layout/web-app-frame"
 import { WorkspaceLayout } from "@/components/layout/workspace-layout"
 import { PwaRegistration } from "@/components/pwa/registration"
 import { ChunkErrorRecovery } from "@/components/pwa/chunk-error-recovery"
@@ -66,9 +67,11 @@ export default function RootLayout({
         <AppProviders>
           <ChunkErrorRecovery />
           <PwaRegistration />
-          <WebHeader />
-          <WorkspaceLayout>{children}</WorkspaceLayout>
-          <WebFooter />
+          <WebAppFrame>
+            <WebHeader />
+            <WorkspaceLayout>{children}</WorkspaceLayout>
+            <WebFooter />
+          </WebAppFrame>
         </AppProviders>
       </body>
     </html>
