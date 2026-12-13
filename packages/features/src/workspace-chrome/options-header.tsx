@@ -529,7 +529,7 @@ export function WorkspaceOptionsHeader({
                   >
                     <Code2
                       size={16}
-                      className="text-violet-500/90 dark:text-violet-400/50"
+                      className="text-slate-400 dark:text-slate-500"
                     />
                     <span>{t("header.menu.devTools")}</span>
                   </button>
@@ -546,7 +546,7 @@ export function WorkspaceOptionsHeader({
                 >
                   <Library
                     size={16}
-                    className="text-emerald-500/90 dark:text-emerald-400/50"
+                    className="text-slate-400 dark:text-slate-500"
                   />
                   <span>{t("header.menu.assets")}</span>
                 </button>
@@ -562,7 +562,7 @@ export function WorkspaceOptionsHeader({
                 >
                   <Info
                     size={16}
-                    className="text-sky-500/90 dark:text-sky-400/50"
+                    className="text-slate-400 dark:text-slate-500"
                   />
                   <span>{t("header.menu.about")}</span>
                 </button>
