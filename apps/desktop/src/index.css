@@ -1,17 +1,13 @@
+@import "@imify/ui/styles/base.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-:root {
-  color-scheme: light;
-}
-
-html.dark {
-  color-scheme: dark;
-}
 
 body {
   margin: 0;
   padding: 0;
   user-select: none;
+  background-color: var(--imify-surface-canvas);
+  color: var(--imify-text-primary);
 }

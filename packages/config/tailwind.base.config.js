@@ -48,6 +48,14 @@ module.exports = {
         "slide-out-to-bottom": "slide-out-to-bottom 300ms cubic-bezier(0.16, 1, 0.3, 1)",
         "zoom-in": "zoom-in 200ms ease-out"
       },
+      colors: {
+        imify: {
+          canvas: "var(--imify-surface-canvas)",
+          chrome: "var(--imify-surface-chrome)",
+          elevated: "var(--imify-surface-elevated)",
+          accent: "var(--imify-accent)",
+        }
+      },
       zIndex: {
         base: "0",
         raised: "1",
