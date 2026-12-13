@@ -2,6 +2,7 @@
 
 This is **Imify**, a privacy-first, 100% client-side image processing toolkit monorepo consisting of:
 
+- **`apps/desktop`**: Cross-platform native desktop app built with **Wails v3** (Go shell + React/Vite frontend, Portable-First).
 - **`apps/extension`**: Browser extension built with **Plasmo** (Manifest V3).
 - **`apps/web`**: Standalone web app and PWA built with **Next.js App Router** (Pure Static Export).
 - **License**: Apache-2.0. All dependencies and contributions must be Apache-2.0 or compatible (MIT-like).
@@ -21,6 +22,7 @@ flowchart TD
 
   APPS --> WEB["apps/web (Next.js PWA Static Export)"]
   APPS --> EXT["apps/extension (Plasmo MV3 Extension)"]
+  APPS --> DESKTOP["apps/desktop (Wails v3 Portable Desktop)"]
 
   PACKAGES --> CORE["packages/core (Pure math, domain types, links, helpers)"]
   PACKAGES --> ENGINE["packages/engine (WASM pipelines, worker pools, quantizers)"]
@@ -32,15 +34,28 @@ flowchart TD
 
   WEB --> CORE & FEATURES & STORES & ENGINE & UI & I18N
   EXT --> CORE & FEATURES & STORES & ENGINE & UI & I18N
-  ASSETS --> WEB & EXT
-  SCRIPTS --> WEB & EXT
+  DESKTOP --> CORE & FEATURES & STORES & ENGINE & UI & I18N
+  ASSETS --> WEB & EXT & DESKTOP
+  SCRIPTS --> WEB & EXT & DESKTOP
 ```
 
 ### Shared-First Philosophy: "Logic in Packages, Shell in Apps"
 
 1. **Business Logic & UI Workspaces**: Live in `packages/features` and `packages/ui`.
-2. **Platform Shells**: `apps/web` and `apps/extension` provide shell routing, navigation layout (`WorkspaceLayout`), and platform adapters.
+2. **Platform Shells**: `apps/web`, `apps/extension`, and `apps/desktop` provide shell routing, navigation layout, and platform adapters.
 3. **Parity Enforcement**: Always prefer porting/moving reusable logic into shared packages (`packages/*`) over duplicating logic in app directories.
+
+---
+
+## 🎨 Design Language & UI Rules ("Imify Studio")
+
+All UI across `packages/ui`, `packages/features`, and `apps/*` MUST follow the **Imify Studio (Neutral Pro Inspector)** design language documented in `docs/DESIGN_SYSTEM.md` and `.agents/skills/design-system/SKILL.md`:
+
+1. **Read the Skill First**: Always read `.agents/skills/design-system/SKILL.md` before creating or modifying any UI component, workspace sidebar, header, dialog, or styling.
+2. **Neutral Chrome, Single `sky` Accent**: Use neutral `slate` for surfaces, hairlines, sidebar icons, and topbar buttons; reserve `sky` as the **only** accent color for active states and primary CTAs.
+3. **Semantic-Only Status Colors**: `rose`/`red` (error), `amber` (warning), `emerald` (success) are strictly for real status feedback—**never** for decorative borders, cards, or tool icons.
+4. **Flat Inspector Panel**: Use `AccordionCard` (default `variant="flat"`) and `SidebarCard` compact rows inside inspector sidebars; split into `SegmentedControl` sub-tabs when a tool exceeds 5–6 sections.
+5. **Shared Base Styles**: Put global tokens, scrollbars, and input resets in `packages/ui/src/styles/base.css`, never duplicated per app.
 
 ---
 
@@ -65,4 +80,5 @@ flowchart TD
 - For any code changes: Run `pnpm typecheck` to verify TypeScript across all 9 packages (or target any package for smaller scope) and `pnpm lint` to check code quality.
 - For major web refactors: Run `pnpm build:web` to verify Next.js static production export.
 - For extension changes: Run `pnpm build:chrome` or `pnpm build:firefox` to verify extension builds and manifest sanitation.
+- For desktop changes: Run `pnpm test:desktop` (Go unit tests + Playwright E2E) and `pnpm build:desktop`.
 - Giving commit message if it is required in the prompt.
