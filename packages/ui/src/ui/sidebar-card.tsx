@@ -1,7 +1,7 @@
 import React from "react";
-import { HelpCircle } from "lucide-react";
+import { ChevronRight, HelpCircle } from "lucide-react";
 import { Tooltip } from "./tooltip";
-import { getThemeClasses, type ColorTheme } from "./theme-config";
+import type { ColorTheme } from "./theme-config";
 
 // Re-export ColorTheme for backward compatibility
 export type { ColorTheme };
@@ -13,13 +13,18 @@ type SidebarCardProps = {
   onClick?: () => void;
   disabled?: boolean;
   className?: string;
+  /** @deprecated Ignored in Imify Studio neutral rows; kept for API compatibility. */
   colorTheme?: ColorTheme;
-  /** Legacy alias for colorTheme */
+  /** @deprecated Legacy alias for colorTheme */
   theme?: ColorTheme;
   tooltipLabel?: string;
   tooltipContent?: string;
 };
 
+/**
+ * Compact interactive row used inside Inspector sections to open sub-dialogs
+ * or trigger secondary actions (e.g., Watermarking, File Renaming, EXIF).
+ */
 export function SidebarCard({
   icon,
   label,
@@ -27,36 +32,31 @@ export function SidebarCard({
   onClick,
   disabled,
   className,
-  colorTheme,
-  theme = "sky",
   tooltipLabel,
   tooltipContent,
 }: SidebarCardProps) {
-  const activeColorTheme = colorTheme ?? theme;
-  const themeClasses = getThemeClasses(activeColorTheme);
-
   return (
     <div className="relative group">
       <button
         type="button"
         onClick={onClick}
         disabled={disabled}
-        className={`w-full text-left flex items-center gap-3 rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/40 px-2.5 py-1.5 transition-all shadow-sm ${themeClasses.sidebarEdgeBorderHover} ${themeClasses.sidebarBgHover} ${disabled ? "cursor-not-allowed" : "cursor-pointer"} disabled:opacity-50 ${className || ""}`}
+        className={`w-full text-left flex items-center gap-2.5 rounded-md border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/50 px-2.5 py-2 transition-colors hover:border-slate-300 hover:bg-slate-50/80 dark:hover:border-slate-700 dark:hover:bg-slate-800/60 ${
+          disabled ? "cursor-not-allowed" : "cursor-pointer"
+        } disabled:opacity-50 ${className || ""}`}
       >
         {icon ? (
-          <div
-            className={`shrink-0 flex items-center justify-center ${themeClasses.icon}`}
-          >
+          <div className="shrink-0 flex items-center justify-center text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors">
             {icon}
           </div>
         ) : null}
 
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12px] font-bold text-slate-700 dark:text-slate-300">
+          <div className="truncate text-[12px] font-medium text-slate-700 dark:text-slate-200">
             {label}
           </div>
           {sublabel ? (
-            <div className="whitespace-pre-wrap break-words leading-tight text-[10px] text-slate-400">
+            <div className="whitespace-pre-wrap break-words leading-tight text-[11px] text-slate-400 dark:text-slate-500">
               {sublabel}
             </div>
           ) : null}
@@ -76,6 +76,13 @@ export function SidebarCard({
             </Tooltip>
           </div>
         )}
+
+        {onClick ? (
+          <ChevronRight
+            size={14}
+            className="shrink-0 text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors"
+          />
+        ) : null}
       </button>
     </div>
   );

@@ -443,7 +443,7 @@ export function WorkspaceConfigSidebarPanel({
     <SidebarPanel
       title={title}
       className={className}
-      childrenClassName="space-y-3"
+      childrenClassName="p-0"
     >
       <DndContext
         id={dndContextId}
@@ -460,7 +460,7 @@ export function WorkspaceConfigSidebarPanel({
           }
         >
           {!effectiveTwoColumn ? (
-            <div className="flex flex-col gap-3" ref={contentRef}>
+            <div className="flex flex-col" ref={contentRef}>
               {orderedItems.map((item) => (
                 <SortableWorkspaceConfigItem
                   key={item.id}
@@ -472,8 +472,8 @@ export function WorkspaceConfigSidebarPanel({
               ))}
             </div>
           ) : (
-            <div className="flex items-start gap-3" ref={contentRef}>
-              <div className="min-w-0 flex-1 space-y-3">
+            <div className="grid grid-cols-2 items-start divide-x divide-slate-200/80 dark:divide-slate-800/80" ref={contentRef}>
+              <div className="min-w-0">
                 {leftColumnItems.map((item) => (
                   <SortableWorkspaceConfigItem
                     key={item.id}
@@ -484,7 +484,7 @@ export function WorkspaceConfigSidebarPanel({
                   </SortableWorkspaceConfigItem>
                 ))}
               </div>
-              <div className="min-w-0 flex-1 space-y-3">
+              <div className="min-w-0">
                 {rightColumnItems.map((item) => (
                   <SortableWorkspaceConfigItem
                     key={item.id}

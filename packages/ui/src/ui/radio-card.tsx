@@ -43,7 +43,7 @@ export function RadioCard({
 
   return (
     <label
-      className={`relative flex items-center justify-between rounded border px-2.5 py-2 transition-all ${
+      className={`relative flex items-center justify-between rounded-md border px-2.5 py-2 transition-colors ${
         checked ? activeClasses : inactiveClasses
       } ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} ${className} ${themeClasses.focusRing}`}
     >

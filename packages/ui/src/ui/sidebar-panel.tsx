@@ -25,7 +25,7 @@ export function SidebarPanel({
   title,
   children,
   className = "",
-  childrenClassName = "",
+  childrenClassName = "p-3",
   headerActions,
   hideHeader: manualHideHeader
 }: SidebarPanelProps) {
@@ -35,12 +35,12 @@ export function SidebarPanel({
   return (
     <div className={`flex flex-col ${className}`}>
       {title && !effectiveHideHeader ? (
-        <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800/50">
-          <Kicker className="text-[10px] opacity-70">{title}</Kicker>
+        <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200/80 dark:border-slate-800/80">
+          <Kicker className="text-[10px] opacity-80">{title}</Kicker>
           {headerActions ? <div className="flex items-center gap-1">{headerActions}</div> : null}
         </div>
       ) : null}
-      <div className={`p-3 ${childrenClassName}`}>
+      <div className={childrenClassName}>
         {children}
       </div>
     </div>

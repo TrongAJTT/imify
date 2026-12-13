@@ -1,31 +1,40 @@
-import React, { useState } from "react"
-import * as Collapsible from "@radix-ui/react-collapsible"
-import { ChevronDown } from "lucide-react"
-import { useAccordionGroup } from "./accordion-group"
-import { getThemeClasses, type ColorTheme } from "./theme-config"
+import React, { useState } from "react";
+import * as Collapsible from "@radix-ui/react-collapsible";
+import { ChevronDown } from "lucide-react";
+import { useAccordionGroup } from "./accordion-group";
+import type { ColorTheme } from "./theme-config";
 
 type AccordionCardProps = {
-  icon?: React.ReactNode
-  label: string
-  sublabel?: string
-  disabled?: boolean
-  className?: string
-  childrenClassName?: string
-  defaultOpen?: boolean
-  isOpen?: boolean
-  onOpenChange?: (open: boolean) => void
-  children: React.ReactNode
+  icon?: React.ReactNode;
+  label: string;
+  sublabel?: string;
+  disabled?: boolean;
+  className?: string;
+  childrenClassName?: string;
+  defaultOpen?: boolean;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: React.ReactNode;
   /** If true, accordion is always open and chevron is hidden */
-  alwaysOpen?: boolean
+  alwaysOpen?: boolean;
   /** Unique ID for mutually exclusive accordion group */
-  groupId?: string
-  /** Color theme for semantic highlights based on SPECIFICATIONS.md */
-  colorTheme?: ColorTheme
-}
+  groupId?: string;
+  /**
+   * Presentation variant:
+   * - `"flat"` (default): Pro Inspector section separated by a 1px bottom hairline.
+   * - `"card"`: Neutral bordered container for standalone dialogs/surfaces.
+   */
+  variant?: "flat" | "card";
+  /**
+   * @deprecated Decorative color themes are ignored in Imify Studio; kept for API compatibility.
+   */
+  colorTheme?: ColorTheme;
+};
 
 /**
- * Accordion Card component that extends SidebarCard functionality
- * with collapsible content. When expanded, sublabel is hidden.
+ * Collapsible Inspector Section (formerly boxed AccordionCard).
+ * Uses neutral surfaces and hairline dividers by default so the user's
+ * image canvas remains the focal point.
  */
 export function AccordionCard({
   icon,
@@ -40,34 +49,38 @@ export function AccordionCard({
   children,
   alwaysOpen = false,
   groupId,
-  colorTheme = "sky",
+  variant = "flat",
 }: AccordionCardProps) {
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? true)
-  const groupContext = groupId ? useAccordionGroup() : null
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? true);
+  const groupContext = groupId ? useAccordionGroup() : null;
 
-  // Determine if this accordion should be open
   const isOpen = alwaysOpen
     ? true
     : groupContext
       ? groupContext.openId === groupId
-      : (controlledOpen ?? uncontrolledOpen) && !disabled
+      : (controlledOpen ?? uncontrolledOpen) && !disabled;
 
   const handleOpenChange = (open: boolean) => {
-    if (alwaysOpen) return // Don't allow closing if alwaysOpen
+    if (alwaysOpen) return;
 
     if (groupContext && groupId) {
-      // For grouped accordions, toggle the group's openId
-      groupContext.setOpenId(open ? groupId : null)
+      groupContext.setOpenId(open ? groupId : null);
     } else {
-      // For non-grouped accordions, use uncontrolled or callback
-      setUncontrolledOpen(open)
-      onOpenChange?.(open)
+      setUncontrolledOpen(open);
+      onOpenChange?.(open);
     }
-  }
+  };
 
-  const isDisabled = disabled
-  const theme = getThemeClasses(colorTheme)
-  const themeAccordionLeftBorder = isDisabled ? "" : theme.accordionLeftBorder
+  const isDisabled = disabled;
+  const isCardVariant = variant === "card";
+
+  const containerClassName = isCardVariant
+    ? "rounded-lg overflow-hidden transition-colors border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50"
+    : "border-b border-slate-200/80 dark:border-slate-800/80 transition-colors";
+
+  const headerInteractiveClassName = alwaysOpen
+    ? "cursor-default"
+    : "cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/40";
 
   return (
     <Collapsible.Root
@@ -77,42 +90,41 @@ export function AccordionCard({
       data-accordion-card-container=""
       data-accordion-open={isOpen ? "true" : "false"}
     >
-      <div className={`rounded overflow-hidden transition-all duration-200 border border-l-2 ${
-        isOpen
-          ? `${theme.accordionOpenEdgeBorder} ${themeAccordionLeftBorder} shadow-sm`
-          : `border-slate-200 dark:border-slate-700 ${themeAccordionLeftBorder}`
-      }`}>
+      <div className={containerClassName}>
         <Collapsible.Trigger asChild>
           <button
             type="button"
             disabled={isDisabled}
             data-accordion-card-header=""
-            className={`w-full text-left flex items-center gap-2.5 px-2.5 py-1.5 transition-all ${
-              isOpen
-                ? `${theme.activeBg} ${alwaysOpen ? "cursor-default" : "cursor-pointer"}`
-                : alwaysOpen
-                  ? `${theme.activeBg} cursor-default`
-                  : `bg-white hover:shadow-sm dark:bg-slate-900/40 cursor-pointer`
-            } disabled:opacity-50 ${className || ""}`}
+            className={`group w-full text-left flex items-center gap-2 px-3 py-2.5 transition-colors ${headerInteractiveClassName} disabled:opacity-50 ${className || ""}`}
           >
             {icon ? (
-              <div className={`shrink-0 flex items-center justify-center ${theme.icon}`}>
+              <div
+                className={`shrink-0 flex items-center justify-center transition-colors ${
+                  isOpen
+                    ? "text-slate-600 dark:text-slate-300"
+                    : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300"
+                }`}
+              >
                 {icon}
               </div>
             ) : null}
 
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[12px] font-bold text-slate-700 dark:text-slate-300">{label}</div>
+              <div className="truncate text-[12px] font-semibold text-slate-800 dark:text-slate-200">
+                {label}
+              </div>
               {!isOpen && sublabel ? (
-                <div className="truncate text-[10px] text-slate-400">{sublabel}</div>
+                <div className="truncate text-[11px] text-slate-400 dark:text-slate-500">
+                  {sublabel}
+                </div>
               ) : null}
             </div>
 
-            {/* Only show chevron if not alwaysOpen */}
             {!alwaysOpen && (
-              <div className="shrink-0 flex items-center justify-center text-slate-400 dark:text-slate-500">
+              <div className="shrink-0 flex items-center justify-center text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors">
                 <ChevronDown
-                  size={16}
+                  size={15}
                   className={`transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
                 />
               </div>
@@ -120,18 +132,20 @@ export function AccordionCard({
           </button>
         </Collapsible.Trigger>
 
-        <Collapsible.Content className={`overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up border-t ${
-          isOpen
-            ? `${theme.accordionContentBorder}`
-            : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/20"
-        }`}>
-          <div className={`${childrenClassName || "p-3"}`}>
+        <Collapsible.Content
+          className={`overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up ${
+            isCardVariant && isOpen
+              ? "border-t border-slate-200/80 dark:border-slate-800/80"
+              : ""
+          }`}
+        >
+          <div className={childrenClassName || "px-3 pb-3 pt-1"}>
             {children}
           </div>
         </Collapsible.Content>
       </div>
     </Collapsible.Root>
-  )
+  );
 }
 
-export default AccordionCard
+export default AccordionCard;

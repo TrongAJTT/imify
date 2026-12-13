@@ -27,7 +27,7 @@ export function GridIconSelector<T extends string>({
   value,
   options,
   onChange,
-  colorTheme = "purple",
+  colorTheme = "sky",
   columns = 4,
   className,
   itemClassName,
