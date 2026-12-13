@@ -109,6 +109,7 @@ export function BaseDialog({
   footerClassName = "",
 }: BaseDialogProps): React.ReactElement | null {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const mouseDownOnBackdropRef = useRef(false);
   const [mounted, setMounted] = React.useState(false);
 
   useEffect(() => {
@@ -181,9 +182,12 @@ export function BaseDialog({
   };
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDialogElement>) => {
-    // In native <dialog>, the dialog element itself is the backdrop
-    // if the click target is the dialog, it means the user clicked the backdrop.
-    if (e.target === e.currentTarget) {
+    // In native <dialog>, the dialog element itself is the backdrop.
+    // Only close when both mousedown and click target the backdrop itself,
+    // so dragging controls (like sliders) out of the dialog bounds won't dismiss it.
+    const startedOnBackdrop = mouseDownOnBackdropRef.current;
+    mouseDownOnBackdropRef.current = false;
+    if (e.target === e.currentTarget && startedOnBackdrop) {
       handleCloseAttempt();
     }
   };
@@ -220,7 +224,10 @@ export function BaseDialog({
       onCancel={handleCloseAttempt}
       onClick={handleBackdropClick}
       onTouchMove={handleTouchMove}
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => {
+        mouseDownOnBackdropRef.current = e.target === e.currentTarget;
+        e.stopPropagation();
+      }}
       onMouseUp={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       className={cn(

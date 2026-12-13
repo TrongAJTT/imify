@@ -58,11 +58,19 @@ export function DiscreteSlider({
   const selectedIndex = findClosestIndex(value, options)
   const selectedOption = options[selectedIndex] ?? options[0]
 
+  const stopDragSignal: React.EventHandler<
+    | React.PointerEvent<HTMLInputElement>
+    | React.MouseEvent<HTMLInputElement>
+    | React.TouchEvent<HTMLInputElement>
+  > = (event) => {
+    event.stopPropagation()
+  }
+
   return (
     <div className={`space-y-2 ${className}`}>
       <div className="flex items-baseline justify-between gap-3">
         <LabelText className="text-xs">{label}</LabelText>
-        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+        <span className="text-xs tabular-nums font-semibold text-slate-700 dark:text-slate-200">
           {valueFormatter ? valueFormatter(selectedOption) : `${selectedOption.label} (${selectedOption.value})`}
         </span>
       </div>
@@ -71,9 +79,9 @@ export function DiscreteSlider({
 
       <div className="space-y-2">
         <div className="relative h-6">
-          <div className="absolute left-0 right-0 top-2 h-2 rounded-full bg-slate-200 dark:bg-slate-700" />
+          <div className="pointer-events-none absolute left-0 right-0 top-2 z-0 h-2 rounded-full bg-slate-200 dark:bg-slate-700" />
           <div
-            className="absolute top-2 h-2 rounded-full bg-sky-500"
+            className="pointer-events-none absolute top-2 z-0 h-2 rounded-full bg-sky-500"
             style={{ width: `${(selectedIndex / Math.max(options.length - 1, 1)) * 100}%` }}
           />
 
@@ -84,6 +92,9 @@ export function DiscreteSlider({
             step={1}
             value={selectedIndex}
             disabled={disabled}
+            onPointerDown={stopDragSignal}
+            onMouseDown={stopDragSignal}
+            onTouchStart={stopDragSignal}
             onChange={(e) => {
               const nextIndex = Number(e.target.value)
               const nextOption = options[nextIndex]
@@ -92,19 +103,20 @@ export function DiscreteSlider({
               }
             }}
             className={[
-              "absolute left-0 right-0 top-0 h-6 w-full bg-transparent appearance-none",
+              "absolute left-0 right-0 top-0 z-10 h-6 w-full cursor-pointer bg-transparent appearance-none pointer-events-auto",
               "disabled:opacity-60 disabled:cursor-not-allowed",
               "[&::-webkit-slider-runnable-track]:bg-transparent",
-              "[&::-webkit-slider-thumb]:appearance-none",
+              "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:cursor-pointer",
               "[&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:rounded-full",
               "[&::-webkit-slider-thumb]:bg-sky-500",
               "[&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white dark:[&::-webkit-slider-thumb]:border-slate-900",
               "[&::-webkit-slider-thumb]:shadow-[0_0_0_1px_rgba(0,0,0,0.06),0_6px_14px_rgba(0,0,0,0.12)]",
               "[&::-moz-range-track]:bg-transparent",
-              "[&::-moz-range-thumb]:appearance-none",
+              "[&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:cursor-pointer",
               "[&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full",
               "[&::-moz-range-thumb]:bg-sky-500",
-              "[&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white dark:[&::-moz-range-thumb]:border-slate-900"
+              "[&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white dark:[&::-moz-range-thumb]:border-slate-900",
+              "[&::-moz-range-thumb]:shadow-[0_0_0_1px_rgba(0,0,0,0.06),0_6px_14px_rgba(0,0,0,0.12)]"
             ].join(" ")}
           />
         </div>
@@ -120,18 +132,29 @@ export function DiscreteSlider({
                   ? "-translate-x-full text-right"
                   : "-translate-x-1/2 text-center"
 
+            if (!option.label.trim()) {
+              return null
+            }
+
             return (
-              <div
+              <button
                 key={option.value}
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  if (!disabled) {
+                    onChange(option.value)
+                  }
+                }}
                 className={[
-                  "absolute top-0 max-w-[68px] truncate",
+                  "absolute top-0 max-w-[68px] truncate transition-colors hover:text-slate-800 dark:hover:text-slate-200 disabled:cursor-not-allowed",
                   alignmentClass,
                   index === selectedIndex ? "font-semibold text-slate-700 dark:text-slate-200" : ""
                 ].join(" ")}
                 style={{ left: `${leftPercent}%` }}
               >
                 {option.label}
-              </div>
+              </button>
             )
           })}
         </div>

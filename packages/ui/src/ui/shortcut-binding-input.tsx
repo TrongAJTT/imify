@@ -11,9 +11,14 @@ import {
 interface ShortcutBindingInputProps {
   value: ShortcutBinding | null
   onChange: (value: ShortcutBinding | null) => void
+  className?: string
 }
 
-export function ShortcutBindingInput({ value, onChange }: ShortcutBindingInputProps) {
+export function ShortcutBindingInput({
+  value,
+  onChange,
+  className = "",
+}: ShortcutBindingInputProps) {
   const [isCapturing, setIsCapturing] = useState(false)
 
   const stopCapture = useCallback(() => {
@@ -52,16 +57,18 @@ export function ShortcutBindingInput({ value, onChange }: ShortcutBindingInputPr
   }, [isCapturing, onChange, stopCapture])
 
   return (
-    <div className="w-full">
+    <div className={className}>
       <Button
         type="button"
         size="sm"
         variant={isCapturing ? "primary" : "outline"}
-        className="w-full min-w-0 justify-start"
+        className="h-8 w-full min-w-[116px] justify-center gap-1.5 rounded-md px-2.5 font-mono text-xs"
         onClick={() => setIsCapturing((current) => !current)}
       >
-        <Keyboard size={14} />
-        {isCapturing ? "Press shortcut..." : formatShortcutBinding(value)}
+        <Keyboard size={13} className="shrink-0 opacity-75" />
+        <span className="truncate">
+          {isCapturing ? "Press shortcut..." : formatShortcutBinding(value)}
+        </span>
       </Button>
     </div>
   )
