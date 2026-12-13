@@ -44,9 +44,10 @@ Base CSS custom properties live in [packages/ui/src/styles/base.css](file:///mnt
 ## 3. Shape, Typography & Density
 
 ### Border Radius Scale
+- `rounded-none` (`0px`): `BaseDialog`, `ConfirmDialog`, `AlertDialog`, `DialogWrapper`, and all modal dialog shells.
 - `rounded-md` (`6px`): Buttons, Inputs, Selects, Nav items (`TabButton`), Topbar icon buttons, Compact action rows (`SidebarCard`), `SelectChip`, `CheckboxCard`, `RadioCard`.
 - `rounded-lg` (`8px`): `SegmentedControl` container, Popovers, Dropdowns, standalone `SurfaceCard` / `AccordionCard variant="card"`.
-- `rounded-xl` (`12px`): `BaseDialog`, `EmptyDropCard`.
+- `rounded-xl` (`12px`): `EmptyDropCard`.
 - `rounded-full`: `ToggleSwitch`, status pills/badges.
 
 ### Typography Hierarchy
@@ -83,7 +84,7 @@ Never stack 8–12 open accordions in one long scrolling column:
 | Mode switcher / Inspector sub-tabs | `SegmentedControl` | Neutral container with `sky` active pill. |
 | Multi-option visual grid | `GridIconSelector` | Neutral cells with `sky` active border/tint. |
 | Single-select option list | `RadioCard` / `SelectChip` | Neutral default, `sky` when selected. |
-| Modal / Confirmation | `BaseDialog` / `ConfirmDialog` | `rounded-xl` elevated surface. |
+| Modal / Confirmation | `BaseDialog` / `ConfirmDialog` | `rounded-none` elevated surface. |
 | 3-column Studio shell | `StudioWorkspaceShell` | Shared edge-to-edge layout (`leftSidebar` + `<main>` + `<aside>` / mobile `BottomSheet`). |
 | Left navigation sidebar | `StudioNavigationSidebar` | Collapsible (`56px` / configurable width) monochrome tool navigation. |
 

@@ -68,6 +68,36 @@ test.describe("Desktop Shell Smoke", () => {
     );
     expect(isDarkNow).toBe(!wasDark);
 
+    // Settings modal: square shell, no initial close-button focus ring, ToggleSwitch works
+    await page
+      .locator("header button")
+      .filter({ has: page.locator("svg") })
+      .last()
+      .click();
+    const settingsDialog = page.locator("dialog[open]");
+    await expect(settingsDialog).toBeVisible();
+    const dialogRadius = await settingsDialog.evaluate(
+      (el) => getComputedStyle(el).borderRadius,
+    );
+    expect(dialogRadius).toBe("0px");
+
+    const closeBtn = settingsDialog.getByRole("button", {
+      name: "Close dialog",
+    });
+    await expect(closeBtn).not.toBeFocused();
+
+    const expandHoverSwitch = settingsDialog
+      .locator("label", { hasText: "Expand navigation on hover" })
+      .getByRole("switch");
+    await expect(expandHoverSwitch).toHaveAttribute("aria-checked", "true");
+    await expandHoverSwitch.click();
+    await expect(expandHoverSwitch).toHaveAttribute("aria-checked", "false");
+    await expandHoverSwitch.click();
+    await expect(expandHoverSwitch).toHaveAttribute("aria-checked", "true");
+
+    await closeBtn.click();
+    await expect(settingsDialog).toBeHidden();
+
     expect(pageErrors).toEqual([]);
   });
 });

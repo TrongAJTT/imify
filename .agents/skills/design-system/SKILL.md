@@ -27,7 +27,7 @@ Before writing or editing any UI code in `packages/ui`, `packages/features`, `ap
 
 ### 3. Shared Primitives & Tokens First
 - **DO** import primitives from `@imify/ui` (`Button`, `AccordionCard`, `SidebarCard`, `SegmentedControl`, `SelectChip`, `RadioCard`, `CheckboxCard`, `BaseDialog`, `EmptyDropCard`).
-- **DO** follow the radius scale: `rounded-md` (inputs/buttons/rows/nav), `rounded-lg` (popovers/segmented groups/cards), `rounded-xl` (dialogs/dropzone).
+- **DO** follow the radius scale: `rounded-none` (all modal shells/`BaseDialog`), `rounded-md` (inputs/buttons/rows/nav), `rounded-lg` (popovers/segmented groups/cards), `rounded-xl` (dropzone).
 - **DO** ensure both **Light Mode** and **Dark Mode** (`dark:` classes) have clean contrast.
 - **DON'T** add per-app CSS resets or scrollbar rules in `apps/*`; shared base tokens and scrollbars live in `packages/ui/src/styles/base.css`.
 
