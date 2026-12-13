@@ -124,6 +124,9 @@ export function BaseDialog({
     if (isOpen) {
       if (!dialogNode.open) {
         dialogNode.showModal();
+        if (!dialogNode.querySelector("[autofocus]")) {
+          dialogNode.focus({ preventScroll: true });
+        }
       }
     } else {
       if (dialogNode.open) {
@@ -213,6 +216,7 @@ export function BaseDialog({
   return createPortal(
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       onCancel={handleCloseAttempt}
       onClick={handleBackdropClick}
       onTouchMove={handleTouchMove}
@@ -221,7 +225,7 @@ export function BaseDialog({
       onTouchStart={(e) => e.stopPropagation()}
       className={cn(
         // m-auto centers it; adding w/max-w for mobile safety
-        "m-auto p-0 rounded-xl border-none select-none bg-transparent backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm open:animate-in open:fade-in open:zoom-in-95 duration-200 outline-none overflow-hidden overscroll-contain max-h-[calc(100dvh-2rem)]",
+        "m-auto p-0 rounded-none border-none select-none bg-transparent backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm open:animate-in open:fade-in open:zoom-in-95 duration-200 outline-none overflow-hidden overscroll-contain max-h-[calc(100dvh-2rem)]",
         "w-[calc(100%-2rem)]",
         sizeClass,
         mobileFullscreenDialogClasses,
@@ -231,7 +235,7 @@ export function BaseDialog({
       {hasStructuredLayout ? (
         <div
           className={cn(
-            "relative flex flex-col max-h-full h-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden rounded-xl",
+            "relative flex flex-col max-h-full h-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden rounded-none",
             mobileFullscreenContentClasses,
             contentClassName,
           )}
@@ -245,7 +249,7 @@ export function BaseDialog({
               }}
               aria-label={closeButtonAriaLabel}
               className={cn(
-                "absolute top-3.5 right-3.5 z-20 inline-flex items-center justify-center rounded-full p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+                "absolute top-3.5 right-3.5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
                 closeButtonClassName,
               )}
             >
@@ -291,7 +295,7 @@ export function BaseDialog({
           className={cn(
             // inner container handles scrolling when content is tall
             // use dvh (dynamic viewport height) for better mobile browser support
-            "relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-y-auto overscroll-contain max-h-[calc(100dvh-2rem)]",
+            "relative rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-y-auto overscroll-contain max-h-[calc(100dvh-2rem)]",
             mobileFullscreenContentClasses,
             contentClassName,
           )}
@@ -305,7 +309,7 @@ export function BaseDialog({
               }}
               aria-label={closeButtonAriaLabel}
               className={cn(
-                "absolute top-3.5 right-3.5 z-20 inline-flex items-center justify-center rounded-full p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
+                "absolute top-3.5 right-3.5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500",
                 closeButtonClassName,
               )}
             >

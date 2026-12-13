@@ -11,8 +11,8 @@ export function SettingsSectionHeader({
   description
 }: SettingsSectionHeaderProps) {
   return (
-    <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
-      <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 mb-1">
+    <div className="border-b border-slate-200 dark:border-slate-800 pb-3 pr-10">
+      <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 mb-1">
         {title}
       </h2>
       <MutedText>{description}</MutedText>

@@ -69,7 +69,7 @@ export function ConfirmDialog({
       onClose={onCancel}
       size="md"
       showCloseButton={false}
-      contentClassName="w-full rounded-3xl p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+      contentClassName="w-full rounded-none p-6 shadow-2xl animate-in zoom-in-95 duration-150"
     >
       <div className="flex flex-col gap-4" onKeyDown={handleKeyDown}>
         <div className="flex items-start sm:items-center gap-3">
@@ -105,7 +105,7 @@ export function ConfirmDialog({
             ref={cancelBtnRef}
             type="button"
             variant="outline"
-            className="rounded-xl text-xs font-semibold h-10 px-4 focus:ring-2 focus:ring-slate-400 focus:outline-none"
+            className="rounded-md text-xs font-semibold h-10 px-4 focus:ring-2 focus:ring-slate-400 focus:outline-none"
             onClick={onCancel}
           >
             {cancelText}
@@ -113,7 +113,7 @@ export function ConfirmDialog({
           <Button
             ref={confirmBtnRef}
             type="button"
-            className={`rounded-xl text-xs font-semibold h-10 px-4 shadow-sm focus:ring-2 focus:ring-offset-2 focus:outline-none ${styles.btnClassName}`}
+            className={`rounded-md text-xs font-semibold h-10 px-4 shadow-sm focus:ring-2 focus:ring-offset-2 focus:outline-none ${styles.btnClassName}`}
             onClick={onConfirm}
           >
             {confirmText}

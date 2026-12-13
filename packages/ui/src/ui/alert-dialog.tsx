@@ -46,7 +46,7 @@ export function AlertDialog({
       onClose={onClose}
       size="md"
       showCloseButton={false}
-      contentClassName="w-full rounded-3xl p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+      contentClassName="w-full rounded-none p-6 shadow-2xl animate-in zoom-in-95 duration-150"
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-start sm:items-center gap-3">
@@ -81,7 +81,7 @@ export function AlertDialog({
           <Button
             ref={okBtnRef}
             type="button"
-            className={`rounded-xl text-xs font-semibold h-10 px-5 shadow-sm focus:ring-2 focus:ring-offset-2 focus:outline-none ${styles.btnClassName}`}
+            className={`rounded-md text-xs font-semibold h-10 px-5 shadow-sm focus:ring-2 focus:ring-offset-2 focus:outline-none ${styles.btnClassName}`}
             onClick={onClose}
           >
             {buttonText}

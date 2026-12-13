@@ -18,13 +18,13 @@ export function DialogWrapper({
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center bg-slate-900/60 p-3 sm:p-4">
       <div
-        className={`w-full ${maxWidthClassName} max-h-[min(92vh,980px)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900`}
+        className={`w-full ${maxWidthClassName} max-h-[min(92vh,980px)] overflow-hidden rounded-none border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900`}
       >
         <div className="mb-3 flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-700">
           <Heading className="text-base font-semibold">{title}</Heading>
           <button
             aria-label="Close dialog"
-            className="rounded border border-slate-300 p-1.5 text-slate-700 dark:border-slate-600 dark:text-slate-200"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             onClick={onClose}
             type="button"
           >
