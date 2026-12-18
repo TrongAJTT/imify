@@ -34,6 +34,7 @@ import {
 } from "@imify/ui";
 import { promptRenameInput } from "@imify/stores";
 import { PixelCompareWorkspace } from "../diffchecker/pixel-compare-workspace";
+import { WorkspaceCanvasLayout } from "../workspace-shell/workspace-canvas-layout";
 import {
   COMMON_IMAGE_ACCEPT,
   isCommonImageFile,
@@ -535,35 +536,38 @@ export function SingleProcessorWorkspace({
       ? t("processing")
       : "-";
 
+  if (!sourceFile) {
+    return (
+      <div className="p-0">
+        <EmptyDropCard
+          icon={
+            <ImagePlus
+              size={28}
+              className="text-sky-500/80 dark:text-sky-400"
+            />
+          }
+          title={t("dropZonePlaceholder")}
+          subtitle={t("dropZoneSubtitle")}
+          onDropFiles={onAppendFiles}
+          fileInput={{
+            accept: COMMON_IMAGE_ACCEPT,
+            onInputFiles: onAppendFiles,
+          }}
+          onProcessUrls={importFromImageUrls}
+          onPasteFiles={(files) => {
+            if (files[0]) void attachSingleFile(files[0]);
+          }}
+          allowMultipleUrls={false}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-0">
-      {!sourceFile ? (
+    <WorkspaceCanvasLayout
+      header={
         <div className="p-0">
-          <EmptyDropCard
-            icon={
-              <ImagePlus
-                size={28}
-                className="text-sky-500/80 dark:text-sky-400"
-              />
-            }
-            title={t("dropZonePlaceholder")}
-            subtitle={t("dropZoneSubtitle")}
-            onDropFiles={onAppendFiles}
-            fileInput={{
-              accept: COMMON_IMAGE_ACCEPT,
-              onInputFiles: onAppendFiles,
-            }}
-            onProcessUrls={importFromImageUrls}
-            onPasteFiles={(files) => {
-              if (files[0]) void attachSingleFile(files[0]);
-            }}
-            allowMultipleUrls={false}
-          />
-        </div>
-      ) : (
-        <>
-          <div className="p-0">
-            <div className="space-y-4">
+          <div className="space-y-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex items-center justify-between gap-2">
@@ -749,107 +753,103 @@ export function SingleProcessorWorkspace({
               ) : null}
             </div>
           </div>
-          <div className="pt-2">
-            <div className="space-y-3">
-              {/* Unified Compare & Quick Edit Mode Bar */}
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                <SegmentedControl
-                  ariaLabel={t("quickEdit.modeBarLabel")}
-                  value={workspaceMode}
-                  onChange={setWorkspaceMode}
-                  options={[
-                    {
-                      value: "split",
-                      label: t("quickEdit.modeSlider"),
-                      icon: <Columns size={13} />,
-                    },
-                    {
-                      value: "side_by_side",
-                      label: t("quickEdit.modeSideBySide"),
-                      icon: <LayoutGrid size={13} />,
-                    },
-                    {
-                      value: "crop",
-                      label: t("quickEdit.modeCrop"),
-                      icon: (
-                        <span className="relative inline-flex items-center">
-                          <Crop size={13} />
-                          {hasCropOrTransformEdits(quickEditPresent) ? (
-                            <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
-                          ) : null}
-                        </span>
-                      ),
-                    },
-                    {
-                      value: "paint",
-                      label: t("quickEdit.modePaint"),
-                      icon: (
-                        <span className="relative inline-flex items-center">
-                          <Paintbrush size={13} />
-                          {hasPaintOperations(quickEditPresent) ? (
-                            <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
-                          ) : null}
-                        </span>
-                      ),
-                    },
-                    {
-                      value: "blur",
-                      label: t("quickEdit.modeBlur"),
-                      icon: (
-                        <span className="relative inline-flex items-center">
-                          <EyeOff size={13} />
-                          {hasRedactOperations(quickEditPresent) ? (
-                            <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
-                          ) : null}
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </div>
-
-              {isEditingMode ? (
-                <QuickEditCanvas
-                  className="h-[480px]"
-                  sourceImageData={sourceImageData}
-                  zoom={zoom}
-                  panX={panX}
-                  panY={panY}
-                  onZoomChange={setZoom}
-                  onPanChange={(x, y) => {
-                    setPanX(x);
-                    setPanY(y);
-                  }}
-                />
-              ) : (
-                <PixelCompareWorkspace
-                  className="h-[480px]"
-                  mode={workspaceMode}
-                  imageDataA={compareSourceImageData ?? sourceImageData}
-                  imageDataB={resultImageData}
-                  labelA={t("original")}
-                  labelB={t("result")}
-                  splitPosition={splitPosition}
-                  onSplitChange={setSplitPosition}
-                  zoom={zoom}
-                  panX={panX}
-                  panY={panY}
-                  onZoomChange={setZoom}
-                  onPanChange={(x, y) => {
-                    setPanX(x);
-                    setPanY(y);
-                  }}
-                  preferredMimeTypeA={sourceFile?.type}
-                  preferredMimeTypeB={resultBlob?.type}
-                  maxPreviewDimension={PREVIEW_MAX_DIMENSION}
-                  isProcessing={isProcessing}
-                  emptyFallback={<MutedText>{t("previewUnavailable")}</MutedText>}
-                />
-              )}
-            </div>
-          </div>
-        </>
+      }
+      toolbar={
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <SegmentedControl
+            ariaLabel={t("quickEdit.modeBarLabel")}
+            value={workspaceMode}
+            onChange={setWorkspaceMode}
+            options={[
+              {
+                value: "split",
+                label: t("quickEdit.modeSlider"),
+                icon: <Columns size={13} />,
+              },
+              {
+                value: "side_by_side",
+                label: t("quickEdit.modeSideBySide"),
+                icon: <LayoutGrid size={13} />,
+              },
+              {
+                value: "crop",
+                label: t("quickEdit.modeCrop"),
+                icon: (
+                  <span className="relative inline-flex items-center">
+                    <Crop size={13} />
+                    {hasCropOrTransformEdits(quickEditPresent) ? (
+                      <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
+                    ) : null}
+                  </span>
+                ),
+              },
+              {
+                value: "paint",
+                label: t("quickEdit.modePaint"),
+                icon: (
+                  <span className="relative inline-flex items-center">
+                    <Paintbrush size={13} />
+                    {hasPaintOperations(quickEditPresent) ? (
+                      <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
+                    ) : null}
+                  </span>
+                ),
+              },
+              {
+                value: "blur",
+                label: t("quickEdit.modeBlur"),
+                icon: (
+                  <span className="relative inline-flex items-center">
+                    <EyeOff size={13} />
+                    {hasRedactOperations(quickEditPresent) ? (
+                      <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
+                    ) : null}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </div>
+      }
+    >
+      {isEditingMode ? (
+        <QuickEditCanvas
+          className="flex-1 min-h-[320px]"
+          sourceImageData={sourceImageData}
+          zoom={zoom}
+          panX={panX}
+          panY={panY}
+          onZoomChange={setZoom}
+          onPanChange={(x, y) => {
+            setPanX(x);
+            setPanY(y);
+          }}
+        />
+      ) : (
+        <PixelCompareWorkspace
+          className="flex-1 min-h-[320px]"
+          mode={workspaceMode}
+          imageDataA={compareSourceImageData ?? sourceImageData}
+          imageDataB={resultImageData}
+          labelA={t("original")}
+          labelB={t("result")}
+          splitPosition={splitPosition}
+          onSplitChange={setSplitPosition}
+          zoom={zoom}
+          panX={panX}
+          panY={panY}
+          onZoomChange={setZoom}
+          onPanChange={(x, y) => {
+            setPanX(x);
+            setPanY(y);
+          }}
+          preferredMimeTypeA={sourceFile?.type}
+          preferredMimeTypeB={resultBlob?.type}
+          maxPreviewDimension={PREVIEW_MAX_DIMENSION}
+          isProcessing={isProcessing}
+          emptyFallback={<MutedText>{t("previewUnavailable")}</MutedText>}
+        />
       )}
-    </div>
+    </WorkspaceCanvasLayout>
   );
 }

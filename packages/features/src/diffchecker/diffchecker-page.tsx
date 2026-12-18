@@ -413,8 +413,8 @@ export function SharedDiffcheckerPage({
       : null;
 
   return (
-    <div className="p-0">
-      <div className="mb-4 flex items-center justify-between">
+    <div className={hasAny ? "flex flex-1 min-h-0 flex-col" : "p-0"}>
+      <div className="mb-4 flex shrink-0 items-center justify-between">
         <div>
           <Subheading>{t("title")}</Subheading>
           <MutedText className="mt-0.5 text-xs">

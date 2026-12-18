@@ -119,7 +119,6 @@ export function QuickEditCanvas({
   className = "",
 }: QuickEditCanvasProps) {
   const { t } = useTranslation("processor");
-  const [containerHeight, setContainerHeight] = useState(480);
   const [isSpacePressed, setIsSpacePressed] = useState(false);
   const [draftOp, setDraftOp] = useState<QuickEditOperation | null>(null);
   const [draftCrop, setDraftCrop] = useState<NormalizedCropRect | null>(null);
@@ -613,9 +612,9 @@ export function QuickEditCanvas({
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="flex h-full min-h-0 flex-col gap-2.5">
       {/* Contextual Edit Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900/80">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900/80">
         <div className="flex items-center gap-1.5">
           <Button
             type="button"
@@ -691,16 +690,14 @@ export function QuickEditCanvas({
         panY={panY}
         onZoomChange={onZoomChange}
         onPanChange={onPanChange}
-        containerHeight={containerHeight}
-        onHeightChange={setContainerHeight}
         interactionMode={isSpacePressed ? "pan" : "zoom"}
         applyTransformToChildren={true}
-        className={className || "h-[480px]"}
+        className={className || "flex-1 min-h-[320px]"}
       >
         <div
           ref={stageRef}
           data-viewer-interactive={isSpacePressed ? "false" : "true"}
-          className="relative flex max-h-full max-w-full items-center justify-center shadow-sm"
+          className="relative flex min-h-0 min-w-0 max-h-full max-w-full items-center justify-center shadow-sm"
           style={
             orientedW > 0 && orientedH > 0
               ? { aspectRatio: `${orientedW} / ${orientedH}` }
@@ -723,7 +720,6 @@ export function QuickEditCanvas({
             style={{
               width: "100%",
               height: "100%",
-              maxHeight: `${Math.max(160, containerHeight - 24)}px`,
             }}
           />
 

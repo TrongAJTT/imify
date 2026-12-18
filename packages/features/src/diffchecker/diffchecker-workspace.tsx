@@ -14,6 +14,7 @@ import { ImageDropPair } from "./image-drop-pair";
 import { PixelCompareWorkspace } from "./pixel-compare-workspace";
 import { ViewerDiff } from "./viewer-diff";
 import { ViewerShell } from "./viewer-shell";
+import { WorkspaceCanvasLayout } from "../workspace-shell/workspace-canvas-layout";
 
 export interface DiffcheckerWorkspaceProps {
   imageA: DiffImageItem | null;
@@ -65,78 +66,87 @@ export function DiffcheckerWorkspace(props: DiffcheckerWorkspaceProps) {
   const displayDataA = props.diffResult?.alignedDataA ?? props.imageDataA;
   const displayDataB = props.diffResult?.alignedDataB ?? props.imageDataB;
 
+  const dropPair = (
+    <ImageDropPair
+      imageA={props.imageA}
+      imageB={props.imageB}
+      imageC={props.imageC ?? null}
+      imageD={props.imageD ?? null}
+      onLoadA={props.onLoadA}
+      onLoadB={props.onLoadB}
+      onLoadC={props.onLoadC}
+      onLoadD={props.onLoadD}
+      onClearA={props.onClearA}
+      onClearB={props.onClearB}
+      onClearC={props.onClearC}
+      onClearD={props.onClearD}
+    />
+  );
+
+  if (imageCount < 2) {
+    return <div className="space-y-3">{dropPair}</div>;
+  }
+
   return (
-    <div className="space-y-3">
-      <ImageDropPair
-        imageA={props.imageA}
-        imageB={props.imageB}
-        imageC={props.imageC ?? null}
-        imageD={props.imageD ?? null}
-        onLoadA={props.onLoadA}
-        onLoadB={props.onLoadB}
-        onLoadC={props.onLoadC}
-        onLoadD={props.onLoadD}
-        onClearA={props.onClearA}
-        onClearB={props.onClearB}
-        onClearC={props.onClearC}
-        onClearD={props.onClearD}
-      />
-      {imageCount >= 2 ? (
-        <>
-          {(effectiveViewMode === "split" ||
-            effectiveViewMode === "side_by_side" ||
-            effectiveViewMode === "overlay") && (
-            <PixelCompareWorkspace
-              mode={effectiveViewMode}
-              imageDataA={displayDataA}
-              imageDataB={displayDataB}
-              splitPosition={props.splitPosition}
-              onSplitChange={props.onSplitChange}
-              overlayOpacity={props.overlayOpacity}
+    <WorkspaceCanvasLayout
+      header={dropPair}
+      footer={
+        !isMultiImage ? (
+          <DiffStatsBar
+            stats={props.diffResult?.stats ?? null}
+            isComputing={props.isComputing}
+            diffWidth={props.diffResult?.width ?? 0}
+            diffHeight={props.diffResult?.height ?? 0}
+          />
+        ) : undefined
+      }
+    >
+      {(effectiveViewMode === "split" ||
+        effectiveViewMode === "side_by_side" ||
+        effectiveViewMode === "overlay") && (
+        <PixelCompareWorkspace
+          className="min-h-[320px] flex-1"
+          mode={effectiveViewMode}
+          imageDataA={displayDataA}
+          imageDataB={displayDataB}
+          splitPosition={props.splitPosition}
+          onSplitChange={props.onSplitChange}
+          overlayOpacity={props.overlayOpacity}
+          zoom={props.zoom}
+          panX={props.panX}
+          panY={props.panY}
+          onZoomChange={props.onZoomChange}
+          onPanChange={props.onPanChange}
+          preferredMimeTypeA={props.imageA?.file.type}
+          preferredMimeTypeB={props.imageB?.file.type}
+          isProcessing={props.isComputing}
+          multiImages={isMultiImage ? activeImagesList : undefined}
+          alignAnchor={props.alignAnchor}
+          alignMode={props.alignMode}
+          multiImageLayout2={props.multiImageLayout2}
+          multiImageLayout3={props.multiImageLayout3}
+          multiImageLayout4={props.multiImageLayout4}
+        />
+      )}
+      {effectiveViewMode === "difference" && !isMultiImage ? (
+        <ViewerShell
+          className="min-h-[320px] flex-1"
+          zoom={props.zoom}
+          panX={props.panX}
+          panY={props.panY}
+          onZoomChange={props.onZoomChange}
+          onPanChange={props.onPanChange}
+        >
+          {props.diffResult ? (
+            <ViewerDiff
+              diffImageUrl={props.diffResult.diffImageUrl}
               zoom={props.zoom}
               panX={props.panX}
               panY={props.panY}
-              onZoomChange={props.onZoomChange}
-              onPanChange={props.onPanChange}
-              preferredMimeTypeA={props.imageA?.file.type}
-              preferredMimeTypeB={props.imageB?.file.type}
-              isProcessing={props.isComputing}
-              multiImages={isMultiImage ? activeImagesList : undefined}
-              alignAnchor={props.alignAnchor}
-              alignMode={props.alignMode}
-              multiImageLayout2={props.multiImageLayout2}
-              multiImageLayout3={props.multiImageLayout3}
-              multiImageLayout4={props.multiImageLayout4}
-            />
-          )}
-          {effectiveViewMode === "difference" && !isMultiImage ? (
-            <ViewerShell
-              zoom={props.zoom}
-              panX={props.panX}
-              panY={props.panY}
-              onZoomChange={props.onZoomChange}
-              onPanChange={props.onPanChange}
-            >
-              {props.diffResult ? (
-                <ViewerDiff
-                  diffImageUrl={props.diffResult.diffImageUrl}
-                  zoom={props.zoom}
-                  panX={props.panX}
-                  panY={props.panY}
-                />
-              ) : null}
-            </ViewerShell>
-          ) : null}
-          {!isMultiImage ? (
-            <DiffStatsBar
-              stats={props.diffResult?.stats ?? null}
-              isComputing={props.isComputing}
-              diffWidth={props.diffResult?.width ?? 0}
-              diffHeight={props.diffResult?.height ?? 0}
             />
           ) : null}
-        </>
+        </ViewerShell>
       ) : null}
-    </div>
+    </WorkspaceCanvasLayout>
   );
 }

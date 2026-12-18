@@ -7,6 +7,7 @@ import { BACKGROUND_REMOVAL_MODELS } from "./models";
 import { ModelDownloadDialog } from "./model-download-dialog";
 import { PixelCompareWorkspace } from "../diffchecker/pixel-compare-workspace";
 import { CompareViewModeToolbar } from "../shared/compare-view-mode-toolbar";
+import { WorkspaceCanvasLayout } from "../workspace-shell/workspace-canvas-layout";
 import type {
   ConversionProgressPayload,
   FormatConfig,
@@ -16,7 +17,7 @@ import {
   downloadWithFilename,
   formatBytes,
 } from "../processor/processor-utils";
-import { mapQuickExportToEngineConfig, CANVAS_INITIAL_HEIGHT_STYLE } from "@imify/core";
+import { mapQuickExportToEngineConfig } from "@imify/core";
 import { buildSmartOutputFileName } from "@imify/core/file-name-pattern";
 import { useTranslation } from "@imify/i18n";
 
@@ -382,9 +383,11 @@ export function BackgroundRemoverWorkspace({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <WorkspaceCanvasLayout
+      className="gap-4"
+      canvasSlotClassName="min-h-[360px]"
+      header={
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-base font-bold text-slate-900 dark:text-white">
@@ -477,21 +480,19 @@ export function BackgroundRemoverWorkspace({
           )}
         </div>
       </div>
-
-      {/* View Mode Toolbar (Centralized Component) */}
-      {resultImageData && (
-        <CompareViewModeToolbar
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          showGuide={true}
-        />
-      )}
-
-      <div className="relative">
-        <div
-          className="min-h-[400px] h-[80vh] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/20 relative"
-          style={{ height: CANVAS_INITIAL_HEIGHT_STYLE }}
-        >
+      }
+      toolbar={
+        resultImageData ? (
+          <CompareViewModeToolbar
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            showGuide={true}
+          />
+        ) : undefined
+      }
+    >
+      <div className="relative flex flex-1 min-h-0 flex-col">
+        <div className="flex-1 min-h-0 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/20 relative">
           {resultImageData ? (
             <PixelCompareWorkspace
               className="h-full w-full"
@@ -516,7 +517,7 @@ export function BackgroundRemoverWorkspace({
                 <img
                   src={sourceFileUrl}
                   alt="Source"
-                  className="max-h-[calc(80vh-96px)] w-auto rounded-lg shadow-2xl border-4 border-white dark:border-slate-800 transition-transform duration-500 group-hover:scale-[1.02]"
+                  className="max-h-full max-w-full object-contain rounded-lg shadow-2xl border-4 border-white dark:border-slate-800 transition-transform duration-500 group-hover:scale-[1.02]"
                 />
                 {isProcessing && (
                   <div className="absolute inset-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-sm rounded-lg flex flex-col items-center justify-center gap-3">
@@ -539,6 +540,6 @@ export function BackgroundRemoverWorkspace({
         model={selectedModel}
         variantId={variantId}
       />
-    </div>
+    </WorkspaceCanvasLayout>
   );
 }
