@@ -9,6 +9,7 @@ import {
   shouldRunConversionInWorker
 } from "@imify/engine/converter"
 import { setConversionWorkerPoolSize, terminateConversionWorkerPool } from "@imify/engine/converter/conversion-worker-pool"
+import { shouldUseWebpWasm } from "@imify/engine/converter/webp-encoder"
 import type { BatchQueueItem, BatchRunMode, BatchSummary, BatchWatermarkConfig } from "../types"
 import { MAX_TOTAL_QUEUE_BYTES, sleep, toMb } from "../utils"
 import {
@@ -16,7 +17,32 @@ import {
   prepareWatermarkExecutionContext,
   type WatermarkExecutionContext
 } from "../../processor-pipeline"
-import { detectOptimalConcurrency } from "../../performance-preferences"
+import {
+  detectOptimalConcurrency,
+  resolveSafeBatchConcurrency
+} from "../../performance-preferences"
+
+function hasHeavyWasmEncoderConfig(config: FormatConfig): boolean {
+  if (config.format === "avif" || config.format === "jxl") {
+    return true
+  }
+  if (config.format === "webp") {
+    return shouldUseWebpWasm({ quality: config.quality, webp: config.formatOptions?.webp })
+  }
+  if (config.format === "jpg") {
+    return Boolean(config.formatOptions?.mozjpeg?.enabled)
+  }
+  if (config.format === "png") {
+    const png = config.formatOptions?.png
+    return Boolean(
+      png?.oxipngCompression ||
+        png?.cleanTransparentPixels ||
+        png?.progressiveInterlaced ||
+        png?.tinyMode
+    )
+  }
+  return false
+}
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError"
@@ -244,11 +270,30 @@ export function useBatchExecution({
       widthHint: firstItem?.sourceWidth,
       heightHint: firstItem?.sourceHeight
     })
+    const maxImagePixels = itemsToProcess.reduce((max, item) => {
+      if (item.sourceWidth && item.sourceHeight) {
+        return Math.max(max, item.sourceWidth * item.sourceHeight)
+      }
+      return max
+    }, 0)
+    const usesAdvancedResampling = Boolean(
+      config.resize.resamplingAlgorithm &&
+        config.resize.resamplingAlgorithm !== "browser-default" &&
+        config.resize.mode !== "inherit" &&
+        (config.resize.mode as string) !== "none"
+    )
+    const runConcurrency = resolveSafeBatchConcurrency({
+      requestedConcurrency: effectiveConcurrency,
+      prefersNative,
+      usesAdvancedWasmResampling: usesAdvancedResampling,
+      usesWasmEncoder: hasHeavyWasmEncoderConfig(config),
+      maxImagePixels
+    })
     const usesConversionWorkerPool = !prefersNative && shouldRunConversionInWorker(config)
     const workerPoolFormat =
       usesConversionWorkerPool && config.format !== "pdf" ? config.format : null
     if (workerPoolFormat) {
-      setConversionWorkerPoolSize(workerPoolFormat, effectiveConcurrency)
+      setConversionWorkerPoolSize(workerPoolFormat, runConcurrency)
     }
 
     const watermarkContext = await prepareWatermarkExecutionContext(watermark)
@@ -274,7 +319,7 @@ export function useBatchExecution({
           percent,
           statusText: t("batchProgressProcessed", { processed, total: totalItems }),
           startedAt,
-          concurrency: effectiveConcurrency
+          concurrency: runConcurrency
         })
       }
 
@@ -312,7 +357,7 @@ export function useBatchExecution({
       pushBatchProgress()
       await Promise.all(
         Array.from(
-          { length: Math.max(1, Math.min(effectiveConcurrency, totalItems)) },
+          { length: Math.max(1, Math.min(runConcurrency, totalItems)) },
           () => runWorkerSlot()
         )
       )

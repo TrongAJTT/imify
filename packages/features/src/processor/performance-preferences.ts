@@ -43,6 +43,11 @@ export function resolvePdfStudioLazyPagination(
   return isMobile
 }
 
+export {
+  resolveSafeBatchConcurrency,
+  type BatchConcurrencyBudgetInput
+} from "@imify/engine/adaptive-router"
+
 /**
  * Automatically calculates safe and optimal concurrency based on available CPU hardware threads.
  * Keeps 50% CPU headroom for UI responsiveness, bounded between 1 and maxCap (default: 6).

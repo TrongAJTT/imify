@@ -234,6 +234,69 @@ export function decideRasterBackend(
   return "wasm"
 }
 
+export interface BatchConcurrencyBudgetInput {
+  requestedConcurrency?: number
+  prefersNative: boolean
+  usesAdvancedWasmResampling: boolean
+  usesWasmEncoder: boolean
+  maxImagePixels?: number
+  deviceMemoryGb?: number
+  hardwareConcurrency?: number
+}
+
+/**
+ * Computes a memory-safe batch worker concurrency bounded by WASM linear heap
+ * retention (~350MB per squoosh_resize worker on 12MP images) and device RAM.
+ */
+export function resolveSafeBatchConcurrency(
+  input: BatchConcurrencyBudgetInput
+): number {
+  const hardwareThreads =
+    input.hardwareConcurrency ??
+    (typeof navigator !== "undefined" && navigator.hardwareConcurrency
+      ? navigator.hardwareConcurrency
+      : 4)
+  const deviceMemoryGb =
+    input.deviceMemoryGb ??
+    (typeof navigator !== "undefined"
+      ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+      : undefined)
+  const baseDefault = Math.max(1, Math.min(6, Math.floor(hardwareThreads / 2) || 2))
+  const requested =
+    typeof input.requestedConcurrency === "number" && Number.isFinite(input.requestedConcurrency)
+      ? Math.max(1, Math.floor(input.requestedConcurrency))
+      : baseDefault
+
+  const maxPixels = Math.max(0, input.maxImagePixels ?? 0)
+  const isLowMemory = typeof deviceMemoryGb === "number" && deviceMemoryGb > 0 && deviceMemoryGb <= 4
+
+  if (input.usesAdvancedWasmResampling) {
+    if (maxPixels >= 20_000_000 || isLowMemory) {
+      return 1
+    }
+    if (maxPixels === 0 || maxPixels >= 6_000_000) {
+      return Math.min(requested, 2)
+    }
+    return Math.min(requested, 3)
+  }
+
+  if (input.usesWasmEncoder && !input.prefersNative) {
+    if (maxPixels >= 12_000_000 || isLowMemory) {
+      return Math.min(requested, 2)
+    }
+    return Math.min(requested, 4)
+  }
+
+  if (input.prefersNative) {
+    if (maxPixels >= 8_000_000) {
+      return Math.min(requested, 4)
+    }
+    return requested
+  }
+
+  return requested
+}
+
 export async function shouldPreferNativeRasterEngine(
   input: AdaptiveRoutingInput
 ): Promise<boolean> {

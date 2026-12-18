@@ -3,6 +3,7 @@ import {
   canNativeCodecHandleRasterConfig,
   decideRasterBackend,
   registerNativeEngineBridge,
+  resolveSafeBatchConcurrency,
   setEngineExecutionPreference,
   shouldPreferNativeRasterEngine,
   tryEncodeWithAdaptiveNativeBridge,
@@ -166,5 +167,67 @@ describe("adaptive-router", () => {
         { mode: "batch", fileCount: 10, isLivePreview: false }
       )
     ).toBe(true)
+  })
+
+  it("caps batch concurrency based on WASM resampling memory footprint and device RAM", () => {
+    expect(
+      resolveSafeBatchConcurrency({
+        requestedConcurrency: 6,
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        maxImagePixels: 12_000_000,
+        deviceMemoryGb: 16,
+        hardwareConcurrency: 12
+      })
+    ).toBe(2)
+
+    expect(
+      resolveSafeBatchConcurrency({
+        requestedConcurrency: 6,
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        maxImagePixels: 24_000_000,
+        deviceMemoryGb: 16,
+        hardwareConcurrency: 12
+      })
+    ).toBe(1)
+
+    expect(
+      resolveSafeBatchConcurrency({
+        requestedConcurrency: 6,
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        maxImagePixels: 4_000_000,
+        deviceMemoryGb: 4,
+        hardwareConcurrency: 8
+      })
+    ).toBe(1)
+
+    expect(
+      resolveSafeBatchConcurrency({
+        requestedConcurrency: 6,
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: false,
+        maxImagePixels: 2_000_000,
+        deviceMemoryGb: 16,
+        hardwareConcurrency: 12
+      })
+    ).toBe(3)
+
+    expect(
+      resolveSafeBatchConcurrency({
+        requestedConcurrency: 6,
+        prefersNative: true,
+        usesAdvancedWasmResampling: false,
+        usesWasmEncoder: false,
+        maxImagePixels: 12_000_000,
+        deviceMemoryGb: 16,
+        hardwareConcurrency: 12
+      })
+    ).toBe(4)
   })
 })
