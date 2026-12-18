@@ -44,8 +44,22 @@ export function bootstrapDesktopEngine(): void {
   registerPlatformCapabilities(DESKTOP_CAPABILITIES);
   registerEngineRuntimeAdapter({
     resolveWasmUrl: (fileName: string) => {
-      // Trong môi trường Desktop, WASM được phục vụ nội bộ qua đường dẫn assets
-      return `/assets/wasm/${fileName}`;
+      // Trong môi trường Desktop, WASM được phục vụ nội bộ qua đường dẫn assets.
+      // Trả về URL tuyệt đối để tránh Vite dev server gắn `?import` vào đường dẫn `/assets/wasm/*.js` trong /public.
+      const assetPath = `/assets/wasm/${fileName}`;
+      if (typeof window !== "undefined" && window.location) {
+        if (window.location.origin && window.location.origin !== "null") {
+          return `${window.location.origin}${assetPath}`;
+        }
+        if (window.location.href) {
+          try {
+            return new URL(assetPath, window.location.href).href;
+          } catch {
+            return assetPath;
+          }
+        }
+      }
+      return assetPath;
     },
     createWasmWorker: () => new WasmEncodeWorker(),
     createConversionWorker: () => new ConversionWorker(),

@@ -113,7 +113,10 @@ function ensureResizeWasm(): Promise<unknown> {
     resizeWasmReady = (async () => {
       await ensureResizeModuleLoaded()
       await (initResize as ResizeWasmInit)(resolveWasmAssetUrl(RESIZE_WASM_FILE))
-    })()
+    })().catch((error) => {
+      resizeWasmReady = null
+      throw error
+    })
   }
 
   return resizeWasmReady
@@ -124,7 +127,10 @@ function ensureHqxWasm(): Promise<unknown> {
     hqxWasmReady = (async () => {
       await ensureHqxModuleLoaded()
       await (initHqx as ResizeWasmInit)(resolveWasmAssetUrl(HQX_WASM_FILE))
-    })()
+    })().catch((error) => {
+      hqxWasmReady = null
+      throw error
+    })
   }
 
   return hqxWasmReady
@@ -135,7 +141,10 @@ function ensureMagicKernelWasm(): Promise<unknown> {
     magicKernelWasmReady = (async () => {
       await ensureMagicKernelModuleLoaded()
       await (initMagicKernel as ResizeWasmInit)(resolveWasmAssetUrl(MAGIC_KERNEL_WASM_FILE))
-    })()
+    })().catch((error) => {
+      magicKernelWasmReady = null
+      throw error
+    })
   }
 
   return magicKernelWasmReady

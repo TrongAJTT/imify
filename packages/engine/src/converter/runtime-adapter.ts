@@ -18,14 +18,38 @@ export function getEngineRuntimeAdapter(): EngineRuntimeAdapter | null {
   return activeEngineRuntimeAdapter
 }
 
+function resolvePathAgainstLocation(assetPath: string): string | null {
+  if (typeof location === "undefined") {
+    return null
+  }
+  if (location.origin && location.origin !== "null") {
+    return `${location.origin}${assetPath}`
+  }
+  if (location.href) {
+    const baseHref = location.href.startsWith("blob:")
+      ? location.href.slice(5)
+      : location.href
+    try {
+      return new URL(assetPath, baseHref).href
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 export function resolveEngineWasmUrl(fileName: string): string {
   const resolved = activeEngineRuntimeAdapter?.resolveWasmUrl?.(fileName)
   if (resolved) {
+    if (resolved.startsWith("/")) {
+      return resolvePathAgainstLocation(resolved) ?? resolved
+    }
     return resolved
   }
 
-  if (typeof location !== "undefined" && location.origin) {
-    return `${location.origin}/assets/wasm/${fileName}`
+  const locationResolved = resolvePathAgainstLocation(`/assets/wasm/${fileName}`)
+  if (locationResolved) {
+    return locationResolved
   }
 
   return new URL(`../../assets/wasm/${fileName}`, import.meta.url).toString()

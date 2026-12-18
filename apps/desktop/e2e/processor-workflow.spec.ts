@@ -475,4 +475,74 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
       .toBe(1);
     expect(recorder.saveCalls[0].filename).toContain("holiday");
   });
+
+  test("loads squoosh_resize WASM cleanly without Vite ?import 500 error when Lanczos3 is selected", async ({
+    page,
+  }) => {
+    const wasmJsStatuses = new Map<string, number>();
+    const badWasmResponses: Array<{ url: string; status: number }> = [];
+    const invalidImportUrls: string[] = [];
+
+    page.on("request", (req) => {
+      const url = req.url();
+      if (url.includes("/assets/wasm/") && url.includes("?import")) {
+        invalidImportUrls.push(url);
+      }
+    });
+
+    page.on("response", (res) => {
+      const url = res.url();
+      if (url.includes("/assets/wasm/")) {
+        wasmJsStatuses.set(url, res.status());
+        if (res.status() >= 400) {
+          badWasmResponses.push({ url, status: res.status() });
+        }
+      }
+    });
+
+    await installWailsMock(page);
+    await page.goto("/");
+    await openSingleProcessor(page);
+
+    await page
+      .locator("aside button", { hasText: /Resize|Thay đổi kích thước/i })
+      .first()
+      .click();
+
+    await page.locator("aside button", { hasText: /^50%$/ }).first().click();
+
+    const resamplingSelect = page.locator(
+      'aside select:has(option[value="lanczos3"])',
+    );
+    await expect(resamplingSelect).toBeVisible({ timeout: 5_000 });
+    await resamplingSelect.selectOption("lanczos3");
+
+    const pngBuffer = createMinimalPng(64, 64);
+    await page.locator('main input[type="file"]').first().setInputFiles({
+      name: "lanczos-test.png",
+      mimeType: "image/png",
+      buffer: pngBuffer,
+    });
+
+    const downloadBtn = page
+      .locator("main button", { hasText: /Download|Tải xuống/i })
+      .first();
+    await expect(downloadBtn).toBeEnabled({ timeout: 15_000 });
+
+    await expect
+      .poll(
+        () =>
+          Array.from(wasmJsStatuses.keys()).some((u) =>
+            u.endsWith("/assets/wasm/squoosh_resize.js"),
+          ) &&
+          Array.from(wasmJsStatuses.keys()).some((u) =>
+            u.endsWith("/assets/wasm/squoosh_resize_bg.wasm"),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+
+    expect(invalidImportUrls).toEqual([]);
+    expect(badWasmResponses).toEqual([]);
+  });
 });
