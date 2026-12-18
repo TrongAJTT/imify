@@ -1,5 +1,7 @@
 # Feature Platform Matrix (Web · Extension · Desktop)
 
+> Last modified: 2026-12-18
+
 This document lists major product features and where they are available:
 
 - Web app (`apps/web`)

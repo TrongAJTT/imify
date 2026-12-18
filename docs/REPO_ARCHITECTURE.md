@@ -1,5 +1,7 @@
 # Repository Architecture (Desktop · Web · Extension)
 
+> Last modified: 2026-12-18
+
 This document gives a high-level architecture view of the repository, with three main application branches:
 
 - `apps/desktop` (Wails v3 native desktop app for Linux & Windows + Rust `cdylib` native codec bridge)
@@ -160,7 +162,31 @@ flowchart LR
 Practical effect:
 
 - Shared feature modules define the bulk of workflow behavior.
-- Web and Extension differ mostly in shell, runtime, and platform adapters.
+- Web, Desktop, and Extension differ mostly in shell, runtime, and platform adapters.
+
+---
+
+## Runtime & IPC Data Flow
+
+```mermaid
+flowchart LR
+  subgraph WEB_RT["Web / PWA (apps/web)"]
+    W_UI["Next.js Studio Shell"] <--> W_WK["Web Workers (WASM SIMD / ONNX)"]
+    W_UI <--> W_SW["Service Worker + IndexedDB"]
+  end
+
+  subgraph EXT_RT["Extension MV3 (apps/extension)"]
+    E_UI["Options / Popup / Sidepanel"] <--> E_BG["Background Service Worker"]
+    E_CS["Content Scripts (SEO Audit)"] <--> E_BG
+    E_BG <--> E_OFF["Offscreen Document (Canvas / WASM)"]
+  end
+
+  subgraph DESK_RT["Desktop Wails v3 (apps/desktop)"]
+    D_UI["Vite React Studio Shell"] <-->|"Bindings & Events"| D_GO["Go Shell (BridgeService + native_server)"]
+    D_UI <-->|"Zero-IPC Previews"| D_WK["WebView WASM Workers"]
+    D_GO <-->|"purego FFI"| D_RS["Rust cdylib (imify-codec-native)"]
+  end
+```
 
 ---
 

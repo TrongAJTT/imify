@@ -1,5 +1,7 @@
 # Imify Feature Architecture Standardization
 
+> Last modified: 2026-10-12
+
 This document outlines the standard structure for implementing new features (tools) within the Imify monorepo. Following this pattern ensures platform parity (Web & Extension), simplifies state management, and prevents hydration/layout issues.
 
 ## Core Philosophy: "Logic in Packages, Shell in Apps"

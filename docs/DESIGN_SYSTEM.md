@@ -1,5 +1,7 @@
 # Imify Studio Design Language (`v1.0`)
 
+> Last modified: 2026-12-18
+
 **Imify Studio** is the unified design language across all three Imify platforms: **Desktop (`apps/desktop`)**, **Web PWA (`apps/web`)**, and **Browser Extension (`apps/extension`)**.
 
 It follows a **Content-First, Neutral Pro Inspector** philosophy: the application chrome and control panels stay calm and neutral so the user's image canvas remains the primary visual focus.

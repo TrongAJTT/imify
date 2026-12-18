@@ -1,5 +1,7 @@
 # Desktop Platform Guide (`apps/desktop`)
 
+> Last modified: 2026-12-18
+
 > Native Desktop implementation of Imify built with **Wails v3**, targeting **Linux** and **Windows** with a **Portable-First** philosophy.
 
 ---

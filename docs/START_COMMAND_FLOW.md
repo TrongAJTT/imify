@@ -1,5 +1,7 @@
 # Dev and Prod Command Flow (Web + Extension)
 
+> Last modified: 2026-10-12
+
 This document describes the streamlined command flow for the Imify monorepo.
 
 ## Single Source of Truth Metadata
