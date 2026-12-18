@@ -29,6 +29,8 @@
     "./platform-capabilities": "./src/platform-capabilities.ts",
     "./resize-state": "./src/resize-state.ts",
     "./resize-resampling": "./src/resize-resampling.ts",
+    "./splitter": "./src/splitter/index.ts",
+    "./splitter/*": "./src/splitter/*.ts",
     "./storage-adapter": "./src/storage-adapter.ts",
     "./types": "./src/types.ts",
     "./routes": "./src/routes.ts"

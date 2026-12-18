@@ -4,12 +4,13 @@ import type {
 } from "@imify/core"
 import {
   createDefaultSplitterColorRule,
+  createDefaultSplitterCustomGuide,
   DEFAULT_SPLITTER_EXPORT_SETTINGS,
   DEFAULT_SPLITTER_SPLIT_SETTINGS,
   type SplitterPresetConfig,
   type SplitterSplitSettings,
   type SplitterExportSettings,
-} from "@imify/features/splitter/types"
+} from "@imify/core/splitter"
 import { DEFAULT_PRESET_HIGHLIGHT_COLOR } from "./preset-colors"
 import { createPresetStore, type PresetStoreState } from "../factories/create-preset-store"
 
@@ -26,6 +27,10 @@ function cloneSplitSettings(settings: SplitterSplitSettings): SplitterSplitSetti
     colorRules: settings.colorRules.map((rule) => ({
       ...rule,
       id: rule.id || createDefaultSplitterColorRule().id,
+    })),
+    customGuides: settings.customGuides.map((guide) => ({
+      ...guide,
+      id: guide.id || createDefaultSplitterCustomGuide().id,
     })),
   }
 }

@@ -12,7 +12,7 @@ import {
   type SplitterSplitSettings,
   type SplitterStoreState,
   type SplitterUiState
-} from "@imify/features/splitter/types"
+} from "@imify/core/splitter"
 import type { SavedPreset } from "@imify/core"
 
 function clampInt(value: number, min: number, max: number, fallback: number): number {
@@ -242,7 +242,8 @@ export const useSplitterStore = create<SplitterStoreState>()(
       resetToDefault: () => {
         set(() => ({
           activePresetId: null,
-          exportSettings: DEFAULT_SPLITTER_EXPORT_SETTINGS
+          splitSettings: normalizeSplitSettings(DEFAULT_SPLITTER_SPLIT_SETTINGS),
+          exportSettings: normalizeExportSettings(DEFAULT_SPLITTER_EXPORT_SETTINGS)
         }))
       }
     }),
