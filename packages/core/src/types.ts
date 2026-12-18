@@ -183,6 +183,37 @@ export interface ToastPayload {
   percent?: number
 }
 
+export type RasterWatermarkType = "none" | "text" | "logo"
+
+export type RasterWatermarkPosition =
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "middle-left"
+  | "center"
+  | "middle-right"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right"
+
+export interface RasterWatermarkConfig {
+  type: RasterWatermarkType
+  position: RasterWatermarkPosition
+  opacity: number
+  paddingPx: number
+  text: string
+  textColor: string
+  textScalePercent: number
+  textRotationDeg?: number
+  fontFamily?: string
+  logoDataUrl?: string
+  logoBlobId?: string
+  /** Pre-resolved logo blob attached by callers to skip repeated IndexedDB/data-URL decoding in batch runs. */
+  resolvedLogoBlob?: Blob
+  logoScalePercent: number
+  logoRotationDeg?: number
+}
+
 export const STORAGE_KEY = "imify_state"
 
 export const STORAGE_VERSION = 1

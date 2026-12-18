@@ -10,7 +10,6 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { BodyText } from "@imify/ui";
-import type { FormatConfig } from "@imify/core/types";
 import {
   toast,
   promptRenameInput,
@@ -24,7 +23,7 @@ import { fetchRemoteImagesFromUrls } from "@imify/engine/converter/remote-image-
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { useWatermarkStore } from "@imify/stores/stores/watermark-store";
 import { useClipboardImageIntake } from "../../shared/use-clipboard-image-intake";
-import { buildActiveCodecOptionsForTarget } from "../target-format-state";
+import { buildEffectiveProcessorConfig } from "../processor-pipeline";
 import { BatchActionBar } from "./action-bar";
 import { BatchQueueGrid } from "./queue-grid";
 import { BatchSummaryCard } from "./summary-card";
@@ -37,7 +36,6 @@ import {
   formatBytes,
   runWithConcurrency,
   toMb,
-  withBatchResize,
 } from "./utils";
 import { useBatchExecution } from "./hooks/use-batch-execution";
 import { useBatchExportActions } from "./hooks/use-batch-export-actions";
@@ -82,22 +80,28 @@ export function BatchProcessorWorkspace() {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
-  const effectiveConfig = useMemo(() => {
-    const isMozJpegTarget = targetFormat === "mozjpeg";
-    const baseConfig: FormatConfig = {
-      id: `batch_${targetFormat}`,
-      name: `Batch ${isMozJpegTarget ? "MOZJPEG" : targetFormat.toUpperCase()}`,
-      format: isMozJpegTarget ? "jpg" : targetFormat,
-      enabled: true,
-      quality,
-      formatOptions: buildActiveCodecOptionsForTarget(
+  const effectiveConfig = useMemo(
+    () =>
+      buildEffectiveProcessorConfig("batch", {
         targetFormat,
+        quality,
         formatOptions,
-      ),
-      resize: { mode: "inherit" },
-    };
-    return withBatchResize(
-      baseConfig,
+        resizeMode,
+        resizeValue,
+        resizeApplyTo,
+        resizeWidth,
+        resizeHeight,
+        resizeAspectMode,
+        resizeAspectRatio,
+        resizeAnchor,
+        resizeFitMode,
+        resizeContainBackground,
+        resizeResamplingAlgorithm,
+        paperSize,
+        dpi,
+      }),
+    [
+      targetFormat,
       resizeMode,
       quality,
       formatOptions,
@@ -113,25 +117,8 @@ export function BatchProcessorWorkspace() {
       resizeResamplingAlgorithm,
       paperSize,
       dpi,
-    );
-  }, [
-    targetFormat,
-    resizeMode,
-    quality,
-    formatOptions,
-    resizeValue,
-    resizeApplyTo,
-    resizeWidth,
-    resizeHeight,
-    resizeAspectMode,
-    resizeAspectRatio,
-    resizeAnchor,
-    resizeFitMode,
-    resizeContainBackground,
-    resizeResamplingAlgorithm,
-    paperSize,
-    dpi,
-  ]);
+    ],
+  );
   const {
     isRunning,
     paused,

@@ -1,9 +1,11 @@
-import type { FormatConfig, ImageFormat } from "@imify/core/types"
+import type { FormatConfig, ImageFormat, RasterWatermarkConfig } from "@imify/core/types"
 import { convertRasterImage } from "./canvas-engine"
 import { convertSourceToIcoOutput } from "./ico-encoder"
 import { convertImageToPdf } from "./pdf-engine"
 import { convertImageWithWorker, isConversionWorkerSupported } from "./conversion-worker-pool"
 import { shouldUseEngineWasmWorkers } from "./runtime-adapter"
+import { applyWatermarkToImageBlob, hasActiveWatermark } from "./watermark-renderer"
+import { shouldUseWebpWasm } from "./webp-encoder"
 export { registerEngineRuntimeAdapter } from "./runtime-adapter"
 
 export interface ConvertImageParams {
@@ -11,6 +13,8 @@ export interface ConvertImageParams {
   config: FormatConfig
   /** Optional: If true, force usage of native browser encoder if available */
   preferNative?: boolean
+  watermark?: RasterWatermarkConfig | null
+  watermarkLogoBitmap?: ImageBitmap | null
   signal?: AbortSignal
 }
 
@@ -31,15 +35,88 @@ function throwIfAborted(signal?: AbortSignal): void {
   throw error
 }
 
+function hasHeavyPngOptions(config: FormatConfig): boolean {
+  const pngOpts = config.formatOptions?.png
+  if (!pngOpts) {
+    return false
+  }
+  const hasDithering =
+    typeof pngOpts.ditheringLevel === "number"
+      ? pngOpts.ditheringLevel > 0
+      : Boolean(pngOpts.dithering)
+
+  return Boolean(
+    pngOpts.tinyMode ||
+      pngOpts.cleanTransparentPixels ||
+      pngOpts.autoGrayscale ||
+      hasDithering ||
+      pngOpts.progressiveInterlaced ||
+      pngOpts.oxipngCompression
+  )
+}
+
+/**
+ * Returns true when encoding or resampling involves CPU/WASM work heavy enough
+ * that it should execute inside ConversionWorkerPool instead of the main thread.
+ */
+export function shouldRunConversionInWorker(config: FormatConfig): boolean {
+  if (config.format === "pdf") {
+    return false
+  }
+  if (!isConversionWorkerSupported()) {
+    return false
+  }
+
+  const wasmWorkersAllowed = shouldUseEngineWasmWorkers()
+
+  if (config.format === "ico") {
+    return true
+  }
+
+  const resampling = config.resize.resamplingAlgorithm
+  if (resampling && resampling !== "browser-default") {
+    return wasmWorkersAllowed
+  }
+
+  if (config.format === "bmp" || config.format === "tiff") {
+    return true
+  }
+
+  if (config.format === "avif" || config.format === "jxl") {
+    return wasmWorkersAllowed
+  }
+
+  if (config.format === "jpg" && config.formatOptions?.mozjpeg?.enabled) {
+    return wasmWorkersAllowed
+  }
+
+  if (
+    config.format === "webp" &&
+    shouldUseWebpWasm({ quality: config.quality, webp: config.formatOptions?.webp })
+  ) {
+    return wasmWorkersAllowed
+  }
+
+  if (config.format === "png" && hasHeavyPngOptions(config)) {
+    return wasmWorkersAllowed
+  }
+
+  return false
+}
+
 export async function convertImage(
   params: ConvertImageParams
 ): Promise<ConvertImageResult> {
-  const { sourceBlob, config, signal } = params
+  const { sourceBlob, config, watermark, watermarkLogoBitmap, signal } = params
   throwIfAborted(signal)
 
   if (config.format === "pdf") {
+    const pdfSourceBlob = hasActiveWatermark(watermark)
+      ? await applyWatermarkToImageBlob(sourceBlob, watermark)
+      : sourceBlob
+    throwIfAborted(signal)
     const blob = await convertImageToPdf({
-      sourceBlob,
+      sourceBlob: pdfSourceBlob,
       resize: config.resize
     })
 
@@ -50,8 +127,12 @@ export async function convertImage(
   }
 
   if (config.format === "ico") {
-    if (!isConversionWorkerSupported()) {
-      const icoOutput = await convertSourceToIcoOutput(sourceBlob, config.formatOptions?.ico)
+    if (!shouldRunConversionInWorker(config)) {
+      const icoSourceBlob = hasActiveWatermark(watermark)
+        ? await applyWatermarkToImageBlob(sourceBlob, watermark)
+        : sourceBlob
+      throwIfAborted(signal)
+      const icoOutput = await convertSourceToIcoOutput(icoSourceBlob, config.formatOptions?.ico)
 
       return {
         blob: icoOutput.blob,
@@ -61,12 +142,15 @@ export async function convertImage(
     }
 
     try {
-      return await convertImageWithWorker(sourceBlob, config, signal)
+      return await convertImageWithWorker(sourceBlob, config, signal, watermark)
     } catch (error) {
       if ((error as { name?: string })?.name === "AbortError" || signal?.aborted) {
         throwIfAborted(signal)
       }
-      const icoOutput = await convertSourceToIcoOutput(sourceBlob, config.formatOptions?.ico)
+      const icoSourceBlob = hasActiveWatermark(watermark)
+        ? await applyWatermarkToImageBlob(sourceBlob, watermark)
+        : sourceBlob
+      const icoOutput = await convertSourceToIcoOutput(icoSourceBlob, config.formatOptions?.ico)
 
       return {
         blob: icoOutput.blob,
@@ -76,73 +160,15 @@ export async function convertImage(
     }
   }
 
-  // Fast-path: If the browser supports the format natively and we prefer speed (default for standard formats)
-  // WebP/JPEG/PNG can be handled on main thread with OffscreenCanvas much faster than WASM workers for high-res images.
-  const isNativeSupported = config.format === "webp" || config.format === "jpg" || config.format === "png"
-  if (isNativeSupported) {
-    try {
-      const raster = await convertRasterImage({
-        sourceBlob,
-        targetFormat: config.format,
-        resize: config.resize,
-        quality: config.quality,
-        formatOptions: config.formatOptions
-      })
-
-      return {
-        blob: raster.outputBlob,
-        format: config.format,
-        width: raster.width,
-        height: raster.height
-      }
-    } catch (e) {
-      // Fallback to worker if native path fails
-      console.warn("Native conversion fast-path failed, falling back to worker:", e)
-    }
-  }
-
-  if (!isConversionWorkerSupported()) {
+  if (!shouldRunConversionInWorker(config)) {
     const raster = await convertRasterImage({
       sourceBlob,
       targetFormat: config.format,
       resize: config.resize,
       quality: config.quality,
-      formatOptions: {
-        avif: config.formatOptions?.avif,
-        bmp: config.formatOptions?.bmp,
-        jxl: config.formatOptions?.jxl,
-        mozjpeg: config.formatOptions?.mozjpeg,
-        png: config.formatOptions?.png,
-        tiff: config.formatOptions?.tiff,
-        webp: config.formatOptions?.webp
-      }
-    })
-
-    return {
-      blob: raster.outputBlob,
-      format: config.format,
-      width: raster.width,
-      height: raster.height
-    }
-  }
-
-  // In extension runtime, AVIF/JXL worker loading may fail due bundler dynamic-module transforms.
-  // When the adapter disables WASM workers, skip conversion.worker and use direct raster path.
-  if (!shouldUseEngineWasmWorkers() && (config.format === "avif" || config.format === "jxl")) {
-    const raster = await convertRasterImage({
-      sourceBlob,
-      targetFormat: config.format,
-      resize: config.resize,
-      quality: config.quality,
-      formatOptions: {
-        avif: config.formatOptions?.avif,
-        bmp: config.formatOptions?.bmp,
-        jxl: config.formatOptions?.jxl,
-        mozjpeg: config.formatOptions?.mozjpeg,
-        png: config.formatOptions?.png,
-        tiff: config.formatOptions?.tiff,
-        webp: config.formatOptions?.webp
-      }
+      formatOptions: config.formatOptions,
+      watermark,
+      watermarkLogoBitmap
     })
 
     return {
@@ -154,7 +180,7 @@ export async function convertImage(
   }
 
   try {
-    return await convertImageWithWorker(sourceBlob, config, signal)
+    return await convertImageWithWorker(sourceBlob, config, signal, watermark)
   } catch (error) {
     if ((error as { name?: string })?.name === "AbortError" || signal?.aborted) {
       throwIfAborted(signal)
@@ -164,6 +190,8 @@ export async function convertImage(
       targetFormat: config.format,
       resize: config.resize,
       quality: config.quality,
+      watermark,
+      watermarkLogoBitmap,
       formatOptions: {
         avif: config.formatOptions?.avif,
         bmp: config.formatOptions?.bmp,
@@ -188,4 +216,5 @@ export * from "./pdf-engine"
 export * from "./pdf-reader"
 export * from "./streaming-zip"
 export * from "./streaming-pdf"
+export * from "./watermark-renderer"
 

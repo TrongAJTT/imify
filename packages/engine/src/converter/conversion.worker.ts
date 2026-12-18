@@ -1,6 +1,12 @@
 import { buildNormalizedAvifOptions } from "@imify/core/avif-options"
 import { buildJxlEncodeOptions, buildNormalizedJxlWasmOptions } from "@imify/core/jxl-options"
-import type { AvifCodecOptions, FormatConfig, ImageFormat, JxlCodecOptions, ResizeConfig } from "@imify/core/types"
+import type {
+  AvifCodecOptions,
+  FormatConfig,
+  ImageFormat,
+  JxlCodecOptions,
+  RasterWatermarkConfig,
+} from "@imify/core/types"
 import { encodeImageDataToBmp } from "./bmp-encoder"
 import { convertSourceToIcoOutput } from "./ico-encoder"
 import { encodeMozJpeg } from "./mozjpeg-encoder"
@@ -14,6 +20,7 @@ import {
 } from "./raster-processing-pipeline"
 import { encodeImageDataToTiff } from "./tiff-encoder"
 import { encodeWebp } from "./webp-encoder"
+import { applyWatermarkToImageBlob, hasActiveWatermark } from "./watermark-renderer"
 import { ENGINE_WASM_VARIANTS, getCachedWasmEncoderModule } from "./wasm-module-loader"
 
 interface ConvertRequestMessage {
@@ -21,6 +28,7 @@ interface ConvertRequestMessage {
   type: "convert"
   sourceBlob: Blob
   config: FormatConfig
+  watermark?: RasterWatermarkConfig | null
 }
 
 type RasterWorkerFormat = Exclude<ImageFormat, "pdf" | "ico">
@@ -141,7 +149,8 @@ const workerRasterConversionFacade = createRasterConversionFacade({
 
 async function convertRasterInWorker(
   sourceBlob: Blob,
-  config: RasterWorkerConfig
+  config: RasterWorkerConfig,
+  watermark?: RasterWatermarkConfig | null
 ): Promise<{ blob: Blob; mimeType: string; width: number; height: number }> {
   const result = await workerRasterConversionFacade.convert(
     {
@@ -149,6 +158,7 @@ async function convertRasterInWorker(
       targetFormat: config.format,
       resize: config.resize,
       quality: config.quality,
+      watermark,
       formatOptions: {
         avif: config.formatOptions?.avif,
         bmp: config.formatOptions?.bmp,
@@ -182,8 +192,11 @@ self.onmessage = async (event: MessageEvent<ConvertRequestMessage>) => {
     }
 
     if (message.config.format === "ico") {
+      const icoSourceBlob = hasActiveWatermark(message.watermark)
+        ? await applyWatermarkToImageBlob(message.sourceBlob, message.watermark)
+        : message.sourceBlob
       const icoOutput = await convertSourceToIcoOutput(
-        message.sourceBlob,
+        icoSourceBlob,
         message.config.formatOptions?.ico
       )
       const outputBuffer = await icoOutput.blob.arrayBuffer()
@@ -203,7 +216,11 @@ self.onmessage = async (event: MessageEvent<ConvertRequestMessage>) => {
       return
     }
 
-    const result = await convertRasterInWorker(message.sourceBlob, message.config as RasterWorkerConfig)
+    const result = await convertRasterInWorker(
+      message.sourceBlob,
+      message.config as RasterWorkerConfig,
+      message.watermark
+    )
     const outputBuffer = await result.blob.arrayBuffer()
 
     workerPostMessage.postMessage(

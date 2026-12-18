@@ -8,7 +8,7 @@ export function setConversionWorkerFactory(factory: WorkerFactory) {
 import { createEngineConversionWorker, shouldUseEngineWasmWorkers } from "./runtime-adapter"
 
 import type { ConvertImageResult } from "./"
-import type { FormatConfig, ImageFormat } from "@imify/core/types"
+import type { FormatConfig, ImageFormat, RasterWatermarkConfig } from "@imify/core/types"
 
 type WorkerFormat = Exclude<ImageFormat, "pdf">
 
@@ -16,6 +16,7 @@ interface WorkerTask {
   id: number
   sourceBlob: Blob
   config: FormatConfig
+  watermark?: RasterWatermarkConfig | null
   resolve: (value: ConvertImageResult) => void
   reject: (reason?: unknown) => void
   cleanupAbort?: () => void
@@ -27,6 +28,21 @@ function createAbortError(message = "Conversion task aborted"): Error {
   return error
 }
 
+function serializeWatermarkForWorker(
+  watermark?: RasterWatermarkConfig | null
+): RasterWatermarkConfig | null | undefined {
+  if (!watermark || watermark.type === "none") {
+    return undefined
+  }
+  if (watermark.resolvedLogoBlob && watermark.logoDataUrl) {
+    return {
+      ...watermark,
+      logoDataUrl: undefined
+    }
+  }
+  return watermark
+}
+
 function shouldMaterializeBlobForWorker(): boolean {
   return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent || "")
 }
@@ -36,6 +52,7 @@ interface WorkerConvertRequestMessage {
   type: "convert"
   sourceBlob: Blob
   config: FormatConfig
+  watermark?: RasterWatermarkConfig | null
 }
 
 interface WorkerConvertSuccessMessage {
@@ -112,7 +129,12 @@ class ConversionWorkerPool {
     this.flushQueue()
   }
 
-  async execute(sourceBlob: Blob, config: FormatConfig, signal?: AbortSignal): Promise<ConvertImageResult> {
+  async execute(
+    sourceBlob: Blob,
+    config: FormatConfig,
+    signal?: AbortSignal,
+    watermark?: RasterWatermarkConfig | null
+  ): Promise<ConvertImageResult> {
     if (signal?.aborted) {
       throw createAbortError()
     }
@@ -133,12 +155,14 @@ class ConversionWorkerPool {
     }
 
     const taskId = this.nextTaskId++
+    const serializedWatermark = serializeWatermarkForWorker(watermark)
 
     return new Promise<ConvertImageResult>((resolve, reject) => {
       const task: WorkerTask = {
         id: taskId,
         sourceBlob: materializedBlob,
         config,
+        watermark: serializedWatermark,
         resolve,
         reject
       }
@@ -283,7 +307,8 @@ class ConversionWorkerPool {
         id: task.id,
         type: "convert",
         sourceBlob: task.sourceBlob,
-        config: task.config
+        config: task.config,
+        watermark: task.watermark
       }
 
       slot.worker.postMessage(message)
@@ -344,7 +369,8 @@ export function terminateConversionWorkerPool(format?: WorkerFormat): void {
 export function convertImageWithWorker(
   sourceBlob: Blob,
   config: FormatConfig,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  watermark?: RasterWatermarkConfig | null
 ): Promise<ConvertImageResult> {
   if (config.format === "pdf") {
     return Promise.reject(new Error("PDF conversion is not supported in conversion worker"))
@@ -358,5 +384,5 @@ export function convertImageWithWorker(
     return Promise.reject(new Error("Conversion worker is unavailable in this runtime"))
   }
 
-  return getPool(config.format).execute(sourceBlob, config, signal)
+  return getPool(config.format).execute(sourceBlob, config, signal, watermark)
 }

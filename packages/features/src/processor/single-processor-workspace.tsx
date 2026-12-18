@@ -14,9 +14,6 @@ import {
   buildSmartOutputFileName,
   readImageDimensions,
 } from "@imify/core/file-name-pattern";
-import type { FormatConfig } from "@imify/core/types";
-import { convertImage } from "@imify/engine/converter";
-import { applyExifPolicy } from "@imify/engine/converter/exif";
 import { fetchRemoteImageAsFile } from "@imify/engine/converter/remote-image-import";
 import type { PreviewSource } from "@imify/engine/preview";
 import { decodeFileToImageData } from "@imify/engine/image-pipeline/decode-image-data";
@@ -41,12 +38,14 @@ import {
 } from "../shared/image-file-utils";
 import { useClipboardImageIntake } from "../shared/use-clipboard-image-intake";
 import {
-  withBatchResize,
   downloadWithFilename,
   formatBytes,
 } from "./processor-utils";
-import { buildActiveCodecOptionsForTarget } from "./target-format-state";
-import { applyWatermarkToImageBlob } from "./watermark";
+import {
+  buildEffectiveProcessorConfig,
+  executeProcessorItem,
+  prepareWatermarkExecutionContext,
+} from "./processor-pipeline";
 import { QuickEditCanvas } from "./quick-edit/quick-edit-canvas";
 import {
   hasCropOrTransformEdits,
@@ -54,7 +53,6 @@ import {
   hasRedactOperations,
   useSingleQuickEditStore,
 } from "./quick-edit/quick-edit-store";
-import { applyQuickEditsToImageBlob } from "./quick-edit/render-quick-edits";
 
 const PREVIEW_DEBOUNCE_MS = 420;
 const IMPACT_CHIP_BREAKPOINT_PX = 500;
@@ -185,22 +183,28 @@ export function SingleProcessorWorkspace({
     null,
   );
 
-  const effectiveConfig = useMemo(() => {
-    const isMozJpegTarget = targetFormat === "mozjpeg";
-    const baseConfig: FormatConfig = {
-      id: `single_${targetFormat}`,
-      name: `Single ${isMozJpegTarget ? "MOZJPEG" : targetFormat.toUpperCase()}`,
-      format: isMozJpegTarget ? "jpg" : targetFormat,
-      enabled: true,
-      quality,
-      formatOptions: buildActiveCodecOptionsForTarget(
+  const effectiveConfig = useMemo(
+    () =>
+      buildEffectiveProcessorConfig("single", {
         targetFormat,
+        quality,
         formatOptions,
-      ),
-      resize: { mode: "inherit" },
-    };
-    return withBatchResize(
-      baseConfig,
+        resizeMode,
+        resizeValue,
+        resizeApplyTo,
+        resizeWidth,
+        resizeHeight,
+        resizeAspectMode,
+        resizeAspectRatio,
+        resizeAnchor,
+        resizeFitMode,
+        resizeContainBackground,
+        resizeResamplingAlgorithm,
+        paperSize,
+        dpi,
+      }),
+    [
+      targetFormat,
       resizeMode,
       quality,
       formatOptions,
@@ -216,25 +220,8 @@ export function SingleProcessorWorkspace({
       resizeResamplingAlgorithm,
       paperSize,
       dpi,
-    );
-  }, [
-    targetFormat,
-    resizeMode,
-    quality,
-    formatOptions,
-    resizeValue,
-    resizeApplyTo,
-    resizeWidth,
-    resizeHeight,
-    resizeAspectMode,
-    resizeAspectRatio,
-    resizeAnchor,
-    resizeFitMode,
-    resizeContainBackground,
-    resizeResamplingAlgorithm,
-    paperSize,
-    dpi,
-  ]);
+    ],
+  );
 
   const resetViewport = () => {
     setZoom(100);
@@ -417,71 +404,49 @@ export function SingleProcessorWorkspace({
 
     const timer = setTimeout(() => {
       void (async () => {
+        const abortController = new AbortController();
+        const watermarkContext = await prepareWatermarkExecutionContext(watermark);
         try {
-          const quickEdited = await applyQuickEditsToImageBlob(
+          const result = await executeProcessorItem({
             sourceFile,
-            quickEditPresent,
-            sourceMeta,
-          );
+            config: effectiveConfig,
+            watermark,
+            watermarkContext,
+            stripExif,
+            fileNamePattern,
+            itemIndex: 1,
+            totalFiles: 1,
+            requireDimensions: true,
+            quickEdit: {
+              present: quickEditPresent,
+              sourceMeta,
+            },
+            signal: abortController.signal,
+          });
           if (requestSequenceRef.current !== currentSequence) return;
 
           if (
-            quickEdited.width > 0 &&
-            quickEdited.height > 0 &&
-            (lastSyncedDimsRef.current?.width !== quickEdited.width ||
-              lastSyncedDimsRef.current?.height !== quickEdited.height)
+            result.quickEditWidth &&
+            result.quickEditHeight &&
+            result.quickEditWidth > 0 &&
+            result.quickEditHeight > 0 &&
+            (lastSyncedDimsRef.current?.width !== result.quickEditWidth ||
+              lastSyncedDimsRef.current?.height !== result.quickEditHeight)
           ) {
             lastSyncedDimsRef.current = {
-              width: quickEdited.width,
-              height: quickEdited.height,
+              width: result.quickEditWidth,
+              height: result.quickEditHeight,
             };
-            syncResizeToSource(quickEdited.width, quickEdited.height);
+            syncResizeToSource(result.quickEditWidth, result.quickEditHeight);
           }
 
-          setCompareSourceBlob(quickEdited.croppedOriginalBlob ?? null);
-
-          const sourceBlob = await applyWatermarkToImageBlob(
-            quickEdited.editedBlob,
-            watermark,
-          );
-          const converted = await convertImage({
-            sourceBlob,
-            config: effectiveConfig,
-          });
-          const normalizedBlob = await applyExifPolicy({
-            sourceBlob: sourceFile,
-            outputBlob: converted.blob,
-            stripExif,
-          });
-          if (requestSequenceRef.current !== currentSequence) return;
-          const outputExtension =
-            converted.outputExtension ?? effectiveConfig.format;
-          const dimensions =
-            (await readImageDimensions(normalizedBlob)) ||
-            (await readImageDimensions(sourceFile));
-          const smartName = buildSmartOutputFileName({
-            pattern: fileNamePattern,
-            originalFileName: sourceFile.name,
-            outputExtension,
-            index: 1,
-            totalFiles: 1,
-            dimensions,
-            now: new Date(),
-          });
-          setResultBlob(normalizedBlob);
-          setResultOutputExtension(outputExtension);
-          setResultNameDimensions(dimensions);
-          setResultFileName(
-            outputExtension === "zip"
-              ? smartName || "favicon_kit.zip"
-              : smartName ||
-                  toOutputFilenameWithExtension(
-                    sourceFile.name,
-                    outputExtension,
-                  ),
-          );
-          if (normalizedBlob.type.startsWith("image/") && dimensions) {
-            setResultMeta(toImageMeta(dimensions.width, dimensions.height));
+          setCompareSourceBlob(result.compareSourceBlob);
+          setResultBlob(result.outputBlob);
+          setResultOutputExtension(result.outputExtension);
+          setResultNameDimensions(result.dimensions);
+          setResultFileName(result.outputFileName);
+          if (result.outputBlob.type.startsWith("image/") && result.dimensions) {
+            setResultMeta(toImageMeta(result.dimensions.width, result.dimensions.height));
           } else {
             setResultMeta(null);
           }
@@ -494,6 +459,7 @@ export function SingleProcessorWorkspace({
           setResultFileName("");
           setErrorText(toUserFacingConversionError(error, t("processError")));
         } finally {
+          watermarkContext.dispose();
           if (requestSequenceRef.current === currentSequence) {
             setIsProcessing(false);
             const end = performance.now();
@@ -649,31 +615,29 @@ export function SingleProcessorWorkspace({
 
                       if (isEditingMode || !blobToSave || !extToSave) {
                         setIsProcessing(true);
+                        const watermarkContext = await prepareWatermarkExecutionContext(watermark);
                         try {
-                          const quickEdited = await applyQuickEditsToImageBlob(
+                          const processed = await executeProcessorItem({
                             sourceFile,
-                            quickEditPresent,
-                            sourceMeta,
-                          );
-                          const watermarked = await applyWatermarkToImageBlob(
-                            quickEdited.editedBlob,
-                            watermark,
-                          );
-                          const converted = await convertImage({
-                            sourceBlob: watermarked,
                             config: effectiveConfig,
-                          });
-                          blobToSave = await applyExifPolicy({
-                            sourceBlob: sourceFile,
-                            outputBlob: converted.blob,
+                            watermark,
+                            watermarkContext,
                             stripExif,
+                            fileNamePattern,
+                            itemIndex: 1,
+                            totalFiles: 1,
+                            inputValue,
+                            requireDimensions: true,
+                            quickEdit: {
+                              present: quickEditPresent,
+                              sourceMeta,
+                            },
                           });
-                          extToSave =
-                            converted.outputExtension ?? effectiveConfig.format;
-                          dimsToSave =
-                            (await readImageDimensions(blobToSave)) ||
-                            (await readImageDimensions(sourceFile));
+                          blobToSave = processed.outputBlob;
+                          extToSave = processed.outputExtension;
+                          dimsToSave = processed.dimensions;
                         } finally {
+                          watermarkContext.dispose();
                           setIsProcessing(false);
                         }
                       }

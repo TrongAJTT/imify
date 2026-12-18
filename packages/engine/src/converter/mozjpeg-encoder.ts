@@ -42,15 +42,20 @@ function buildMozJpegEncodeOptions(options?: MozJpegEncodeOptions): Record<strin
   }
 }
 
+function isRunningInsideWorker(): boolean {
+  return typeof document === "undefined"
+}
+
 export async function encodeMozJpeg(
   imageData: ImageData,
   options?: MozJpegEncodeOptions
 ): Promise<Blob> {
   const encodeOptions = buildMozJpegEncodeOptions(options)
-  const encoded =
-    typeof Worker === "function" && shouldUseEngineWasmWorkers()
-      ? await encodeWithWasmWorker("mozjpeg", imageData, encodeOptions)
-      : await encodeMozJpegDirect(imageData, encodeOptions)
+  const useWasmWorker =
+    !isRunningInsideWorker() && typeof Worker === "function" && shouldUseEngineWasmWorkers()
+  const encoded = useWasmWorker
+    ? await encodeWithWasmWorker("mozjpeg", imageData, encodeOptions)
+    : await encodeMozJpegDirect(imageData, encodeOptions)
 
   if (!encoded || encoded.byteLength === 0) {
     throw new Error("MozJPEG encoding failed in the WASM encoder")

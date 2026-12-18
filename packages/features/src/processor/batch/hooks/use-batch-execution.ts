@@ -1,36 +1,20 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { toUserFacingConversionError } from "@imify/core/error-utils"
-import { buildSmartOutputFileName, readImageDimensions } from "@imify/core/file-name-pattern"
 import type { FormatConfig } from "@imify/core/types"
 import { confirmOomWarning } from "@imify/stores"
-import { applyExifPolicy } from "@imify/engine/converter/exif"
-import { convertImage } from "@imify/engine/converter"
+import { shouldRunConversionInWorker } from "@imify/engine/converter"
 import { setConversionWorkerPoolSize, terminateConversionWorkerPool } from "@imify/engine/converter/conversion-worker-pool"
 import type { BatchQueueItem, BatchRunMode, BatchSummary, BatchWatermarkConfig } from "../types"
 import { MAX_TOTAL_QUEUE_BYTES, sleep, toMb } from "../utils"
-import { applyWatermarkToImageBlob } from "../../watermark"
+import {
+  executeProcessorItem,
+  prepareWatermarkExecutionContext,
+  type WatermarkExecutionContext
+} from "../../processor-pipeline"
 import { detectOptimalConcurrency } from "../../performance-preferences"
-
-function toOutputFilenameWithExtension(nameOrBase: string, extension: string): string {
-  const base = nameOrBase.replace(/\.[^.]+$/, "") || "image"
-  return `${base}.${extension}`
-}
-
-function toWebKitZipFilename(nameOrBase: string): string {
-  void nameOrBase
-  return "favicon_kit.zip"
-}
-
-function isWorkerConvertibleFormat(format: FormatConfig["format"]): format is Exclude<FormatConfig["format"], "pdf"> {
-  return format !== "pdf"
-}
 
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError"
-}
-
-function needsDimensionsInPattern(pattern: string): boolean {
-  return pattern.includes("[Width]") || pattern.includes("[Height]")
 }
 
 export interface BatchExecutionProgress {
@@ -111,6 +95,7 @@ export function useBatchExecution({
     item: BatchQueueItem,
     itemIndex: number,
     totalQueueCount: number,
+    watermarkContext: WatermarkExecutionContext,
     signal: AbortSignal,
     inputValue?: string
   ): Promise<"success" | "error" | "canceled"> => {
@@ -127,58 +112,34 @@ export function useBatchExecution({
     })
 
     try {
-      const sourceBlob = await applyWatermarkToImageBlob(item.file, watermark)
-      if (signal.aborted || cancelRef.current) {
-        setItemState(item.id, { status: "queued", percent: 0, message: undefined })
-        return "canceled"
-      }
-
-      const converted = await convertImage({ sourceBlob, config, signal })
-      if (signal.aborted || cancelRef.current) {
-        setItemState(item.id, { status: "queued", percent: 0, message: undefined })
-        return "canceled"
-      }
-
-      const normalizedBlob = await applyExifPolicy({
-        sourceBlob: item.file,
-        outputBlob: converted.blob,
-        stripExif
-      })
-
-      let dimensions: { width: number; height: number } | null =
-        typeof converted.width === "number" &&
-        typeof converted.height === "number" &&
-        converted.width > 0 &&
-        converted.height > 0
-          ? { width: converted.width, height: converted.height }
-          : null
-
-      if (!dimensions && needsDimensionsInPattern(fileNamePattern)) {
-        dimensions =
-          (await readImageDimensions(normalizedBlob)) ||
-          (await readImageDimensions(item.file))
-      }
-
-      const outputExtension = converted.outputExtension ?? config.format
-      const smartName = buildSmartOutputFileName({
-        pattern: fileNamePattern,
-        originalFileName: item.file.name,
-        outputExtension,
-        index: itemIndex,
+      const result = await executeProcessorItem({
+        sourceFile: item.file,
+        config,
+        watermark,
+        watermarkContext,
+        stripExif,
+        fileNamePattern,
+        itemIndex,
         totalFiles: totalQueueCount,
-        dimensions,
-        now: new Date(),
-        input: inputValue
+        inputValue,
+        signal,
+        onStage: (_stage, percent) => {
+          if (!signal.aborted && !cancelRef.current) {
+            setItemState(item.id, { status: "processing", percent })
+          }
+        }
       })
+
+      if (signal.aborted || cancelRef.current) {
+        setItemState(item.id, { status: "queued", percent: 0, message: undefined })
+        return "canceled"
+      }
 
       setItemState(item.id, {
         status: "success",
         percent: 100,
-        outputBlob: normalizedBlob,
-        outputFileName:
-          outputExtension === "zip"
-            ? smartName || toWebKitZipFilename(item.file.name)
-            : smartName || toOutputFilenameWithExtension(item.file.name, outputExtension)
+        outputBlob: result.outputBlob,
+        outputFileName: result.outputFileName
       })
       return "success"
     } catch (error) {
@@ -222,12 +183,13 @@ export function useBatchExecution({
     setIsRunning(true)
 
     const startedAt = Date.now()
-    const workerPoolFormat = isWorkerConvertibleFormat(config.format) ? config.format : null
-    const usesConversionWorkerPool = workerPoolFormat !== null
-    if (usesConversionWorkerPool) {
+    const usesConversionWorkerPool = shouldRunConversionInWorker(config)
+    const workerPoolFormat = usesConversionWorkerPool && config.format !== "pdf" ? config.format : null
+    if (workerPoolFormat) {
       setConversionWorkerPoolSize(workerPoolFormat, effectiveConcurrency)
     }
 
+    const watermarkContext = await prepareWatermarkExecutionContext(watermark)
     const queueIndexById = new Map<string, number>()
     queueOrderSource.forEach((entry, idx) => {
       queueIndexById.set(entry.id, idx + 1)
@@ -270,6 +232,7 @@ export function useBatchExecution({
             currentItem,
             stableQueueIndex,
             totalQueueCount,
+            watermarkContext,
             abortController.signal,
             inputValue
           )
@@ -290,6 +253,7 @@ export function useBatchExecution({
         )
       )
     } finally {
+      watermarkContext.dispose()
       const total = itemsToProcess.length
       const durationMs = Date.now() - startedAt
       const canceled = cancelRef.current || abortController.signal.aborted
@@ -301,7 +265,7 @@ export function useBatchExecution({
       setPaused(false)
       pauseRef.current = false
       cancelRef.current = false
-      if (usesConversionWorkerPool) {
+      if (workerPoolFormat) {
         terminateConversionWorkerPool(workerPoolFormat)
       }
     }
@@ -343,7 +307,7 @@ export function useBatchExecution({
     setCancelRequested(true)
     cancelRef.current = true
     runAbortControllerRef.current?.abort()
-    if (isWorkerConvertibleFormat(config.format)) {
+    if (shouldRunConversionInWorker(config) && config.format !== "pdf") {
       terminateConversionWorkerPool(config.format)
     }
   }

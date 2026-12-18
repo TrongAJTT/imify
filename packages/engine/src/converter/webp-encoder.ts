@@ -149,15 +149,20 @@ export function buildWebpEncodeOptions(
   }
 }
 
+function isRunningInsideWorker(): boolean {
+  return typeof document === "undefined"
+}
+
 export async function encodeWebp(
   imageData: ImageData,
   options?: WebpEncodeOptions
 ): Promise<Blob> {
   const encodeOptions = buildWebpEncodeOptions(imageData, options)
-  const encoded =
-    typeof Worker === "function" && shouldUseEngineWasmWorkers()
-      ? await encodeWithWasmWorker("webp", imageData, encodeOptions)
-      : await encodeWebpDirect(imageData, encodeOptions)
+  const useWasmWorker =
+    !isRunningInsideWorker() && typeof Worker === "function" && shouldUseEngineWasmWorkers()
+  const encoded = useWasmWorker
+    ? await encodeWithWasmWorker("webp", imageData, encodeOptions)
+    : await encodeWebpDirect(imageData, encodeOptions)
 
   if (!encoded || encoded.byteLength === 0) {
     throw new Error("WebP encoding failed in the WASM encoder")

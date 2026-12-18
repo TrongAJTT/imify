@@ -5,12 +5,13 @@ import {
   clampQuality
 } from "@imify/core/image-utils"
 import { normalizeResizeResamplingAlgorithm } from "@imify/core/resize-resampling"
-import type { ImageFormat, ResizeConfig } from "@imify/core/types"
+import type { ImageFormat, RasterWatermarkConfig, ResizeConfig } from "@imify/core/types"
 import { resizeImageDataWithAlgorithm } from "./advanced-resize"
 import {
   decodeImageSourceForEncoding,
   getOffscreen2DContext
 } from "./color-managed-pipeline"
+import { renderWatermarkOnOffscreenContext } from "./watermark-renderer"
 
 export type RasterPipelineFormat = Exclude<ImageFormat, "pdf" | "ico">
 export type CanvasConvertibleFormat = Exclude<ImageFormat, "bmp" | "pdf" | "ico" | "tiff">
@@ -33,6 +34,8 @@ interface ExtractRasterFrameParams {
   sourceBlob: Blob
   targetFormat: RasterPipelineFormat
   resize: ResizeConfig
+  watermark?: RasterWatermarkConfig | null
+  watermarkLogoBitmap?: ImageBitmap | null
 }
 
 interface ParsedLinearGradientBackground {
@@ -369,7 +372,9 @@ export async function extractRasterFrame(
   const {
     sourceBlob,
     targetFormat,
-    resize
+    resize,
+    watermark,
+    watermarkLogoBitmap
   } = params
  
   const imageSource = await decodeImageSourceForEncoding(sourceBlob)
@@ -398,6 +403,16 @@ export async function extractRasterFrame(
       resize,
       targetFormat
     )
+
+    if (watermark && watermark.type !== "none") {
+      await renderWatermarkOnOffscreenContext({
+        ctx,
+        width: targetWidth,
+        height: targetHeight,
+        watermark,
+        logoBitmap: watermarkLogoBitmap
+      })
+    }
  
     return {
       imageData: ctx.getImageData(0, 0, targetWidth, targetHeight),

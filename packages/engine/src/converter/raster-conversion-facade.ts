@@ -1,4 +1,4 @@
-import type { FormatCodecOptions, ResizeConfig } from "@imify/core/types"
+import type { FormatCodecOptions, RasterWatermarkConfig, ResizeConfig } from "@imify/core/types"
 import {
   encodeRasterWithAdapters,
   type RasterAdapterRegistry,
@@ -18,6 +18,8 @@ export interface RasterConversionParams {
   resize: ResizeConfig
   quality?: number
   formatOptions?: Pick<FormatCodecOptions, "avif" | "bmp" | "jxl" | "mozjpeg" | "png" | "tiff" | "webp">
+  watermark?: RasterWatermarkConfig | null
+  watermarkLogoBitmap?: ImageBitmap | null
 }
 
 export interface RasterConversionResult {
@@ -35,6 +37,8 @@ interface ExtractFrameParams {
   sourceBlob: Blob
   targetFormat: RasterPipelineFormat
   resize: ResizeConfig
+  watermark?: RasterWatermarkConfig | null
+  watermarkLogoBitmap?: ImageBitmap | null
 }
 
 export interface RasterConversionFacadeDependencies {
@@ -59,7 +63,9 @@ export function createRasterConversionFacade(
       const frame = await extractFrame({
         sourceBlob: params.sourceBlob,
         targetFormat: params.targetFormat,
-        resize: params.resize
+        resize: params.resize,
+        watermark: params.watermark,
+        watermarkLogoBitmap: params.watermarkLogoBitmap
       })
 
       const encoded = await encodeWithAdapters(

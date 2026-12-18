@@ -2,6 +2,9 @@ import type {
   BmpColorDepth,
   ImageFormat,
   PaperSize,
+  RasterWatermarkConfig,
+  RasterWatermarkPosition,
+  RasterWatermarkType,
   ResizeResamplingAlgorithm,
   SupportedDPI,
   TiffColorMode,
@@ -25,33 +28,9 @@ export type BatchResizeAnchor = "width" | "height"
 export type BatchResizeFitMode = "fill" | "cover" | "contain"
 export type BatchTargetFormat = Exclude<ImageFormat, "pdf"> | "mozjpeg"
 
-export type BatchWatermarkType = "none" | "text" | "logo"
-export type BatchWatermarkPosition =
-  | "top-left"
-  | "top-center"
-  | "top-right"
-  | "middle-left"
-  | "center"
-  | "middle-right"
-  | "bottom-left"
-  | "bottom-center"
-  | "bottom-right"
-
-export interface BatchWatermarkConfig {
-  type: BatchWatermarkType
-  position: BatchWatermarkPosition
-  opacity: number
-  paddingPx: number
-  text: string
-  textColor: string
-  textScalePercent: number
-  textRotationDeg?: number
-  fontFamily?: string
-  logoDataUrl?: string
-  logoBlobId?: string
-  logoScalePercent: number
-  logoRotationDeg?: number
-}
+export type BatchWatermarkType = RasterWatermarkType
+export type BatchWatermarkPosition = RasterWatermarkPosition
+export type BatchWatermarkConfig = RasterWatermarkConfig
 
 export interface BatchFormatOptions {
   bmp: {
