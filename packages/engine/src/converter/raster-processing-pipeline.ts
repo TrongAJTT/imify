@@ -116,6 +116,18 @@ function fillContainBackground(
   ctx.fillRect(0, 0, targetWidth, targetHeight)
 }
 
+function releaseOffscreenCanvas(canvas: OffscreenCanvas | null | undefined): void {
+  if (!canvas) {
+    return
+  }
+  try {
+    canvas.width = 0
+    canvas.height = 0
+  } catch {
+    // Ignore environments that restrict resizing detached OffscreenCanvas.
+  }
+}
+
 function extractBitmapRegion(
   imageBitmap: CanvasImageSource,
   sourceX: number,
@@ -126,59 +138,82 @@ function extractBitmapRegion(
   const safeWidth = Math.max(1, Math.round(sourceWidth))
   const safeHeight = Math.max(1, Math.round(sourceHeight))
   const sourceCanvas = new OffscreenCanvas(safeWidth, safeHeight)
-  const sourceCtx = getOffscreen2DContext(sourceCanvas)
+  try {
+    const sourceCtx = getOffscreen2DContext(sourceCanvas)
 
-  if (!sourceCtx) {
-    throw new Error("Cannot acquire 2D context for source extraction")
+    if (!sourceCtx) {
+      throw new Error("Cannot acquire 2D context for source extraction")
+    }
+
+    sourceCtx.drawImage(
+      imageBitmap,
+      Math.round(sourceX),
+      Math.round(sourceY),
+      safeWidth,
+      safeHeight,
+      0,
+      0,
+      safeWidth,
+      safeHeight
+    )
+
+    return sourceCtx.getImageData(0, 0, safeWidth, safeHeight)
+  } finally {
+    releaseOffscreenCanvas(sourceCanvas)
   }
-
-  sourceCtx.drawImage(
-    imageBitmap,
-    Math.round(sourceX),
-    Math.round(sourceY),
-    safeWidth,
-    safeHeight,
-    0,
-    0,
-    safeWidth,
-    safeHeight
-  )
-
-  return sourceCtx.getImageData(0, 0, safeWidth, safeHeight)
 }
 
 function drawImageDataWithCompositing(
   ctx: OffscreenCanvasRenderingContext2D,
   imageData: ImageData,
   offsetX = 0,
-  offsetY = 0
+  offsetY = 0,
+  drawWidth?: number,
+  drawHeight?: number
 ): void {
   const tempCanvas = new OffscreenCanvas(imageData.width, imageData.height)
-  const tempCtx = getOffscreen2DContext(tempCanvas)
+  try {
+    const tempCtx = getOffscreen2DContext(tempCanvas)
 
-  if (!tempCtx) {
-    throw new Error("Cannot acquire 2D context for image composition")
+    if (!tempCtx) {
+      throw new Error("Cannot acquire 2D context for image composition")
+    }
+
+    tempCtx.putImageData(imageData, 0, 0)
+    if (typeof drawWidth === "number" && typeof drawHeight === "number") {
+      ctx.drawImage(
+        tempCanvas,
+        Math.round(offsetX),
+        Math.round(offsetY),
+        Math.round(drawWidth),
+        Math.round(drawHeight)
+      )
+    } else {
+      ctx.drawImage(tempCanvas, Math.round(offsetX), Math.round(offsetY))
+    }
+  } finally {
+    releaseOffscreenCanvas(tempCanvas)
   }
-
-  tempCtx.putImageData(imageData, 0, 0)
-  ctx.drawImage(tempCanvas, Math.round(offsetX), Math.round(offsetY))
 }
 
-async function drawSourceImageWithAdvancedResampling(
-  ctx: OffscreenCanvasRenderingContext2D,
-  imageBitmap: CanvasImageSource,
+interface ResampleGeometry {
+  sourceX: number
+  sourceY: number
+  currentSourceWidth: number
+  currentSourceHeight: number
+  drawWidth: number
+  drawHeight: number
+  drawOffsetX: number
+  drawOffsetY: number
+}
+
+function resolveResampleGeometry(
   sourceWidth: number,
   sourceHeight: number,
   targetWidth: number,
   targetHeight: number,
   resize: ResizeConfig
-): Promise<boolean> {
-  const algorithm = normalizeResizeResamplingAlgorithm(resize.resamplingAlgorithm)
-
-  if (algorithm === "browser-default" || (resize.mode as any) === "none" || resize.mode === "inherit") {
-    return false
-  }
-
+): ResampleGeometry {
   let sourceX = 0
   let sourceY = 0
   let currentSourceWidth = sourceWidth
@@ -187,7 +222,7 @@ async function drawSourceImageWithAdvancedResampling(
   let drawHeight = targetHeight
   let drawOffsetX = 0
   let drawOffsetY = 0
- 
+
   if ((resize.mode as any) === "page_size" || resize.mode === "paper_size") {
     const contain = calculateContainPlacement(
       sourceWidth,
@@ -195,14 +230,14 @@ async function drawSourceImageWithAdvancedResampling(
       targetWidth,
       targetHeight
     )
- 
+
     drawWidth = contain.drawWidth
     drawHeight = contain.drawHeight
     drawOffsetX = contain.offsetX
     drawOffsetY = contain.offsetY
   } else if (resize.mode === "set_size") {
     const fitMode = resize.fitMode ?? "fill"
- 
+
     if (fitMode === "cover") {
       const cover = calculateCoverSourceRect(
         sourceWidth,
@@ -210,7 +245,7 @@ async function drawSourceImageWithAdvancedResampling(
         targetWidth,
         targetHeight
       )
- 
+
       sourceX = cover.sourceX
       sourceY = cover.sourceY
       currentSourceWidth = cover.sourceWidth
@@ -222,47 +257,35 @@ async function drawSourceImageWithAdvancedResampling(
         targetWidth,
         targetHeight
       )
- 
+
       drawWidth = contain.drawWidth
       drawHeight = contain.drawHeight
       drawOffsetX = contain.offsetX
       drawOffsetY = contain.offsetY
     }
   }
- 
-  const sourceImageData = extractBitmapRegion(
-    imageBitmap,
+
+  return {
     sourceX,
     sourceY,
     currentSourceWidth,
-    currentSourceHeight
-  )
-  const resizedImageData = await resizeImageDataWithAlgorithm(
-    sourceImageData,
+    currentSourceHeight,
     drawWidth,
     drawHeight,
-    algorithm
-  )
-
-  if (!resizedImageData) {
-    return false
+    drawOffsetX,
+    drawOffsetY
   }
-
-  drawImageDataWithCompositing(ctx, resizedImageData, drawOffsetX, drawOffsetY)
-  return true
 }
 
-async function drawSourceImage(
+function prepareFrameBackground(
   ctx: OffscreenCanvasRenderingContext2D,
-  imageBitmap: CanvasImageSource,
-  sourceWidth: number,
-  sourceHeight: number,
   targetWidth: number,
   targetHeight: number,
   resize: ResizeConfig,
   targetFormat: RasterPipelineFormat
-): Promise<void> {
-  const requiresWhiteBackground = targetFormat === "jpg" || (resize.mode as any) === "page_size" || resize.mode === "paper_size"
+): void {
+  const requiresWhiteBackground =
+    targetFormat === "jpg" || (resize.mode as any) === "page_size" || resize.mode === "paper_size"
 
   if (requiresWhiteBackground) {
     ctx.fillStyle = "#FFFFFF"
@@ -278,20 +301,21 @@ async function drawSourceImage(
       fillContainBackground(ctx, targetWidth, targetHeight, resize.containBackground)
     }
   }
+}
 
-  const usedAdvancedResampling = await drawSourceImageWithAdvancedResampling(
-    ctx,
-    imageBitmap,
-    sourceWidth,
-    sourceHeight,
-    targetWidth,
-    targetHeight,
-    resize
-  )
+function drawSourceImage(
+  ctx: OffscreenCanvasRenderingContext2D,
+  imageBitmap: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  targetWidth: number,
+  targetHeight: number,
+  resize: ResizeConfig,
+  targetFormat: RasterPipelineFormat
+): void {
+  prepareFrameBackground(ctx, targetWidth, targetHeight, resize, targetFormat)
 
-  if (usedAdvancedResampling) {
-    return
-  }
+  const fitMode = resize.fitMode ?? "fill"
 
   if ((resize.mode as any) === "page_size" || resize.mode === "paper_size") {
     const contain = calculateContainPlacement(
@@ -337,13 +361,6 @@ async function drawSourceImage(
     }
 
     if (fitMode === "contain") {
-      const background = resize.containBackground || "#FFFFFF"
-      if (targetFormat === "jpg") {
-        fillContainBackground(ctx, targetWidth, targetHeight, background)
-      } else if (resize.containBackground) {
-        fillContainBackground(ctx, targetWidth, targetHeight, resize.containBackground)
-      }
-
       const contain = calculateContainPlacement(
         sourceWidth,
         sourceHeight,
@@ -376,51 +393,168 @@ export async function extractRasterFrame(
     watermark,
     watermarkLogoBitmap
   } = params
- 
+
   const imageSource = await decodeImageSourceForEncoding(sourceBlob)
- 
+  let imageSourceClosed = false
+  const closeImageSource = () => {
+    if (!imageSourceClosed) {
+      imageSourceClosed = true
+      imageSource.close()
+    }
+  }
+
   try {
     const { targetWidth, targetHeight } = calculateDimensions(
       imageSource.width,
       imageSource.height,
       resize
     )
- 
-    const canvas = new OffscreenCanvas(targetWidth, targetHeight)
-    const ctx = getOffscreen2DContext(canvas)
- 
-    if (!ctx) {
-      throw new Error("Cannot acquire 2D context from OffscreenCanvas")
-    }
- 
-    await drawSourceImage(
-      ctx,
-      imageSource.image,
-      imageSource.width,
-      imageSource.height,
-      targetWidth,
-      targetHeight,
-      resize,
-      targetFormat
-    )
 
-    if (watermark && watermark.type !== "none") {
-      await renderWatermarkOnOffscreenContext({
-        ctx,
-        width: targetWidth,
-        height: targetHeight,
-        watermark,
-        logoBitmap: watermarkLogoBitmap
-      })
+    const algorithm = normalizeResizeResamplingAlgorithm(resize.resamplingAlgorithm)
+    const shouldUseAdvancedResampling =
+      algorithm !== "browser-default" &&
+      (resize.mode as any) !== "none" &&
+      resize.mode !== "inherit"
+
+    if (shouldUseAdvancedResampling) {
+      const geometry = resolveResampleGeometry(
+        imageSource.width,
+        imageSource.height,
+        targetWidth,
+        targetHeight,
+        resize
+      )
+      // Extract RGBA and drop the 48MB+ ImageBitmap immediately before Lanczos3/WASM allocates memory.
+      const sourceImageData = extractBitmapRegion(
+        imageSource.image,
+        geometry.sourceX,
+        geometry.sourceY,
+        geometry.currentSourceWidth,
+        geometry.currentSourceHeight
+      )
+      closeImageSource()
+
+      const resizedImageData = await resizeImageDataWithAlgorithm(
+        sourceImageData,
+        geometry.drawWidth,
+        geometry.drawHeight,
+        algorithm
+      )
+
+      const hasWatermark = Boolean(watermark && watermark.type !== "none")
+      const requiresWhiteBackground =
+        targetFormat === "jpg" ||
+        (resize.mode as any) === "page_size" ||
+        resize.mode === "paper_size"
+      const hasContainBackground =
+        resize.mode === "set_size" &&
+        (resize.fitMode ?? "fill") === "contain" &&
+        (targetFormat === "jpg" || Boolean(resize.containBackground))
+
+      if (
+        resizedImageData &&
+        !hasWatermark &&
+        !requiresWhiteBackground &&
+        !hasContainBackground &&
+        geometry.drawOffsetX === 0 &&
+        geometry.drawOffsetY === 0 &&
+        resizedImageData.width === targetWidth &&
+        resizedImageData.height === targetHeight
+      ) {
+        return {
+          imageData: resizedImageData,
+          width: targetWidth,
+          height: targetHeight
+        }
+      }
+
+      const canvas = new OffscreenCanvas(targetWidth, targetHeight)
+      try {
+        const ctx = getOffscreen2DContext(canvas)
+        if (!ctx) {
+          throw new Error("Cannot acquire 2D context from OffscreenCanvas")
+        }
+
+        prepareFrameBackground(ctx, targetWidth, targetHeight, resize, targetFormat)
+
+        if (resizedImageData) {
+          drawImageDataWithCompositing(
+            ctx,
+            resizedImageData,
+            geometry.drawOffsetX,
+            geometry.drawOffsetY
+          )
+        } else {
+          drawImageDataWithCompositing(
+            ctx,
+            sourceImageData,
+            geometry.drawOffsetX,
+            geometry.drawOffsetY,
+            geometry.drawWidth,
+            geometry.drawHeight
+          )
+        }
+
+        if (hasWatermark && watermark) {
+          await renderWatermarkOnOffscreenContext({
+            ctx,
+            width: targetWidth,
+            height: targetHeight,
+            watermark,
+            logoBitmap: watermarkLogoBitmap
+          })
+        }
+
+        return {
+          imageData: ctx.getImageData(0, 0, targetWidth, targetHeight),
+          width: targetWidth,
+          height: targetHeight
+        }
+      } finally {
+        releaseOffscreenCanvas(canvas)
+      }
     }
- 
-    return {
-      imageData: ctx.getImageData(0, 0, targetWidth, targetHeight),
-      width: targetWidth,
-      height: targetHeight
+
+    const canvas = new OffscreenCanvas(targetWidth, targetHeight)
+    try {
+      const ctx = getOffscreen2DContext(canvas)
+
+      if (!ctx) {
+        throw new Error("Cannot acquire 2D context from OffscreenCanvas")
+      }
+
+      drawSourceImage(
+        ctx,
+        imageSource.image,
+        imageSource.width,
+        imageSource.height,
+        targetWidth,
+        targetHeight,
+        resize,
+        targetFormat
+      )
+      closeImageSource()
+
+      if (watermark && watermark.type !== "none") {
+        await renderWatermarkOnOffscreenContext({
+          ctx,
+          width: targetWidth,
+          height: targetHeight,
+          watermark,
+          logoBitmap: watermarkLogoBitmap
+        })
+      }
+
+      return {
+        imageData: ctx.getImageData(0, 0, targetWidth, targetHeight),
+        width: targetWidth,
+        height: targetHeight
+      }
+    } finally {
+      releaseOffscreenCanvas(canvas)
     }
   } finally {
-    imageSource.close()
+    closeImageSource()
   }
 }
 
@@ -431,32 +565,36 @@ export async function encodeCanvasFormatFromImageData(
   mimeByFormat: Record<CanvasConvertibleFormat, string> = CANVAS_MIME_BY_FORMAT
 ): Promise<Blob> {
   const canvas = new OffscreenCanvas(imageData.width, imageData.height)
-  const ctx = getOffscreen2DContext(canvas)
+  try {
+    const ctx = getOffscreen2DContext(canvas)
 
-  if (!ctx) {
-    throw new Error("Cannot acquire 2D context from OffscreenCanvas")
+    if (!ctx) {
+      throw new Error("Cannot acquire 2D context from OffscreenCanvas")
+    }
+
+    ctx.putImageData(imageData, 0, 0)
+
+    const mimeType = mimeByFormat[targetFormat]
+
+    if (targetFormat === "png") {
+      return await canvas.convertToBlob({ type: mimeType })
+    }
+
+    const outputBlob = await canvas.convertToBlob({
+      type: mimeType,
+      quality: clampQuality(quality) / 100
+    })
+
+    const normalizedType = outputBlob.type.toLowerCase()
+
+    if (targetFormat === "webp" && normalizedType !== "image/webp") {
+      throw new Error(
+        "WebP encoding is not supported in this browser environment. Please choose JPG/PNG."
+      )
+    }
+
+    return outputBlob
+  } finally {
+    releaseOffscreenCanvas(canvas)
   }
-
-  ctx.putImageData(imageData, 0, 0)
-
-  const mimeType = mimeByFormat[targetFormat]
-
-  if (targetFormat === "png") {
-    return canvas.convertToBlob({ type: mimeType })
-  }
-
-  const outputBlob = await canvas.convertToBlob({
-    type: mimeType,
-    quality: clampQuality(quality) / 100
-  })
-
-  const normalizedType = outputBlob.type.toLowerCase()
-
-  if (targetFormat === "webp" && normalizedType !== "image/webp") {
-    throw new Error(
-      "WebP encoding is not supported in this browser environment. Please choose JPG/PNG."
-    )
-  }
-
-  return outputBlob
 }

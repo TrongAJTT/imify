@@ -167,7 +167,19 @@ async function ensureAdvancedResizeRuntime(
 }
 
 function imageDataToUint8(imageData: ImageData): Uint8Array {
-  return new Uint8Array(imageData.data.buffer.slice(0))
+  return new Uint8Array(
+    imageData.data.buffer,
+    imageData.data.byteOffset,
+    imageData.data.byteLength
+  )
+}
+
+function imageDataToUint32(imageData: ImageData): Uint32Array {
+  const { data } = imageData
+  if (data.byteOffset % 4 === 0 && data.byteLength % 4 === 0) {
+    return new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)
+  }
+  return new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength))
 }
 
 function toImageData(
@@ -211,7 +223,7 @@ async function resizeWithHqxAlgorithm(
   }
 
   const hqxPixels = (hqxResize as HqxWasmFn)(
-    new Uint32Array(sourceImageData.data.buffer.slice(0)),
+    imageDataToUint32(sourceImageData),
     sourceImageData.width,
     sourceImageData.height,
     upscaleFactor
