@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { Check, ChevronDown, Copy, Palette } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Copy, Download, Palette } from "lucide-react";
+import { saveBlobFile } from "@imify/core/download-utils";
 import type { ColorInfo, PaletteColor, ColorDisplayFormat } from "./types";
 import {
   buildGradientCss,
@@ -11,7 +12,7 @@ import {
   getSuggestedGradient,
 } from "./index";
 import { InfoSection, InfoRow } from "./info-section";
-import { Tooltip } from "@imify/ui";
+import { SegmentedControl, Tooltip } from "@imify/ui";
 import { useInspectorStore } from "@imify/stores/stores/inspector-store";
 import { useTranslation } from "@imify/i18n";
 
@@ -368,6 +369,7 @@ export function ColorInspectorCard({
   color: ColorInfo;
   palette: PaletteColor[];
 }) {
+  const { t } = useTranslation("inspector");
   const colorFormat = useInspectorStore((s) => s.colorFormat);
   const setColorFormat = useInspectorStore((s) => s.setColorFormat);
   const [isOpen, setIsOpen] = useState(true);
@@ -375,31 +377,49 @@ export function ColorInspectorCard({
   if (palette.length === 0 && !color) return null;
 
   const wcagPair = bestPaletteWcagPair(palette);
+  const icc = color.iccProfile ?? null;
+
+  const iccWarningMessage = (() => {
+    const code = icc?.warningCode;
+    if (code === "cmyk") return t("iccWarnings.cmyk");
+    if (code === "display-p3") return t("iccWarnings.displayP3");
+    if (code === "adobe-rgb") return t("iccWarnings.adobeRgb");
+    if (code === "wide-gamut") return t("iccWarnings.wideGamut");
+    return color.iccWarning;
+  })();
+
+  const handleDownloadIcc = async () => {
+    if (!icc?.rawBytes || icc.rawBytes.byteLength === 0) return;
+    const safeName = (icc.name || "profile")
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const copy = new Uint8Array(icc.rawBytes.byteLength);
+    copy.set(icc.rawBytes);
+    const blob = new Blob([copy.buffer], {
+      type: "application/vnd.iccprofile",
+    });
+    await saveBlobFile(blob, `${safeName || "profile"}.icc`);
+  };
 
   const formatToggle =
     palette.length > 0 && isOpen ? (
-      <div className="flex items-center gap-1">
-        {(["hex", "rgb", "hsl"] as const).map((fmt) => (
-          <button
-            key={fmt}
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setColorFormat(fmt);
-            }}
-            className={`px-1.5 py-0.5 text-[10px] font-bold uppercase rounded transition-colors ${
-              colorFormat === fmt
-                ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-            }`}
-          >
-            {fmt}
-          </button>
-        ))}
+      <div onClick={(e) => e.stopPropagation()}>
+        <SegmentedControl
+          value={colorFormat}
+          onChange={setColorFormat}
+          ariaLabel="Color format"
+          colorTheme="sky"
+          groupClassName="p-0.5"
+          buttonClassName="px-2 py-0.5 text-[10px] font-bold uppercase"
+          options={[
+            { value: "hex", label: "HEX" },
+            { value: "rgb", label: "RGB" },
+            { value: "hsl", label: "HSL" },
+          ]}
+        />
       </div>
     ) : undefined;
-
-  const { t } = useTranslation("inspector");
 
   return (
     <InfoSection
@@ -411,7 +431,7 @@ export function ColorInspectorCard({
       onOpenChange={setIsOpen}
     >
       <div className="space-y-3">
-        <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
           <InfoRow label={t("colorSpace")} value={color.colorSpace} />
           {color.bitDepth !== null && (
             <InfoRow label={t("bitDepth")} value={`${color.bitDepth}-bit`} />
@@ -423,10 +443,70 @@ export function ColorInspectorCard({
           {color.chromaSubsampling && (
             <InfoRow label={t("subsampling")} value={color.chromaSubsampling} />
           )}
-          {color.iccProfileName && (
-            <InfoRow label={t("iccProfile")} value={color.iccProfileName} />
-          )}
+          <InfoRow
+            label={t("iccProfile")}
+            value={
+              color.iccProfileName ? (
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <span>{color.iccProfileName}</span>
+                  {icc && icc.gamut !== "unknown" ? (
+                    <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {t(`gamutLabels.${icc.gamut}`)}
+                    </span>
+                  ) : null}
+                </span>
+              ) : (
+                <span className="text-slate-400 dark:text-slate-500">
+                  {t("iccNone")}
+                </span>
+              )
+            }
+          />
+          {icc?.version ? (
+            <InfoRow label={t("iccVersion")} value={`v${icc.version}`} mono />
+          ) : null}
+          {icc?.profileClass ? (
+            <InfoRow label={t("iccClass")} value={icc.profileClass} />
+          ) : null}
+          {icc?.renderingIntent ? (
+            <InfoRow label={t("iccRenderingIntent")} value={icc.renderingIntent} />
+          ) : null}
+          {icc && icc.byteLength > 0 ? (
+            <InfoRow
+              label={t("iccSize")}
+              value={`${(icc.byteLength / 1024).toFixed(2)} KB`}
+              mono
+            />
+          ) : null}
         </div>
+
+        {icc?.rawBytes && icc.rawBytes.byteLength > 0 ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                void handleDownloadIcc();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Download size={12} />
+              <span>{t("iccDownload")}</span>
+            </button>
+          </div>
+        ) : null}
+
+        {iccWarningMessage ? (
+          <div
+            className={`flex items-start gap-2 rounded-md border px-2.5 py-2 text-[11px] leading-relaxed ${
+              icc?.warningCode === "cmyk"
+                ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/30 dark:text-rose-300"
+                : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-300"
+            }`}
+          >
+            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+            <span>{iccWarningMessage}</span>
+          </div>
+        ) : null}
 
         {palette.length > 0 && (
           <>

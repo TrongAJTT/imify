@@ -119,7 +119,7 @@ export function DeveloperActionsCard({
           <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             {t("uiFrontend")}
           </div>
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             <ActionButton
               label={t("copyBase64DataUri")}
               icon={<Code size={14} />}
@@ -168,7 +168,7 @@ export function DeveloperActionsCard({
           <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             {t("systemSecurity")}
           </div>
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             <ActionButton
               label={t("copySha256Hash")}
               icon={<Fingerprint size={14} />}

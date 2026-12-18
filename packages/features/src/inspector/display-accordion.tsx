@@ -53,7 +53,6 @@ export function DisplayAccordion(props: DisplayAccordionProps) {
       icon={<Palette size={16} />}
       label={t("display")}
       sublabel={sublabel}
-      colorTheme="blue"
       alwaysOpen
     >
       <div className="space-y-3">
@@ -86,7 +85,6 @@ export function DisplayAccordion(props: DisplayAccordionProps) {
           subtitle={t("loupeSubtitle")}
           checked={props.loupeEnabled}
           onChange={props.onLoupeEnabledChange}
-          colorTheme="blue"
         />
         {props.loupeEnabled ? (
           <SliderInput

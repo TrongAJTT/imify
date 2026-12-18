@@ -14,34 +14,53 @@ interface BasicInfoCardProps {
   imageUrl: string
 }
 
-export function BasicInfoCard({ basic, dimensions, resolution, time, imageUrl }: BasicInfoCardProps) {
+export function BasicInfoCard({
+  basic,
+  dimensions,
+  resolution,
+  time,
+  imageUrl,
+}: BasicInfoCardProps) {
   const { t } = useTranslation("inspector")
-  const setVisualAnalysisDialogOpen = useInspectorStore((s) => s.setVisualAnalysisDialogOpen)
+  const setVisualAnalysisDialogOpen = useInspectorStore(
+    (s) => s.setVisualAnalysisDialogOpen,
+  )
 
   return (
     <div className="flex flex-col gap-3">
-      <InfoSection title={t("fileInformation")} icon={<FileImage size={13} />} collapsible={false}>
-        <div className="relative mb-3 pt-4">
-          <div className="w-full rounded border border-slate-200/80 dark:border-slate-700/70 bg-slate-100/80 dark:bg-slate-900/60 flex items-center justify-center text-slate-400 dark:text-slate-500 overflow-hidden p-2">
+      <InfoSection
+        title={t("fileInformation")}
+        icon={<FileImage size={13} />}
+        collapsible={false}
+      >
+        <div className="group relative mb-3">
+          <button
+            type="button"
+            onClick={() => setVisualAnalysisDialogOpen(true)}
+            className="flex w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-slate-200/80 bg-slate-100/80 p-2 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-slate-700"
+            title={t("clickPreviewToInspect")}
+          >
             <img
               src={imageUrl}
               alt={basic.fileName}
               className="rounded object-contain"
-              style={{ maxHeight: 280, maxWidth: "100%" }}
+              style={{ maxHeight: 260, maxWidth: "100%" }}
             />
-          </div>
+          </button>
 
-          {/* Color Picker button at bottom-right */}
           <button
+            type="button"
             onClick={() => setVisualAnalysisDialogOpen(true)}
-            className="absolute bottom-2 right-2 inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-900/70 hover:bg-slate-900/85 text-white backdrop-blur-sm transition-colors"
+            className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-slate-900/75 px-2.5 py-1.5 text-[11px] font-medium text-white backdrop-blur-sm transition-colors hover:bg-slate-900/90"
             title={t("openVisualAnalysis")}
-            aria-label="Color Picker"
+            aria-label={t("inspectPixels")}
           >
-            <Pipette size={18} />
+            <Pipette size={13} />
+            <span>{t("inspectPixels")}</span>
           </button>
         </div>
-        <div className="divide-y divide-slate-100 dark:divide-slate-700/50 mt-5">
+
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
           <InfoRow label={t("fileName")} value={basic.fileName} />
           <InfoRow label={t("format")} value={basic.format} />
           <InfoRow label={t("mimeType")} value={basic.mimeType} mono />
@@ -49,21 +68,40 @@ export function BasicInfoCard({ basic, dimensions, resolution, time, imageUrl }:
         </div>
       </InfoSection>
 
-      <InfoSection title={t("dimensions")} icon={<Ruler size={13} />} collapsible={false}>
-        <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
-          <InfoRow label={t("size")} value={`${dimensions.width} x ${dimensions.height} px`} />
+      <InfoSection
+        title={t("dimensions")}
+        icon={<Ruler size={13} />}
+        collapsible={false}
+      >
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+          <InfoRow
+            label={t("size")}
+            value={`${dimensions.width} × ${dimensions.height} px`}
+          />
           <InfoRow label={t("megapixels")} value={`${dimensions.megapixels} MP`} />
           <InfoRow label={t("aspectRatio")} value={dimensions.aspectRatio} />
-          <InfoRow label={t("orientation")} value={dimensions.orientation.charAt(0).toUpperCase() + dimensions.orientation.slice(1)} />
+          <InfoRow
+            label={t("orientation")}
+            value={
+              dimensions.orientation.charAt(0).toUpperCase() +
+              dimensions.orientation.slice(1)
+            }
+          />
           {resolution && (
             <>
-              <InfoRow label={t("xResolution")} value={`${resolution.xDpi} ${resolution.unit}`} />
-              <InfoRow label={t("yResolution")} value={`${resolution.yDpi} ${resolution.unit}`} />
+              <InfoRow
+                label={t("xResolution")}
+                value={`${resolution.xDpi} ${resolution.unit}`}
+              />
+              <InfoRow
+                label={t("yResolution")}
+                value={`${resolution.yDpi} ${resolution.unit}`}
+              />
             </>
           )}
         </div>
         {dimensions.matchedStandards.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/50">
+          <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800/70">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               {t("matchingStandards")}
             </span>
@@ -71,7 +109,7 @@ export function BasicInfoCard({ basic, dimensions, resolution, time, imageUrl }:
               {dimensions.matchedStandards.map((std) => (
                 <span
                   key={std}
-                  className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800"
+                  className="inline-block rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
                 >
                   {std}
                 </span>
@@ -81,17 +119,33 @@ export function BasicInfoCard({ basic, dimensions, resolution, time, imageUrl }:
         )}
       </InfoSection>
 
-      <InfoSection title={t("dateTime")} icon={<Clock size={13} />} collapsible={false}>
-        <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
-          <InfoRow label={t("lastModified")} value={time.lastModified.toLocaleString()} />
+      <InfoSection
+        title={t("dateTime")}
+        icon={<Clock size={13} />}
+        collapsible={false}
+      >
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+          <InfoRow
+            label={t("lastModified")}
+            value={time.lastModified.toLocaleString()}
+          />
           {(time.exifDateTimeOriginal || time.exifDateTime) && (
-            <InfoRow label={t("createdExif")} value={time.exifDateTimeOriginal ?? time.exifDateTime ?? ""} />
+            <InfoRow
+              label={t("createdExif")}
+              value={time.exifDateTimeOriginal ?? time.exifDateTime ?? ""}
+            />
           )}
-          {time.exifDateTime && <InfoRow label={t("exifDateTime")} value={time.exifDateTime} />}
-          {time.exifDateTimeDigitized && <InfoRow label={t("dateDigitized")} value={time.exifDateTimeDigitized} />}
+          {time.exifDateTime && (
+            <InfoRow label={t("exifDateTime")} value={time.exifDateTime} />
+          )}
+          {time.exifDateTimeDigitized && (
+            <InfoRow
+              label={t("dateDigitized")}
+              value={time.exifDateTimeDigitized}
+            />
+          )}
         </div>
       </InfoSection>
     </div>
   )
 }
-

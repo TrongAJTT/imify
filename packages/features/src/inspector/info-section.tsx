@@ -19,7 +19,7 @@ export function InfoSection({
   defaultOpen = true,
   collapsible = true,
   onOpenChange,
-  children
+  children,
 }: InfoSectionProps) {
   const [open, setOpen] = useState(defaultOpen)
 
@@ -31,55 +31,66 @@ export function InfoSection({
   const isOpen = collapsible ? open : true
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
-      <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+    <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/40">
+      <div className="flex items-center justify-between border-b border-slate-200/80 bg-slate-50/70 transition-colors dark:border-slate-800 dark:bg-slate-900/60">
         {collapsible ? (
           <button
             type="button"
-            className="flex items-center gap-2 px-4 py-2.5 flex-1 text-left"
+            className="flex flex-1 items-center gap-2 px-3.5 py-2 text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
             onClick={toggle}
           >
-            <span className="text-slate-400 dark:text-slate-500 flex-shrink-0">
+            <span className="flex-shrink-0 text-slate-400 dark:text-slate-500">
               {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </span>
             {icon && (
-              <span className="text-slate-500 dark:text-slate-400 flex-shrink-0">{icon}</span>
+              <span className="flex-shrink-0 text-slate-500 dark:text-slate-400">{icon}</span>
             )}
             <Kicker className="flex-1">{title}</Kicker>
           </button>
         ) : (
-          <div className="flex items-center gap-2 px-4 py-2.5 flex-1 text-left">
+          <div className="flex flex-1 items-center gap-2 px-3.5 py-2 text-left">
             {icon && (
-              <span className="text-slate-500 dark:text-slate-400 flex-shrink-0">{icon}</span>
+              <span className="flex-shrink-0 text-slate-500 dark:text-slate-400">{icon}</span>
             )}
             <Kicker className="flex-1">{title}</Kicker>
           </div>
         )}
-        {badge ? <div className="px-4 py-2.5">{badge}</div> : null}
+        {badge ? <div className="px-3.5 py-1.5">{badge}</div> : null}
       </div>
       <div
-        className="overflow-hidden transition-all duration-300 ease-in-out"
-        style={{
-          maxHeight: isOpen ? "1000px" : "0",
-          opacity: isOpen ? 1 : 0
-        }}
+        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+          isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
       >
-        <div className="px-4 py-3 bg-white dark:bg-slate-800/30">
-          {children}
+        <div className="overflow-hidden">
+          <div className="px-3.5 py-3">{children}</div>
         </div>
       </div>
     </div>
   )
 }
 
-export function InfoRow({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
+export function InfoRow({
+  label,
+  value,
+  mono,
+}: {
+  label: string
+  value: ReactNode
+  mono?: boolean
+}) {
   return (
     <div className="flex items-start justify-between gap-3 py-1.5 text-xs">
-      <span className="text-slate-500 dark:text-slate-400 flex-shrink-0 min-w-[100px]">{label}</span>
-      <span className={`text-slate-800 dark:text-slate-200 text-right break-all ${mono ? "font-mono" : ""}`}>
+      <span className="min-w-[100px] flex-shrink-0 text-slate-500 dark:text-slate-400">
+        {label}
+      </span>
+      <span
+        className={`break-all text-right tabular-nums text-slate-800 dark:text-slate-200 ${
+          mono ? "font-mono" : ""
+        }`}
+      >
         {value}
       </span>
     </div>
   )
 }
-

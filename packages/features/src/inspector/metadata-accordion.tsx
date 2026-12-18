@@ -35,7 +35,6 @@ export function MetadataAccordion(props: MetadataAccordionProps) {
       icon={<Tags size={16} />}
       label={t("metadata")}
       sublabel={sublabel}
-      colorTheme="purple"
       alwaysOpen
     >
       <div className="space-y-3">
@@ -53,7 +52,6 @@ export function MetadataAccordion(props: MetadataAccordionProps) {
           subtitle={t("sensitiveOnlySubtitle")}
           checked={props.showSensitiveOnly}
           onChange={props.onShowSensitiveOnlyChange}
-          colorTheme="amber"
         />
       </div>
     </AccordionCard>

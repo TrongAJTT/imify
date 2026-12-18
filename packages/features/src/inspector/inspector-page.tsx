@@ -7,11 +7,12 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
-import { Trash2 } from "lucide-react";
+import { Pipette, Trash2 } from "lucide-react";
 import { inspectImage, type InspectorResult } from "./index";
+import { formatFileSize } from "./format-utils";
 import { useInspectorStore } from "@imify/stores/stores/inspector-store";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
-import { Button, MutedText, Subheading } from "@imify/ui";
+import { Button, MutedText } from "@imify/ui";
 import { useClipboardImageIntake } from "../shared/use-clipboard-image-intake";
 import { useTranslation } from "@imify/i18n";
 import {
@@ -51,6 +52,9 @@ export function SharedInspectorPage({
   const [error, setError] = useState<string | null>(null);
 
   const paletteCount = useInspectorStore((s) => s.paletteCount);
+  const setVisualAnalysisDialogOpen = useInspectorStore(
+    (s) => s.setVisualAnalysisDialogOpen,
+  );
   const setTargetFormat = useBatchStore((s) => s.setTargetFormat);
   const prevUrlRef = useRef<string | null>(null);
 
@@ -158,26 +162,48 @@ export function SharedInspectorPage({
   return (
     <div className="p-0">
       {file ? (
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <Subheading>{t("title")}</Subheading>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/50">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {file.name}
+              </span>
+              {result?.color.iccProfile ? (
+                <span className="inline-flex shrink-0 items-center rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  {result.color.colorSpace}
+                </span>
+              ) : null}
+            </div>
             {result && !isAnalyzing ? (
-              <MutedText className="mt-0.5 text-xs">
-                {result.basic.format} &middot; {result.dimensions.width} x{" "}
-                {result.dimensions.height} &middot;{" "}
+              <MutedText className="mt-0.5 text-xs tabular-nums">
+                {result.basic.format} &middot; {result.dimensions.width} &times;{" "}
+                {result.dimensions.height} px &middot;{" "}
+                {formatFileSize(result.basic.fileSize)} &middot;{" "}
                 {t("metadataTagsCount", { count: result.exifEntries.length })}
               </MutedText>
             ) : null}
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleClear}
-            disabled={isAnalyzing}
-          >
-            <Trash2 size={14} />
-            {t("clear")}
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {result && !isAnalyzing ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setVisualAnalysisDialogOpen(true)}
+              >
+                <Pipette size={13} />
+                {t("inspectPixels")}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleClear}
+              disabled={isAnalyzing}
+            >
+              <Trash2 size={13} />
+              {t("clear")}
+            </Button>
+          </div>
         </div>
       ) : null}
       {renderWorkspace({
