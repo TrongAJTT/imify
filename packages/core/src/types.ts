@@ -210,6 +210,8 @@ export interface RasterWatermarkConfig {
   logoBlobId?: string
   /** Pre-resolved logo blob attached by callers to skip repeated IndexedDB/data-URL decoding in batch runs. */
   resolvedLogoBlob?: Blob
+  /** Pre-resolved custom font blob attached by callers so workers can register the FontFace without IndexedDB. */
+  resolvedFontBlob?: Blob
   logoScalePercent: number
   logoRotationDeg?: number
 }

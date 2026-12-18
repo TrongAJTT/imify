@@ -1,5 +1,6 @@
 import type { FormatConfig, ImageFormat, RasterWatermarkConfig } from "@imify/core/types"
 import {
+  canNativeCodecHandleRasterConfig,
   shouldPreferNativeRasterEngine,
   type EngineExecutionContext
 } from "../adaptive-router"
@@ -120,6 +121,10 @@ export async function resolvePreferNativeConversion(
   if (config.format === "pdf" || config.format === "ico") {
     return false
   }
+  const tiffTargetDpi = typeof config.resize.dpi === "number" ? config.resize.dpi : undefined
+  if (!canNativeCodecHandleRasterConfig(config.format, config.formatOptions, tiffTargetDpi)) {
+    return false
+  }
   return shouldPreferNativeRasterEngine({
     format: config.format,
     width: executionContext?.widthHint ?? 2000,
@@ -127,7 +132,9 @@ export async function resolvePreferNativeConversion(
     fileCount:
       executionContext?.fileCount ?? (executionContext?.mode === "batch" ? 2 : 1),
     isLivePreview: executionContext?.isLivePreview,
-    effort: config.formatOptions?.webp?.effort ?? config.formatOptions?.jxl?.effort
+    effort: config.formatOptions?.webp?.effort ?? config.formatOptions?.jxl?.effort,
+    formatOptions: config.formatOptions,
+    tiffTargetDpi
   })
 }
 

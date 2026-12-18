@@ -66,7 +66,7 @@ func buildCodecFlags(params NativeEncodeParams) uint32 {
 	if params.Lossless {
 		flags |= codecFlagLossless
 	}
-	if params.Effort >= 6 {
+	if params.OxipngCompression {
 		flags |= codecFlagOxipngStrong
 	}
 	return flags

@@ -91,6 +91,7 @@ export function bootstrapDesktopEngine(): void {
         sharpYuv: request.sharpYuv ? "1" : "0",
         preserveExactAlpha: request.preserveExactAlpha ? "1" : "0",
         progressive: request.progressive ? "1" : "0",
+        oxipngCompression: request.oxipngCompression ? "1" : "0",
       });
 
       const bodyCopy = new Uint8Array(request.rgba.byteLength);

@@ -19,6 +19,10 @@ export interface StreamingPdfPageOptions {
    */
   imageBytes?: Uint8Array
   imageBlob?: Blob
+  /**
+   * Pre-decoded RGBA pixel buffer (width * height * 4) used to skip extra canvas decode.
+   */
+  rgbaBytes?: Uint8Array
   kind?: "jpg" | "png"
 
   /**
@@ -100,6 +104,87 @@ export function getPngDimensions(bytes: Uint8Array): { width: number; height: nu
   return null
 }
 
+function isJpegContainer(bytes: Uint8Array): boolean {
+  return bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8
+}
+
+async function decodeImageBlobToRgba(
+  blob: Blob
+): Promise<{ rgba: Uint8ClampedArray; width: number; height: number }> {
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("StreamingPdfWriter requires createImageBitmap to decode non-JPEG images")
+  }
+
+  const bitmap = await createImageBitmap(blob)
+  let offscreen: OffscreenCanvas | null = null
+  let htmlCanvas: HTMLCanvasElement | null = null
+
+  try {
+    const width = Math.max(1, bitmap.width)
+    const height = Math.max(1, bitmap.height)
+
+    if (typeof OffscreenCanvas !== "undefined") {
+      offscreen = new OffscreenCanvas(width, height)
+      const ctx = offscreen.getContext("2d")
+      if (!ctx) {
+        throw new Error("Unable to acquire OffscreenCanvas 2D context for PDF image decode")
+      }
+      ctx.drawImage(bitmap, 0, 0, width, height)
+      const imageData = ctx.getImageData(0, 0, width, height)
+      return { rgba: imageData.data, width, height }
+    }
+
+    if (typeof document !== "undefined") {
+      htmlCanvas = document.createElement("canvas")
+      htmlCanvas.width = width
+      htmlCanvas.height = height
+      const ctx = htmlCanvas.getContext("2d")
+      if (!ctx) {
+        throw new Error("Unable to acquire HTMLCanvasElement 2D context for PDF image decode")
+      }
+      ctx.drawImage(bitmap, 0, 0, width, height)
+      const imageData = ctx.getImageData(0, 0, width, height)
+      return { rgba: imageData.data, width, height }
+    }
+
+    throw new Error("No 2D canvas runtime available for decoding non-JPEG image into PDF")
+  } finally {
+    bitmap.close()
+    if (offscreen) {
+      offscreen.width = 0
+      offscreen.height = 0
+    }
+    if (htmlCanvas) {
+      htmlCanvas.width = 0
+      htmlCanvas.height = 0
+    }
+  }
+}
+
+function splitRgbaForPdf(
+  rgba: Uint8Array | Uint8ClampedArray,
+  width: number,
+  height: number
+): { rgb: Uint8Array; alpha: Uint8Array | null } {
+  const pixelCount = Math.max(1, width * height)
+  const rgb = new Uint8Array(pixelCount * 3)
+  const alpha = new Uint8Array(pixelCount)
+  let hasTransparency = false
+
+  for (let i = 0, p3 = 0, p4 = 0; i < pixelCount; i += 1, p3 += 3, p4 += 4) {
+    rgb[p3] = rgba[p4] ?? 0
+    rgb[p3 + 1] = rgba[p4 + 1] ?? 0
+    rgb[p3 + 2] = rgba[p4 + 2] ?? 0
+    const a = rgba[p4 + 3] ?? 255
+    alpha[i] = a
+    if (a < 255) {
+      hasTransparency = true
+    }
+  }
+
+  return { rgb, alpha: hasTransparency ? alpha : null }
+}
+
 /**
  * Memory-efficient, stream-based PDF 1.7 writer.
  * Writes each page and image object sequentially into buffer chunks,
@@ -153,34 +238,45 @@ export class StreamingPdfWriter {
       throw new Error("Cannot add page to finalized StreamingPdfWriter")
     }
 
-    // 1. Resolve raw bytes
-    let imageBytes: Uint8Array
-    if (options.imageBytes) {
-      imageBytes = options.imageBytes
-    } else if (options.imageBlob) {
-      imageBytes = new Uint8Array(await options.imageBlob.arrayBuffer())
-    } else {
-      throw new Error("StreamingPdfWriter: imageBytes or imageBlob required")
-    }
-
-    // 2. Resolve image format & dimensions
+    // 1. Resolve raw bytes / decoded pixels
+    let imageBytes: Uint8Array | null = null
+    let decodedRgba: Uint8Array | Uint8ClampedArray | null = null
     let kind = options.kind
     let imgW = options.imageWidth
     let imgH = options.imageHeight
 
-    if (!kind || !imgW || !imgH) {
-      const jpegDims = getJpegDimensions(imageBytes)
+    if (options.rgbaBytes && imgW && imgH) {
+      decodedRgba = options.rgbaBytes
+      kind = "png"
+    } else if (options.imageBytes) {
+      imageBytes = options.imageBytes
+    } else if (options.imageBlob) {
+      imageBytes = new Uint8Array(await options.imageBlob.arrayBuffer())
+    } else {
+      throw new Error("StreamingPdfWriter: imageBytes, imageBlob, or rgbaBytes required")
+    }
+
+    // 2. Resolve image format & dimensions
+    if (imageBytes && !decodedRgba) {
+      const jpegDims = isJpegContainer(imageBytes) ? getJpegDimensions(imageBytes) : null
       if (jpegDims) {
         kind = "jpg"
         imgW = imgW ?? jpegDims.width
         imgH = imgH ?? jpegDims.height
+      } else if (isJpegContainer(imageBytes) && kind === "jpg") {
+        // Keep direct DCTDecode fast-path when JPEG SOI header is verified
+        kind = "jpg"
       } else {
-        const pngDims = getPngDimensions(imageBytes)
-        if (pngDims) {
-          kind = "png"
-          imgW = imgW ?? pngDims.width
-          imgH = imgH ?? pngDims.height
-        }
+        const sourceBlob =
+          options.imageBlob ??
+          new Blob([imageBytes as unknown as BlobPart], {
+            type: kind === "png" ? "image/png" : "application/octet-stream",
+          })
+        const decoded = await decodeImageBlobToRgba(sourceBlob)
+        decodedRgba = decoded.rgba
+        imgW = imgW ?? decoded.width
+        imgH = imgH ?? decoded.height
+        kind = "png"
       }
     }
 
@@ -229,25 +325,43 @@ export class StreamingPdfWriter {
 
     this.pageObjectIds.push(pageObjId)
 
-    // 5. Write Image XObject
-    this.recordObjectStart(imageObjId)
-
-    if (kind === "jpg") {
+    // 5. Write Image XObject (+ optional SMask alpha XObject for transparent PNG/WebP)
+    if (kind === "jpg" && imageBytes && isJpegContainer(imageBytes)) {
+      this.recordObjectStart(imageObjId)
       this.writeString(
         `<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imageBytes.length} >>\nstream\n`
       )
       this.writeBytes(imageBytes)
       this.writeString("\nendstream\n")
+      this.recordObjectEnd()
     } else {
-      // For PNG / non-JPEG raw data, if not direct DCT, compress stream via FlateDecode
-      const compressed = zlibSync(imageBytes, { level: 6 })
+      if (!decodedRgba) {
+        throw new Error("StreamingPdfWriter: missing decoded pixel data for non-JPEG page")
+      }
+      const { rgb, alpha } = splitRgbaForPdf(decodedRgba, imgW, imgH)
+      const compressedRgb = zlibSync(rgb, { level: 6 })
+      const smaskObjId = alpha ? this.nextObjectId++ : null
+      const smaskRef = smaskObjId !== null ? ` /SMask ${smaskObjId} 0 R` : ""
+
+      this.recordObjectStart(imageObjId)
       this.writeString(
-        `<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${compressed.length} >>\nstream\n`
+        `<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8${smaskRef} /Filter /FlateDecode /Length ${compressedRgb.length} >>\nstream\n`
       )
-      this.writeBytes(compressed)
+      this.writeBytes(compressedRgb)
       this.writeString("\nendstream\n")
+      this.recordObjectEnd()
+
+      if (alpha && smaskObjId !== null) {
+        const compressedAlpha = zlibSync(alpha, { level: 6 })
+        this.recordObjectStart(smaskObjId)
+        this.writeString(
+          `<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${compressedAlpha.length} >>\nstream\n`
+        )
+        this.writeBytes(compressedAlpha)
+        this.writeString("\nendstream\n")
+        this.recordObjectEnd()
+      }
     }
-    this.recordObjectEnd()
 
     // 6. Write Content Stream (Draw Image)
     // Note: PDF coordinate system (0,0) is bottom-left.

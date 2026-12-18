@@ -1,4 +1,4 @@
-import { watermarkStorage } from "@imify/core/indexed-db"
+import { fontStorage, watermarkStorage } from "@imify/core/indexed-db"
 import type { RasterWatermarkConfig, RasterWatermarkPosition } from "@imify/core/types"
 
 interface ParsedGradientStop {
@@ -92,6 +92,50 @@ function parseFontFamily(family?: string): string {
   return "Segoe UI, Arial, sans-serif"
 }
 
+const loadedWatermarkFontKeys = new Set<string>()
+const loadingWatermarkFontPromises = new Map<string, Promise<void>>()
+
+async function ensureCustomWatermarkFontLoaded(
+  fontFamily?: string,
+  fontBlob?: Blob | null
+): Promise<void> {
+  if (!fontFamily || !fontBlob) {
+    return
+  }
+  const fontSet = (globalThis as unknown as { fonts?: FontFaceSet }).fonts
+  if (!fontSet || typeof FontFace !== "function") {
+    return
+  }
+
+  const key = `${fontFamily}:${fontBlob.size}`
+  if (loadedWatermarkFontKeys.has(key)) {
+    return
+  }
+
+  const pending = loadingWatermarkFontPromises.get(key)
+  if (pending) {
+    await pending
+    return
+  }
+
+  const loadPromise = (async () => {
+    try {
+      const buffer = await fontBlob.arrayBuffer()
+      const face = new FontFace(fontFamily, buffer)
+      const loaded = await face.load()
+      fontSet.add(loaded)
+      loadedWatermarkFontKeys.add(key)
+    } catch {
+      // Fall back to system font stack when FontFace loading fails inside worker.
+    } finally {
+      loadingWatermarkFontPromises.delete(key)
+    }
+  })()
+
+  loadingWatermarkFontPromises.set(key, loadPromise)
+  await loadPromise
+}
+
 export function hasActiveWatermark(watermark?: RasterWatermarkConfig | null): watermark is RasterWatermarkConfig {
   if (!watermark || watermark.type === "none") {
     return false
@@ -133,6 +177,28 @@ export async function resolveWatermarkLogoBlob(
   return logoBlob
 }
 
+export async function resolveWatermarkFontBlob(
+  watermark?: RasterWatermarkConfig | null
+): Promise<Blob | null> {
+  if (!watermark || watermark.type !== "text") {
+    return null
+  }
+  if (watermark.resolvedFontBlob) {
+    return watermark.resolvedFontBlob
+  }
+  const family = watermark.fontFamily?.trim()
+  if (!family || family === "sans-serif") {
+    return null
+  }
+  try {
+    const entries = await fontStorage.getAll()
+    const matched = entries.find((entry) => entry.name === family)
+    return matched ? new Blob([matched.data], { type: "font/woff2" }) : null
+  } catch {
+    return null
+  }
+}
+
 export interface RenderWatermarkParams {
   ctx: OffscreenCanvasRenderingContext2D
   width: number
@@ -154,6 +220,10 @@ export async function renderWatermarkOnOffscreenContext(params: RenderWatermarkP
   }
 
   if (watermark.type === "text") {
+    const fontBlob =
+      watermark.resolvedFontBlob ??
+      (typeof document === "undefined" ? await resolveWatermarkFontBlob(watermark) : null)
+    await ensureCustomWatermarkFontLoaded(watermark.fontFamily, fontBlob)
     const shortestEdge = Math.min(width, height)
     const fontSize = Math.max(14, Math.round(shortestEdge * (watermark.textScalePercent / 100)))
     const text = watermark.text.trim()

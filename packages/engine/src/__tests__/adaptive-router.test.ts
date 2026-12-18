@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
+  canNativeCodecHandleRasterConfig,
   decideRasterBackend,
   registerNativeEngineBridge,
   setEngineExecutionPreference,
@@ -109,5 +110,61 @@ describe("adaptive-router", () => {
       isLivePreview: true
     })
     expect(previewResult).toBe(false)
+  })
+
+  it("bypasses native backend when advanced codec options are enabled", async () => {
+    registerNativeEngineBridge({
+      getCapabilities: async () => FULL_NATIVE_CAPS,
+      encodeRaw: async () => new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })
+    })
+
+    expect(
+      canNativeCodecHandleRasterConfig("jpg", { mozjpeg: { enabled: true } })
+    ).toBe(false)
+    expect(
+      canNativeCodecHandleRasterConfig("png", { png: { tinyMode: true } })
+    ).toBe(false)
+    expect(
+      canNativeCodecHandleRasterConfig("png", { png: { oxipngCompression: true } })
+    ).toBe(true)
+    expect(
+      canNativeCodecHandleRasterConfig("webp", { webp: { sharpYuv: true } })
+    ).toBe(false)
+    expect(
+      canNativeCodecHandleRasterConfig("bmp", { bmp: { colorDepth: 1, ditheringLevel: 50 } })
+    ).toBe(false)
+    expect(
+      canNativeCodecHandleRasterConfig("tiff", { tiff: { colorMode: "grayscale" } })
+    ).toBe(false)
+    expect(canNativeCodecHandleRasterConfig("tiff", undefined, 300)).toBe(false)
+
+    expect(
+      await resolvePreferNativeConversion(
+        {
+          id: "batch_mozjpeg",
+          name: "Batch MozJPEG",
+          format: "jpg",
+          enabled: true,
+          quality: 85,
+          formatOptions: { mozjpeg: { enabled: true, progressive: true, chromaSubsampling: 2 } },
+          resize: { mode: "inherit" }
+        },
+        { mode: "batch", fileCount: 10, isLivePreview: false }
+      )
+    ).toBe(false)
+
+    expect(
+      await resolvePreferNativeConversion(
+        {
+          id: "batch_png_oxi",
+          name: "Batch PNG OxiPNG",
+          format: "png",
+          enabled: true,
+          formatOptions: { png: { oxipngCompression: true } },
+          resize: { mode: "inherit" }
+        },
+        { mode: "batch", fileCount: 10, isLivePreview: false }
+      )
+    ).toBe(true)
   })
 })

@@ -47,6 +47,7 @@ type NativeEncodeParams struct {
 	SharpYuv           bool
 	PreserveExactAlpha bool
 	Progressive        bool
+	OxipngCompression  bool
 }
 
 // NativeBatchRequest triggers zero-copy Go goroutine batch processing on local files.
@@ -257,6 +258,7 @@ func (s *NativeServer) handleEncode(w http.ResponseWriter, r *http.Request) {
 		SharpYuv:           parseBoolFlag(q.Get("sharpYuv")),
 		PreserveExactAlpha: parseBoolFlag(q.Get("preserveExactAlpha")),
 		Progressive:        parseBoolFlag(q.Get("progressive")),
+		OxipngCompression:  parseBoolFlag(q.Get("oxipngCompression")),
 	}
 	if params.Format == "" || params.Width <= 0 || params.Height <= 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing format, width, or height"})

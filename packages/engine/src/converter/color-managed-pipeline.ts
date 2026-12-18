@@ -16,17 +16,23 @@ export interface DecodedImageSource {
   close: () => void
 }
 
+function isAndroidContentUriRuntime(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent || "")
+}
+
 export async function decodeImageSourceForEncoding(
   sourceBlob: Blob,
   options?: DecodeImageBitmapOptions
 ): Promise<DecodedImageSource> {
-  // Eagerly materialise bytes to detach from any Android content:// URI reference.
+  // Eagerly materialise bytes only on Android where content:// URI blobs can fail async reads.
   let activeBlob = sourceBlob
-  try {
-    const buffer = await sourceBlob.arrayBuffer()
-    activeBlob = new Blob([buffer], { type: sourceBlob.type || "image/jpeg" })
-  } catch {
-    // use original blob if read fails
+  if (isAndroidContentUriRuntime()) {
+    try {
+      const buffer = await sourceBlob.arrayBuffer()
+      activeBlob = new Blob([buffer], { type: sourceBlob.type || "image/jpeg" })
+    } catch {
+      // use original blob if read fails
+    }
   }
 
   const decodeOptions: ImageBitmapOptions = {

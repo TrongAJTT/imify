@@ -1,3 +1,5 @@
+import type { FormatCodecOptions } from "@imify/core/types"
+
 export type EngineExecutionPreference = "auto" | "native" | "wasm"
 export type EngineBackendChoice = "native" | "wasm"
 
@@ -65,6 +67,75 @@ export interface AdaptiveRoutingInput {
   fileCount?: number
   isLivePreview?: boolean
   effort?: number
+  formatOptions?: FormatCodecOptions
+  tiffTargetDpi?: number
+}
+
+/**
+ * Returns true when the Desktop Rust purego codec supports all enabled options
+ * for the target format; returns false when specialized WASM/JS encoders are required.
+ */
+export function canNativeCodecHandleRasterConfig(
+  format: string,
+  formatOptions?: FormatCodecOptions,
+  tiffTargetDpi?: number
+): boolean {
+  const normalized = format.toLowerCase()
+
+  if (normalized === "jpg" || normalized === "jpeg") {
+    return !formatOptions?.mozjpeg?.enabled
+  }
+
+  if (normalized === "png") {
+    const png = formatOptions?.png
+    if (!png) {
+      return true
+    }
+    const hasDithering =
+      typeof png.ditheringLevel === "number" ? png.ditheringLevel > 0 : Boolean(png.dithering)
+    return !(
+      png.tinyMode ||
+      png.cleanTransparentPixels ||
+      png.autoGrayscale ||
+      hasDithering ||
+      png.progressiveInterlaced
+    )
+  }
+
+  if (normalized === "webp") {
+    const webp = formatOptions?.webp
+    if (!webp) {
+      return true
+    }
+    const effort = typeof webp.effort === "number" && !Number.isNaN(webp.effort) ? Math.round(webp.effort) : 5
+    const nearLossless =
+      typeof webp.nearLossless === "number" && !Number.isNaN(webp.nearLossless)
+        ? Math.round(webp.nearLossless)
+        : 100
+    return !(
+      webp.sharpYuv ||
+      webp.preserveExactAlpha ||
+      effort !== 5 ||
+      (webp.lossless && nearLossless < 100)
+    )
+  }
+
+  if (normalized === "bmp") {
+    const bmp = formatOptions?.bmp
+    if (!bmp) {
+      return true
+    }
+    const hasDithering =
+      typeof bmp.ditheringLevel === "number" ? bmp.ditheringLevel > 0 : Boolean(bmp.dithering)
+    return !(hasDithering || (bmp.colorDepth !== undefined && bmp.colorDepth !== 32))
+  }
+
+  if (normalized === "tiff") {
+    const tiff = formatOptions?.tiff
+    return !(tiff?.colorMode === "grayscale" || typeof tiffTargetDpi === "number")
+  }
+
+  return true
 }
 
 const HEAVY_RASTER_PIXEL_THRESHOLD = 4_000_000 // >= 4 MP favors native CPU throughput
@@ -137,6 +208,10 @@ export function decideRasterBackend(
     return "wasm"
   }
 
+  if (!canNativeCodecHandleRasterConfig(input.format, input.formatOptions, input.tiffTargetDpi)) {
+    return "wasm"
+  }
+
   const pixelCount = Math.max(0, input.width) * Math.max(0, input.height)
   if (input.isLivePreview && pixelCount < HEAVY_RASTER_PIXEL_THRESHOLD) {
     return "wasm"
@@ -170,7 +245,11 @@ export async function shouldPreferNativeRasterEngine(
 }
 
 export async function tryEncodeWithAdaptiveNativeBridge(
-  request: NativeEncodeRequest & { fileCount?: number; isLivePreview?: boolean }
+  request: NativeEncodeRequest & {
+    fileCount?: number
+    isLivePreview?: boolean
+    formatOptions?: FormatCodecOptions
+  }
 ): Promise<Blob | null> {
   const bridge = activeBridge
   if (!bridge?.encodeRaw) {
@@ -189,7 +268,9 @@ export async function tryEncodeWithAdaptiveNativeBridge(
     height: request.height,
     fileCount: request.fileCount,
     isLivePreview: request.isLivePreview,
-    effort: request.effort
+    effort: request.effort,
+    formatOptions: request.formatOptions,
+    tiffTargetDpi: request.targetDpi
   })
 
   if (backend !== "native") {

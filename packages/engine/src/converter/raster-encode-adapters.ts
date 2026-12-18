@@ -306,6 +306,7 @@ export async function encodeRasterWithAdapters(
     chromaSubsampling: input.formatOptions?.mozjpeg?.chromaSubsampling,
     oxipngCompression: input.formatOptions?.png?.oxipngCompression,
     targetDpi: input.tiffTargetDpi,
+    formatOptions: input.formatOptions,
     fileCount:
       input.executionContext?.fileCount ??
       (input.executionContext?.mode === "batch" ? 2 : 1),

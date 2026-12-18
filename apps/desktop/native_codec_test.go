@@ -48,15 +48,24 @@ func TestPuregoNativeCodecLibrary(t *testing.T) {
 	}
 
 	pngOut, pngMime, err := backend.EncodeRGBA(rgba, NativeEncodeParams{
-		Format: "png",
-		Width:  8,
-		Height: 8,
-		Effort: 7,
+		Format:            "png",
+		Width:             8,
+		Height:            8,
+		OxipngCompression: true,
 	})
 	if err != nil {
 		t.Fatalf("native png+oxipng encode failed: %v", err)
 	}
 	if pngMime != "image/png" || !bytes.HasPrefix(pngOut, []byte{0x89, 0x50, 0x4e, 0x47}) {
 		t.Fatalf("invalid native png output: mime=%q len=%d", pngMime, len(pngOut))
+	}
+}
+
+func TestBuildCodecFlagsUsesOxipngCompressionFlag(t *testing.T) {
+	if flags := buildCodecFlags(NativeEncodeParams{Effort: 9, OxipngCompression: false}); flags&codecFlagOxipngStrong != 0 {
+		t.Fatalf("expected oxipng flag off when OxipngCompression=false even with high Effort, got %d", flags)
+	}
+	if flags := buildCodecFlags(NativeEncodeParams{Lossless: true, OxipngCompression: true}); flags != (codecFlagLossless | codecFlagOxipngStrong) {
+		t.Fatalf("expected lossless|oxipng flags, got %d", flags)
 	}
 }

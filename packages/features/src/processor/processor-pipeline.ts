@@ -3,7 +3,11 @@ import type { FormatConfig, ImageFormat, RasterWatermarkConfig } from "@imify/co
 import type { EngineExecutionContext } from "@imify/engine/adaptive-router"
 import { convertImage } from "@imify/engine/converter"
 import { applyExifPolicy } from "@imify/engine/converter/exif"
-import { hasActiveWatermark, resolveWatermarkLogoBlob } from "@imify/engine/converter/watermark-renderer"
+import {
+  hasActiveWatermark,
+  resolveWatermarkFontBlob,
+  resolveWatermarkLogoBlob
+} from "@imify/engine/converter/watermark-renderer"
 import type { BatchSetupState, SetupContext } from "@imify/stores/stores/batch-types"
 import { withBatchResize } from "./processor-utils"
 import { applyQuickEditsToImageBlob } from "./quick-edit/render-quick-edits"
@@ -140,6 +144,7 @@ export async function prepareWatermarkExecutionContext(
   }
 
   let resolvedLogoBlob = watermark.resolvedLogoBlob ?? null
+  let resolvedFontBlob = watermark.resolvedFontBlob ?? null
   let logoBitmap: ImageBitmap | null = null
 
   if (watermark.type === "logo") {
@@ -151,11 +156,15 @@ export async function prepareWatermarkExecutionContext(
         logoBitmap = null
       }
     }
+  } else if (watermark.type === "text") {
+    resolvedFontBlob = await resolveWatermarkFontBlob(watermark)
   }
 
-  const enrichedWatermark: RasterWatermarkConfig = resolvedLogoBlob
-    ? { ...watermark, resolvedLogoBlob }
-    : watermark
+  const enrichedWatermark: RasterWatermarkConfig = {
+    ...watermark,
+    ...(resolvedLogoBlob ? { resolvedLogoBlob } : {}),
+    ...(resolvedFontBlob ? { resolvedFontBlob } : {})
+  }
 
   return {
     watermark: enrichedWatermark,
