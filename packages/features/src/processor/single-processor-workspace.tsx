@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus } from "lucide-react";
+import {
+  Columns,
+  Crop,
+  EyeOff,
+  ImagePlus,
+  LayoutGrid,
+  Paintbrush,
+} from "lucide-react";
 import { toUserFacingConversionError } from "@imify/core/error-utils";
 import {
   buildSmartOutputFileName,
@@ -18,10 +25,15 @@ import {
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { useWatermarkStore } from "@imify/stores/stores/watermark-store";
 import { useTranslation } from "@imify/i18n";
-import { Button, EmptyDropCard, Heading, MutedText } from "@imify/ui";
+import {
+  Button,
+  EmptyDropCard,
+  Heading,
+  MutedText,
+  SegmentedControl,
+} from "@imify/ui";
 import { promptRenameInput } from "@imify/stores";
 import { PixelCompareWorkspace } from "../diffchecker/pixel-compare-workspace";
-import { CompareViewModeToolbar } from "../shared/compare-view-mode-toolbar";
 import {
   COMMON_IMAGE_ACCEPT,
   isCommonImageFile,
@@ -35,6 +47,14 @@ import {
 } from "./processor-utils";
 import { buildActiveCodecOptionsForTarget } from "./target-format-state";
 import { applyWatermarkToImageBlob } from "./watermark";
+import { QuickEditCanvas } from "./quick-edit/quick-edit-canvas";
+import {
+  hasCropOrTransformEdits,
+  hasPaintOperations,
+  hasRedactOperations,
+  useSingleQuickEditStore,
+} from "./quick-edit/quick-edit-store";
+import { applyQuickEditsToImageBlob } from "./quick-edit/render-quick-edits";
 
 const PREVIEW_DEBOUNCE_MS = 420;
 const PREVIEW_MAX_DIMENSION = 3072;
@@ -131,6 +151,8 @@ export function SingleProcessorWorkspace({
   const [sourceImageData, setSourceImageData] = useState<ImageData | null>(
     null,
   );
+  const [compareSourceImageData, setCompareSourceImageData] =
+    useState<ImageData | null>(null);
   const [sourceMeta, setSourceMeta] = useState<ImageMeta | null>(null);
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [resultImageData, setResultImageData] = useState<ImageData | null>(
@@ -146,7 +168,15 @@ export function SingleProcessorWorkspace({
   const [errorText, setErrorText] = useState<string | null>(null);
   const [isImportingUrl, setIsImportingUrl] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [viewMode, setViewMode] = useState<"split" | "side_by_side">("split");
+
+  const workspaceMode = useSingleQuickEditStore((s) => s.workspaceMode);
+  const setWorkspaceMode = useSingleQuickEditStore((s) => s.setWorkspaceMode);
+  const quickEditPresent = useSingleQuickEditStore((s) => s.present);
+  const resetQuickEdits = useSingleQuickEditStore((s) => s.resetAll);
+  const isEditingMode =
+    workspaceMode === "crop" ||
+    workspaceMode === "paint" ||
+    workspaceMode === "blur";
   const [splitPosition, setSplitPosition] = useState(50);
   const [zoom, setZoom] = useState(100);
   const [panX, setPanX] = useState(0);
@@ -156,6 +186,9 @@ export function SingleProcessorWorkspace({
   const [processTime, setProcessTime] = useState<number | null>(null);
   const requestSequenceRef = useRef(0);
   const attachSequenceRef = useRef(0);
+  const lastSyncedDimsRef = useRef<{ width: number; height: number } | null>(
+    null,
+  );
 
   const effectiveConfig = useMemo(() => {
     const isMozJpegTarget = targetFormat === "mozjpeg";
@@ -216,6 +249,7 @@ export function SingleProcessorWorkspace({
   const clearAll = () => {
     setSourceFile(null);
     setSourceImageData(null);
+    setCompareSourceImageData(null);
     setSourceMeta(null);
     setErrorText(null);
     setResultBlob(null);
@@ -224,6 +258,8 @@ export function SingleProcessorWorkspace({
     setResultOutputExtension(null);
     setResultNameDimensions(null);
     setResultFileName("");
+    resetQuickEdits();
+    lastSyncedDimsRef.current = null;
     resetViewport();
   };
 
@@ -246,6 +282,7 @@ export function SingleProcessorWorkspace({
       setSourceImageData(decodedSource.imageData);
       const meta = toImageMeta(decodedSource.width, decodedSource.height);
       setSourceMeta(meta);
+      lastSyncedDimsRef.current = { width: meta.width, height: meta.height };
       syncResizeToSource(meta.width, meta.height);
     } catch (error) {
       if (attachSequenceRef.current !== attachSequence) return;
@@ -345,6 +382,10 @@ export function SingleProcessorWorkspace({
       setIsProcessing(false);
       return;
     }
+    if (isEditingMode) {
+      setIsProcessing(false);
+      return;
+    }
     const currentSequence = ++requestSequenceRef.current;
     setIsProcessing(true);
     setErrorText(null);
@@ -354,8 +395,43 @@ export function SingleProcessorWorkspace({
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const sourceBlob = await applyWatermarkToImageBlob(
+          const quickEdited = await applyQuickEditsToImageBlob(
             sourceFile,
+            quickEditPresent,
+            sourceMeta,
+          );
+          if (requestSequenceRef.current !== currentSequence) return;
+
+          if (
+            quickEdited.width > 0 &&
+            quickEdited.height > 0 &&
+            (lastSyncedDimsRef.current?.width !== quickEdited.width ||
+              lastSyncedDimsRef.current?.height !== quickEdited.height)
+          ) {
+            lastSyncedDimsRef.current = {
+              width: quickEdited.width,
+              height: quickEdited.height,
+            };
+            syncResizeToSource(quickEdited.width, quickEdited.height);
+          }
+
+          if (quickEdited.croppedOriginalBlob) {
+            try {
+              const decodedCroppedOrig = await decodeBlobToImageData(
+                quickEdited.croppedOriginalBlob,
+              );
+              if (requestSequenceRef.current !== currentSequence) return;
+              setCompareSourceImageData(decodedCroppedOrig.imageData);
+            } catch {
+              if (requestSequenceRef.current !== currentSequence) return;
+              setCompareSourceImageData(null);
+            }
+          } else {
+            setCompareSourceImageData(null);
+          }
+
+          const sourceBlob = await applyWatermarkToImageBlob(
+            quickEdited.editedBlob,
             watermark,
           );
           const converted = await convertImage({
@@ -435,7 +511,17 @@ export function SingleProcessorWorkspace({
       })();
     }, PREVIEW_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [effectiveConfig, fileNamePattern, sourceFile, stripExif, watermark]);
+  }, [
+    effectiveConfig,
+    fileNamePattern,
+    isEditingMode,
+    quickEditPresent,
+    sourceFile,
+    sourceMeta,
+    stripExif,
+    syncResizeToSource,
+    watermark,
+  ]);
 
   const sourceBytes = sourceFile?.size || 0;
   const resultBytes = resultBlob?.size || 0;
@@ -517,30 +603,65 @@ export function SingleProcessorWorkspace({
                     {t("clear")}
                   </Button>
                   <Button
-                    disabled={!resultBlob || !resultFileName}
+                    disabled={
+                      !sourceFile ||
+                      (!isEditingMode && (!resultBlob || !resultFileName))
+                    }
                     onClick={async () => {
-                      if (
-                        resultBlob &&
-                        resultFileName &&
-                        sourceFile &&
-                        resultOutputExtension
-                      ) {
-                        const inputValue =
-                          await promptRenameInput(fileNamePattern);
-                        if (inputValue === null) return;
+                      if (!sourceFile) return;
 
-                        const finalFileName = buildSmartOutputFileName({
-                          pattern: fileNamePattern,
-                          originalFileName: sourceFile.name,
-                          outputExtension: resultOutputExtension,
-                          index: 1,
-                          totalFiles: 1,
-                          dimensions: resultNameDimensions,
-                          now: new Date(),
-                          input: inputValue,
-                        });
-                        await downloadWithFilename(resultBlob, finalFileName);
+                      const inputValue =
+                        await promptRenameInput(fileNamePattern);
+                      if (inputValue === null) return;
+
+                      let blobToSave = resultBlob;
+                      let extToSave = resultOutputExtension;
+                      let dimsToSave = resultNameDimensions;
+
+                      if (isEditingMode || !blobToSave || !extToSave) {
+                        setIsProcessing(true);
+                        try {
+                          const quickEdited = await applyQuickEditsToImageBlob(
+                            sourceFile,
+                            quickEditPresent,
+                            sourceMeta,
+                          );
+                          const watermarked = await applyWatermarkToImageBlob(
+                            quickEdited.editedBlob,
+                            watermark,
+                          );
+                          const converted = await convertImage({
+                            sourceBlob: watermarked,
+                            config: effectiveConfig,
+                          });
+                          blobToSave = await applyExifPolicy({
+                            sourceBlob: sourceFile,
+                            outputBlob: converted.blob,
+                            stripExif,
+                          });
+                          extToSave =
+                            converted.outputExtension ?? effectiveConfig.format;
+                          dimsToSave =
+                            (await readImageDimensions(blobToSave)) ||
+                            (await readImageDimensions(sourceFile));
+                        } finally {
+                          setIsProcessing(false);
+                        }
                       }
+
+                      if (!blobToSave || !extToSave) return;
+
+                      const finalFileName = buildSmartOutputFileName({
+                        pattern: fileNamePattern,
+                        originalFileName: sourceFile.name,
+                        outputExtension: extToSave,
+                        index: 1,
+                        totalFiles: 1,
+                        dimensions: dimsToSave,
+                        now: new Date(),
+                        input: inputValue,
+                      });
+                      await downloadWithFilename(blobToSave, finalFileName);
                     }}
                     type="button"
                     variant="primary"
@@ -630,37 +751,101 @@ export function SingleProcessorWorkspace({
           </div>
           <div className="pt-2">
             <div className="space-y-3">
-              {/* View Mode Toolbar (Centralized Component) */}
-              {resultImageData && (
-                <CompareViewModeToolbar
-                  viewMode={viewMode}
-                  onViewModeChange={setViewMode}
-                  showGuide={true}
+              {/* Unified Compare & Quick Edit Mode Bar */}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <SegmentedControl
+                  ariaLabel={t("quickEdit.modeBarLabel")}
+                  value={workspaceMode}
+                  onChange={setWorkspaceMode}
+                  options={[
+                    {
+                      value: "split",
+                      label: t("quickEdit.modeSlider"),
+                      icon: <Columns size={13} />,
+                    },
+                    {
+                      value: "side_by_side",
+                      label: t("quickEdit.modeSideBySide"),
+                      icon: <LayoutGrid size={13} />,
+                    },
+                    {
+                      value: "crop",
+                      label: t("quickEdit.modeCrop"),
+                      icon: (
+                        <span className="relative inline-flex items-center">
+                          <Crop size={13} />
+                          {hasCropOrTransformEdits(quickEditPresent) ? (
+                            <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                    {
+                      value: "paint",
+                      label: t("quickEdit.modePaint"),
+                      icon: (
+                        <span className="relative inline-flex items-center">
+                          <Paintbrush size={13} />
+                          {hasPaintOperations(quickEditPresent) ? (
+                            <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                    {
+                      value: "blur",
+                      label: t("quickEdit.modeBlur"),
+                      icon: (
+                        <span className="relative inline-flex items-center">
+                          <EyeOff size={13} />
+                          {hasRedactOperations(quickEditPresent) ? (
+                            <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+
+              {isEditingMode ? (
+                <QuickEditCanvas
+                  className="h-[480px]"
+                  sourceImageData={sourceImageData}
+                  zoom={zoom}
+                  panX={panX}
+                  panY={panY}
+                  onZoomChange={setZoom}
+                  onPanChange={(x, y) => {
+                    setPanX(x);
+                    setPanY(y);
+                  }}
+                />
+              ) : (
+                <PixelCompareWorkspace
+                  className="h-[480px]"
+                  mode={workspaceMode}
+                  imageDataA={compareSourceImageData ?? sourceImageData}
+                  imageDataB={resultImageData}
+                  labelA={t("original")}
+                  labelB={t("result")}
+                  splitPosition={splitPosition}
+                  onSplitChange={setSplitPosition}
+                  zoom={zoom}
+                  panX={panX}
+                  panY={panY}
+                  onZoomChange={setZoom}
+                  onPanChange={(x, y) => {
+                    setPanX(x);
+                    setPanY(y);
+                  }}
+                  preferredMimeTypeA={sourceFile?.type}
+                  preferredMimeTypeB={resultBlob?.type}
+                  maxPreviewDimension={PREVIEW_MAX_DIMENSION}
+                  isProcessing={isProcessing}
+                  emptyFallback={<MutedText>{t("previewUnavailable")}</MutedText>}
                 />
               )}
-              <PixelCompareWorkspace
-                className="h-[480px]"
-                mode={viewMode}
-                imageDataA={sourceImageData}
-                imageDataB={resultImageData}
-                labelA={t("original")}
-                labelB={t("result")}
-                splitPosition={splitPosition}
-                onSplitChange={setSplitPosition}
-                zoom={zoom}
-                panX={panX}
-                panY={panY}
-                onZoomChange={setZoom}
-                onPanChange={(x, y) => {
-                  setPanX(x);
-                  setPanY(y);
-                }}
-                preferredMimeTypeA={sourceFile?.type}
-                preferredMimeTypeB={resultBlob?.type}
-                maxPreviewDimension={PREVIEW_MAX_DIMENSION}
-                isProcessing={isProcessing}
-                emptyFallback={<MutedText>{t("previewUnavailable")}</MutedText>}
-              />
             </div>
           </div>
         </>

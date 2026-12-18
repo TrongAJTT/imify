@@ -1,6 +1,8 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { SlidersHorizontal, Wand2 } from "lucide-react";
 
 import {
+  SegmentedControl,
   WorkspaceConfigSidebarPanel,
   type WorkspaceConfigSidebarItem,
 } from "@imify/ui";
@@ -26,6 +28,11 @@ import {
   supportsTargetFormatQuality,
   supportsTargetFormatTinyMode,
 } from "./target-format-state";
+import { QuickEditSidebar } from "./quick-edit/quick-edit-sidebar";
+import {
+  hasAnyQuickEdits,
+  useSingleQuickEditStore,
+} from "./quick-edit/quick-edit-store";
 
 interface BatchSetupSidebarPanelProps {
   performancePreferences: PerformancePreferences;
@@ -186,7 +193,28 @@ export function BatchSetupSidebarPanel({
   );
   const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
   const [isWatermarkDialogOpen, setIsWatermarkDialogOpen] = useState(false);
+  const [singleInspectorTab, setSingleInspectorTab] = useState<
+    "export" | "quick_edit"
+  >("export");
+  const quickEditWorkspaceMode = useSingleQuickEditStore(
+    (state) => state.workspaceMode,
+  );
+  const quickEditPresent = useSingleQuickEditStore((state) => state.present);
+  const hasQuickEdits = hasAnyQuickEdits(quickEditPresent);
   const watermarkIsSaved = Boolean(watermarkSavedId);
+
+  useEffect(() => {
+    if (setupContext !== "single") return;
+    if (
+      quickEditWorkspaceMode === "crop" ||
+      quickEditWorkspaceMode === "paint" ||
+      quickEditWorkspaceMode === "blur"
+    ) {
+      setSingleInspectorTab("quick_edit");
+    } else {
+      setSingleInspectorTab("export");
+    }
+  }, [quickEditWorkspaceMode, setupContext]);
 
   const onWatermarkChange = useCallback(
     (value: BatchWatermarkConfig) => {
@@ -372,11 +400,53 @@ export function BatchSetupSidebarPanel({
 
   return (
     <>
-      <WorkspaceConfigSidebarPanel
-        items={sidebarItems}
-        twoColumn={enableWideSidebarGrid}
-        autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
-      />
+      {setupContext === "single" ? (
+        <div className="space-y-0">
+          <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+            <SegmentedControl
+              value={singleInspectorTab}
+              onChange={(tab) => setSingleInspectorTab(tab)}
+              options={[
+                {
+                  value: "export",
+                  label: t("quickEdit.tabExport"),
+                  icon: <SlidersHorizontal size={12} />,
+                },
+                {
+                  value: "quick_edit",
+                  label: t("quickEdit.tabQuickEdit"),
+                  icon: (
+                    <span className="relative inline-flex items-center">
+                      <Wand2 size={12} />
+                      {hasQuickEdits ? (
+                        <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
+                      ) : null}
+                    </span>
+                  ),
+                },
+              ]}
+              wrapperClassName="w-full"
+              groupClassName="w-full grid grid-cols-2"
+              buttonClassName="justify-center"
+            />
+          </div>
+          {singleInspectorTab === "quick_edit" ? (
+            <QuickEditSidebar disabled={isRunning} />
+          ) : (
+            <WorkspaceConfigSidebarPanel
+              items={sidebarItems}
+              twoColumn={enableWideSidebarGrid}
+              autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
+            />
+          )}
+        </div>
+      ) : (
+        <WorkspaceConfigSidebarPanel
+          items={sidebarItems}
+          twoColumn={enableWideSidebarGrid}
+          autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
+        />
+      )}
 
       <SharedRenamePatternDialog
         isOpen={isRenameDialogOpen}
