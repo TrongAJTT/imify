@@ -1,5 +1,9 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { canSaveToDirectory, pickSaveDirectory } from "@imify/core/download-utils";
+import {
+  canSaveToDirectory,
+  getSaveDirectoryLabel,
+  pickSaveDirectory,
+} from "@imify/core/download-utils";
 import {
   WorkspaceConfigSidebarPanel,
   type WorkspaceConfigSidebarItem,
@@ -35,13 +39,6 @@ export interface BatchSetupSidebarPanelProps {
   onOpenSettings?: () => void;
   enableWideSidebarGrid?: boolean;
   autoWideSidebarGridMinWidthPx?: number | null;
-}
-
-function toShortFolderLabel(dirPath: string | null): string | null {
-  if (!dirPath) return null;
-  const normalized = dirPath.replace(/\\/g, "/").replace(/\/+$/, "");
-  const parts = normalized.split("/").filter(Boolean);
-  return parts[parts.length - 1] || normalized;
 }
 
 export function BatchSetupSidebarPanel({
@@ -452,7 +449,7 @@ export function BatchSetupSidebarPanel({
           onWatermarkingClick={() => setIsWatermarkDialogOpen(true)}
           showDirectToFolder={showDirectToFolder}
           directToFolderEnabled={batchDirectToFolder}
-          outputDirectoryLabel={toShortFolderLabel(batchOutputDir)}
+          outputDirectoryLabel={getSaveDirectoryLabel(batchOutputDir)}
           onDirectToFolderChange={(enabled) => {
             void handleDirectToFolderChange(enabled);
           }}

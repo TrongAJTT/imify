@@ -59,7 +59,7 @@ export const QueueItemCard = React.memo(function QueueItemCard({
       className="relative flex flex-col overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm"
     >
       <div className="relative aspect-square w-full overflow-hidden bg-slate-100 dark:bg-slate-900 flex items-center justify-center border-b border-slate-100 dark:border-slate-700/50">
-        {!isRunning && item.status === "queued" ? (
+        {!isRunning ? (
           <Button
             variant="secondary"
             size="icon"

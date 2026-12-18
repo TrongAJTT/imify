@@ -45,7 +45,7 @@ import { isCommonImageFile, sanitizeFile } from "../../shared/image-file-utils";
 import { HeroProgressCard } from "../../shared/hero-progress-card";
 
 export function BatchProcessorWorkspace() {
-  const { t } = useTranslation(["batch", "common"]);
+  const { t } = useTranslation(["processor", "common"]);
   const { config: batchConfig } = useProcessorContextConfig("batch");
   const {
     targetFormat,
@@ -163,6 +163,17 @@ export function BatchProcessorWorkspace() {
   useEffect(() => {
     setBatchIsRunning(isRunning);
   }, [isRunning, setBatchIsRunning]);
+  useEffect(
+    () => () => {
+      setBatchIsRunning(false);
+    },
+    [setBatchIsRunning],
+  );
+  useEffect(() => {
+    if (queue.length === 0 && summary) {
+      clearSummary();
+    }
+  }, [clearSummary, queue.length, summary]);
   useEffect(() => {
     if (!isPdfSplitOpen) return;
     const handlePointerDown = (event: PointerEvent) => {
@@ -181,7 +192,7 @@ export function BatchProcessorWorkspace() {
     void (async () => {
       const dimensions = await readImageDimensions(firstQueueItem.file);
       if (!dimensions || !active) return;
-      syncResizeToSource(dimensions.width, dimensions.height);
+      syncResizeToSource(dimensions.width, dimensions.height, "batch");
     })();
     return () => {
       active = false;
@@ -238,17 +249,16 @@ export function BatchProcessorWorkspace() {
         percent: file.size > MAX_FILE_SIZE_BYTES ? 100 : 0,
         message:
           file.size > MAX_FILE_SIZE_BYTES
-            ? `Skipped: file is larger than ${Math.round(MAX_FILE_SIZE_BYTES / 1024 / 1024)} MB limit`
+            ? t("batchSkippedFileTooLarge", {
+                maxMb: Math.round(MAX_FILE_SIZE_BYTES / 1024 / 1024),
+              })
             : undefined,
       }));
 
       if (!nextItems.length) return;
       setQueue((current) => [...current, ...nextItems]);
 
-      toast.success(
-        t("common:countFiles", { count: nextItems.length }) ||
-          `Imported ${nextItems.length} files`,
-      );
+      toast.success(t("batchImportedFiles", { count: nextItems.length }));
 
       void runWithConcurrency(nextItems, 4, async (item) => ({
         id: item.id,
@@ -285,13 +295,16 @@ export function BatchProcessorWorkspace() {
         await appendImageFiles(files);
       }
       if (files.length && !failures.length) {
-        toast.success(`Imported ${files.length} image URL(s).`);
+        toast.success(t("batchImportedUrls", { count: files.length }));
       } else if (files.length && failures.length) {
         toast.warning(
-          `Imported ${files.length} URL(s), ${failures.length} failed.`,
+          t("batchImportedUrlsPartial", {
+            count: files.length,
+            failed: failures.length,
+          }),
         );
       } else {
-        toast.error("No valid image URLs were imported.");
+        toast.error(t("batchNoValidUrls"));
       }
     } finally {
       closeImportProgress();
@@ -349,6 +362,17 @@ export function BatchProcessorWorkspace() {
     () => successfulItems.filter((item) => Boolean(item.outputBlob)),
     [successfulItems],
   );
+  const supportsPdfExport = useMemo(() => {
+    if (!successfulBlobOutputs.length) {
+      return false;
+    }
+    const pdfCompatibleExts = new Set(["jpg", "jpeg", "png", "webp", "bmp"]);
+    return successfulBlobOutputs.every((item) => {
+      const ext =
+        item.outputFileName?.split(".").pop()?.toLowerCase() ?? "";
+      return pdfCompatibleExts.has(ext);
+    });
+  }, [successfulBlobOutputs]);
   const savedToFolderCount = useMemo(
     () =>
       successfulItems.filter((item) => !item.outputBlob && Boolean(item.savedPath))
@@ -393,12 +417,16 @@ export function BatchProcessorWorkspace() {
           clearSummary();
         }}
         onRunAll={async (mode = "all") => {
-          const customInput = await promptRenameInput(fileNamePattern);
+          const customInput = await promptRenameInput(fileNamePattern, {
+            confirmLabel: t("startBatch"),
+          });
           if (customInput === null) return;
           void runBatch(mode, customInput);
         }}
         onRunFailed={async () => {
-          const customInput = await promptRenameInput(fileNamePattern);
+          const customInput = await promptRenameInput(fileNamePattern, {
+            confirmLabel: t("retryFailed"),
+          });
           if (customInput === null) return;
           void runBatch("failed", customInput);
         }}
@@ -410,18 +438,17 @@ export function BatchProcessorWorkspace() {
       />
       {cancelRequested ? (
         <BodyText className="mt-3 text-amber-700 dark:text-amber-400">
-          Cancel requested. Current in-flight items will finish before stopping.
+          {t("batchCancelRequested")}
         </BodyText>
       ) : null}
       {paused ? (
-        <BodyText className="mt-3 text-indigo-700 dark:text-indigo-400">
-          Batch is paused. Click Resume to continue.
+        <BodyText className="mt-3 text-sky-700 dark:text-sky-400">
+          {t("batchPausedNotice")}
         </BodyText>
       ) : null}
       {queueTooLarge ? (
         <BodyText className="mt-3 text-amber-700 dark:text-amber-400">
-          Warning: queue size is {toMb(totalQueueBytes)} MB. You may hit memory
-          pressure on AVIF/PDF.
+          {t("batchQueueTooLargeWarning", { sizeMb: toMb(totalQueueBytes) })}
         </BodyText>
       ) : null}
       {isRunning && executionProgress ? (
@@ -435,48 +462,55 @@ export function BatchProcessorWorkspace() {
             startedAt={executionProgress.startedAt}
             statusText={
               paused
-                ? "Batch paused"
+                ? t("batchPausedStatus")
                 : cancelRequested
-                  ? "Cancelling..."
+                  ? t("batchCancellingStatus")
                   : executionProgress.statusText
             }
             onCancel={requestCancel}
-            cancelLabel={cancelRequested ? "Cancelling..." : undefined}
+            cancelLabel={
+              cancelRequested ? t("batchCancellingStatus") : undefined
+            }
           />
         </div>
-      ) : summary && !isRunning && queue.length > 0 ? (
-        <BatchSummaryCard
-          activeExportAction={activeExportAction}
-          canSaveToFolder={canSaveToDirectory()}
-          formatBytes={formatBytes}
-          isExporting={isExporting}
-          isPdfSplitOpen={isPdfSplitOpen}
-          onDownloadAsZip={() => {
-            void downloadAsZip();
-          }}
-          onDownloadIndividualPdfs={() => {
-            void downloadIndividualPdfs();
-          }}
-          onDownloadIndividually={() => {
-            void downloadIndividually();
-          }}
-          onMergeIntoPdf={() => {
-            void mergeIntoPdf();
-          }}
-          onSaveToFolder={() => {
-            void saveToFolder();
-          }}
-          onTogglePdfSplit={() => setIsPdfSplitOpen((current) => !current)}
-          outputTotalAfterRun={outputTotalAfterRun}
-          pdfSplitRef={pdfSplitRef}
-          reductionPercent={reductionPercent}
-          savedToFolderCount={savedToFolderCount}
-          sourceTotalAfterRun={sourceTotalAfterRun}
-          successfulCount={successfulBlobOutputs.length}
-          summary={summary}
-          targetFormat={effectiveConfig?.format || "jpg"}
-        />
-      ) : !isRunning ? (
+      ) : null}
+      {summary && !isRunning && queue.length > 0 ? (
+        <div className="mb-4">
+          <BatchSummaryCard
+            activeExportAction={activeExportAction}
+            canSaveToFolder={canSaveToDirectory()}
+            supportsPdfExport={supportsPdfExport}
+            formatBytes={formatBytes}
+            isExporting={isExporting}
+            isPdfSplitOpen={isPdfSplitOpen}
+            onDownloadAsZip={() => {
+              void downloadAsZip();
+            }}
+            onDownloadIndividualPdfs={() => {
+              void downloadIndividualPdfs();
+            }}
+            onDownloadIndividually={() => {
+              void downloadIndividually();
+            }}
+            onMergeIntoPdf={() => {
+              void mergeIntoPdf();
+            }}
+            onSaveToFolder={() => {
+              void saveToFolder();
+            }}
+            onTogglePdfSplit={() => setIsPdfSplitOpen((current) => !current)}
+            outputTotalAfterRun={outputTotalAfterRun}
+            pdfSplitRef={pdfSplitRef}
+            reductionPercent={reductionPercent}
+            savedToFolderCount={savedToFolderCount}
+            sourceTotalAfterRun={sourceTotalAfterRun}
+            successfulCount={successfulBlobOutputs.length}
+            summary={summary}
+            targetFormat={effectiveConfig?.format || "jpg"}
+          />
+        </div>
+      ) : null}
+      {!isRunning ? (
         <BatchUploadDropzone
           onAppendFiles={appendFiles}
           onProcessUrls={importFromImageUrls}

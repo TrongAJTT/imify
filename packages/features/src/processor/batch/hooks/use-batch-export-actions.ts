@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "@imify/i18n";
 import { confirmBatchDownload, toast } from "@imify/stores";
 import {
   pickSaveDirectory,
@@ -21,12 +22,50 @@ const COMPRESSED_ZIP_FORMATS = new Set<ImageFormat>([
   "ico",
 ]);
 
+const COMPRESSED_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "webp",
+  "avif",
+  "jxl",
+  "png",
+  "ico",
+  "zip",
+]);
+
+const COMPRESSED_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "image/avif",
+  "image/jxl",
+  "image/png",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "application/zip",
+]);
+
 function getBatchZipTimestamp(): number {
   return Math.floor(Date.now() / 1000);
 }
 
 export function resolveBatchZipLevel(format: ImageFormat): StreamingZipLevel {
   return COMPRESSED_ZIP_FORMATS.has(format) ? 0 : 6;
+}
+
+export function resolveBatchZipLevelForEntries(
+  entries: Array<{ name: string; blob: Blob }>,
+  fallbackFormat: ImageFormat,
+): StreamingZipLevel {
+  if (!entries.length) {
+    return resolveBatchZipLevel(fallbackFormat);
+  }
+  const allAlreadyCompressed = entries.every((entry) => {
+    const ext = entry.name.split(".").pop()?.toLowerCase() ?? "";
+    const mime = entry.blob.type.toLowerCase();
+    return COMPRESSED_EXTENSIONS.has(ext) || COMPRESSED_MIMES.has(mime);
+  });
+  return allAlreadyCompressed ? 0 : 6;
 }
 
 export function useBatchExportActions({
@@ -38,6 +77,7 @@ export function useBatchExportActions({
   config: FormatConfig;
   onClosePdfSplit: () => void;
 }) {
+  const { t } = useTranslation("processor");
   const [isExporting, setIsExporting] = useState(false);
   const [activeExportAction, setActiveExportAction] =
     useState<BatchExportAction | null>(null);
@@ -84,7 +124,7 @@ export function useBatchExportActions({
       }
     } catch (error) {
       toast.error(
-        toUserFacingConversionError(error, "Unable to export individual files"),
+        toUserFacingConversionError(error, t("batchErrors.exportIndividual")),
       );
     } finally {
       setIsExporting(false);
@@ -113,10 +153,12 @@ export function useBatchExportActions({
           item.outputBlob as Blob,
         );
       });
-      toast.success(`Saved ${successful.length} files to folder`);
+      toast.success(
+        t("batchSavedToFolderToast", { count: successful.length }),
+      );
     } catch (error) {
       toast.error(
-        toUserFacingConversionError(error, "Unable to save files to folder"),
+        toUserFacingConversionError(error, t("batchErrors.saveToFolder")),
       );
     } finally {
       setIsExporting(false);
@@ -145,18 +187,21 @@ export function useBatchExportActions({
     setIsExporting(true);
     setActiveExportAction("zip");
     const exportFileName = `imify_batch_${getBatchZipTimestamp()}.zip`;
+    const entries = successful.map((item) => ({
+      name: item.outputFileName as string,
+      blob: item.outputBlob as Blob,
+    }));
     try {
       await runPackagerExport({
         exportFileName,
         mode: "zip",
-        zipLevel: resolveBatchZipLevel(config.format),
-        entries: successful.map((item) => ({
-          name: item.outputFileName as string,
-          blob: item.outputBlob as Blob,
-        })),
+        zipLevel: resolveBatchZipLevelForEntries(entries, config.format),
+        entries,
       });
     } catch (error) {
-      toast.error(toUserFacingConversionError(error, "Unable to export ZIP"));
+      toast.error(
+        toUserFacingConversionError(error, t("batchErrors.exportZip")),
+      );
     } finally {
       setIsExporting(false);
       setActiveExportAction(null);
@@ -182,7 +227,9 @@ export function useBatchExportActions({
         })),
       });
     } catch (error) {
-      toast.error(toUserFacingConversionError(error, "Unable to merge PDF"));
+      toast.error(
+        toUserFacingConversionError(error, t("batchErrors.mergePdf")),
+      );
     } finally {
       setIsExporting(false);
       setActiveExportAction(null);
@@ -208,7 +255,7 @@ export function useBatchExportActions({
       });
     } catch (error) {
       toast.error(
-        toUserFacingConversionError(error, "Unable to export individual PDFs"),
+        toUserFacingConversionError(error, t("batchErrors.exportIndividualPdfs")),
       );
     } finally {
       setIsExporting(false);

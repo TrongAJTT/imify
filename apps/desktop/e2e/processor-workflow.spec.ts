@@ -402,4 +402,77 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     const zipBytes = Buffer.from(savedZip.dataBase64, "base64");
     expect(zipBytes.subarray(0, 2).toString("ascii")).toBe("PK");
   });
+
+  test("RenameInputDialog supports live preview, Cancel/Esc abort, and confirms [Input] filenames", async ({
+    page,
+  }) => {
+    const recorder = await installWailsMock(page);
+    await page.goto("/");
+    await openSingleProcessor(page);
+
+    // Open File Renaming dialog from sidebar and append [Input] tag
+    const fileRenamingRow = page
+      .locator("aside button", { hasText: /File Renaming|Đổi tên tệp/i })
+      .first();
+    await fileRenamingRow.click();
+
+    const patternDialog = page.locator("dialog[open]").last();
+    await expect(patternDialog).toBeVisible({ timeout: 5_000 });
+    await patternDialog.locator("button", { hasText: "[Input]" }).first().click();
+    await patternDialog
+      .locator("button", { hasText: /Apply pattern|Áp dụng cấu trúc/i })
+      .first()
+      .click();
+    await expect(patternDialog).toBeHidden();
+
+    // Attach image and trigger Download -> opens RenameInputDialog
+    const pngBuffer = createMinimalPng(16, 16);
+    await page.locator('main input[type="file"]').first().setInputFiles({
+      name: "banner.png",
+      mimeType: "image/png",
+      buffer: pngBuffer,
+    });
+
+    const downloadBtn = page
+      .locator("main button", { hasText: /Download|Tải xuống/i })
+      .first();
+    await expect(downloadBtn).toBeEnabled({ timeout: 15_000 });
+    await downloadBtn.click();
+
+    const renameModal = page.locator("dialog[open]").last();
+    await expect(renameModal).toBeVisible({ timeout: 5_000 });
+
+    const textInput = renameModal.locator("input").first();
+    await textInput.fill("campaign_2026");
+    await expect(renameModal).toContainText("campaign_2026");
+
+    // Cancel button aborts cleanly without saving
+    await renameModal
+      .locator("button", { hasText: /^Cancel$|^Hủy$/i })
+      .first()
+      .click();
+    await expect(renameModal).toBeHidden();
+    expect(recorder.saveCalls.length).toBe(0);
+
+    // Escape key also aborts cleanly without saving
+    await downloadBtn.click();
+    await expect(renameModal).toBeVisible({ timeout: 5_000 });
+    await page.keyboard.press("Escape");
+    await expect(renameModal).toBeHidden();
+    expect(recorder.saveCalls.length).toBe(0);
+
+    // Confirming saves file with custom input embedded
+    await downloadBtn.click();
+    await expect(renameModal).toBeVisible({ timeout: 5_000 });
+    await renameModal.locator("input").first().fill("holiday");
+    await renameModal
+      .locator("button", { hasText: /Download|Tải xuống|Confirm|Xác nhận/i })
+      .first()
+      .click();
+
+    await expect
+      .poll(() => recorder.saveCalls.length, { timeout: 10_000 })
+      .toBe(1);
+    expect(recorder.saveCalls[0].filename).toContain("holiday");
+  });
 });

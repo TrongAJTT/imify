@@ -20,7 +20,7 @@ export function BatchUploadDropzone({
   return (
     <EmptyDropCard
       icon={
-        <Upload size={32} className="text-indigo-500/80 dark:text-indigo-400" />
+        <Upload size={32} className="text-sky-500/80 dark:text-sky-400" />
       }
       title={t("batchDropzoneTitle")}
       subtitle={t("batchDropzoneSubtitle")}

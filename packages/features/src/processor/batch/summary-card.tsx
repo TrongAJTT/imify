@@ -1,6 +1,8 @@
 import React from "react";
 import type { RefObject } from "react";
 import {
+  AlertCircle,
+  AlertTriangle,
   Check,
   ChevronDown,
   Download,
@@ -18,6 +20,7 @@ interface BatchSummaryCardProps {
   successfulCount: number;
   savedToFolderCount?: number;
   canSaveToFolder?: boolean;
+  supportsPdfExport?: boolean;
   targetFormat: string;
   reductionPercent: number;
   sourceTotalAfterRun: number;
@@ -42,6 +45,7 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
     successfulCount,
     savedToFolderCount = 0,
     canSaveToFolder = false,
+    supportsPdfExport: supportsPdfExportProp,
     targetFormat,
     reductionPercent,
     sourceTotalAfterRun,
@@ -59,48 +63,99 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
     onDownloadIndividualPdfs,
   } = props;
 
-  const supportsPdfExport = ["jpg", "png", "webp", "bmp"].includes(
-    targetFormat.toLowerCase(),
-  );
+  const supportsPdfExport =
+    typeof supportsPdfExportProp === "boolean"
+      ? supportsPdfExportProp
+      : ["jpg", "png", "webp", "bmp"].includes(targetFormat.toLowerCase());
 
+  const isFailed = summary.success === 0 && summary.failed > 0;
+  const isCanceled = summary.canceled;
+  const hasPartialErrors = summary.success > 0 && summary.failed > 0;
   const isSaved = reductionPercent >= 0;
   const totalCompletedCount = successfulCount + savedToFolderCount;
 
+  const durationLabel = (summary.durationMs / 1000).toFixed(1);
+
+  const tone = isFailed
+    ? "rose"
+    : isCanceled || hasPartialErrors || !isSaved
+      ? "amber"
+      : "emerald";
+
+  const cardToneClasses =
+    tone === "rose"
+      ? "border-rose-200 dark:border-rose-800/50 bg-rose-50/50 dark:bg-rose-900/10"
+      : tone === "amber"
+        ? "border-amber-200 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-900/10"
+        : "border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-900/10";
+
+  const iconBgClass =
+    tone === "rose"
+      ? "bg-rose-500"
+      : tone === "amber"
+        ? "bg-amber-500"
+        : "bg-emerald-500";
+
+  const dividerClass =
+    tone === "rose"
+      ? "border-rose-200/80 dark:border-rose-800/60"
+      : tone === "amber"
+        ? "border-amber-200/80 dark:border-amber-800/60"
+        : "border-emerald-200/80 dark:border-emerald-800/60";
+
+  const statusTitle = isFailed
+    ? t("summaryCard.batchFailed")
+    : isCanceled
+      ? t("summaryCard.batchCanceled")
+      : hasPartialErrors
+        ? t("summaryCard.batchCompletedWithErrors")
+        : t("summaryCard.batchCompleted");
+
+  const statusSubtitle = isFailed
+    ? t("summaryCard.failedSummary", {
+        failed: summary.failed,
+        duration: durationLabel,
+      })
+    : isCanceled
+      ? t("summaryCard.canceledSummary", {
+          success: summary.success,
+          total: summary.total,
+          duration: durationLabel,
+        })
+      : hasPartialErrors
+        ? t("summaryCard.processedWithFailures", {
+            success: summary.success,
+            total: summary.total,
+            failed: summary.failed,
+            duration: durationLabel,
+          })
+        : t("summaryCard.processedStats", {
+            count: summary.success,
+            duration: durationLabel,
+          });
+
+  const StatusIcon = isFailed
+    ? AlertCircle
+    : isCanceled || hasPartialErrors
+      ? AlertTriangle
+      : Check;
+
   return (
     <div
-      className={`rounded-xl border p-5 shadow-sm transition-colors duration-200 ${
-        isSaved
-          ? "border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-900/10"
-          : "border-amber-200 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-900/10"
-      }`}
+      className={`rounded-xl border p-5 shadow-sm transition-colors duration-200 ${cardToneClasses}`}
     >
       <div className="flex items-center gap-3 mb-4">
-        <div
-          className={`p-2 text-white rounded-full shadow-sm ${
-            isSaved ? "bg-emerald-500" : "bg-amber-500"
-          }`}
-        >
-          <Check size={20} />
+        <div className={`p-2 text-white rounded-full shadow-sm ${iconBgClass}`}>
+          <StatusIcon size={20} />
         </div>
         <div>
-          <Heading className="text-lg leading-tight">{t("summaryCard.batchCompleted")}</Heading>
-          <MutedText className="mt-0.5">
-            {t("summaryCard.processedStats", {
-              count: summary.success,
-              duration: (summary.durationMs / 1000).toFixed(1),
-            })}
-          </MutedText>
+          <Heading className="text-lg leading-tight">{statusTitle}</Heading>
+          <MutedText className="mt-0.5">{statusSubtitle}</MutedText>
         </div>
       </div>
       {totalCompletedCount > 0 ? (
         <>
-          <div
-            className={`my-4 border-t ${
-              isSaved
-                ? "border-emerald-200/80 dark:border-emerald-800/60"
-                : "border-amber-200/80 dark:border-amber-800/60"
-            }`}
-          />
+          <div className={`my-4 border-t ${dividerClass}`} />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
@@ -201,14 +256,17 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
                           >
                             {activeExportAction === "individual_pdf"
                               ? t("summaryCard.preparingIndividualPdfs")
-                              : t("summaryCard.individualPdf", { count: successfulCount })}
+                              : t("summaryCard.individualPdf", {
+                                  count: successfulCount,
+                                })}
                           </Button>
                         </div>
                       ) : null}
                     </div>
                   ) : null}
                 </>
-              ) : savedToFolderCount > 0 ? (
+              ) : null}
+              {savedToFolderCount > 0 ? (
                 <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white/80 px-3 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-800/60 dark:bg-slate-900/60 dark:text-emerald-300">
                   <FolderOutput size={15} />
                   <span>

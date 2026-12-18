@@ -77,6 +77,7 @@ export interface FileSaveAdapter {
 }
 
 interface BrowserDirectoryHandle {
+  readonly name?: string
   getFileHandle: (
     name: string,
     options?: { create?: boolean }
@@ -89,6 +90,9 @@ interface BrowserDirectoryHandle {
 }
 
 const browserDirectoryHandles = new Map<string, BrowserDirectoryHandle>()
+const browserDirectoryNames = new Map<string, string>()
+const browserDirectoryLocks = new Map<string, Promise<void>>()
+const browserReservedFileNames = new Map<string, Set<string>>()
 let browserDirectoryCounter = 0
 
 function hasBrowserDirectoryPicker(): boolean {
@@ -97,6 +101,29 @@ function hasBrowserDirectoryPicker(): boolean {
     typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker ===
       "function"
   )
+}
+
+export function registerBrowserDirectoryHandleForTest(
+  handle: BrowserDirectoryHandle,
+  label?: string
+): string {
+  const key = `fsa_${++browserDirectoryCounter}`
+  browserDirectoryHandles.set(key, handle)
+  browserDirectoryNames.set(key, label ?? handle.name ?? "folder")
+  return key
+}
+
+export function getSaveDirectoryLabel(dirPath: string | null): string | null {
+  if (!dirPath) {
+    return null
+  }
+  const fsaLabel = browserDirectoryNames.get(dirPath)
+  if (fsaLabel) {
+    return fsaLabel
+  }
+  const normalized = dirPath.replace(/\\/g, "/").replace(/\/+$/, "")
+  const parts = normalized.split("/").filter(Boolean)
+  return parts[parts.length - 1] || normalized
 }
 
 export function canSaveToDirectory(): boolean {
@@ -129,6 +156,9 @@ export async function pickSaveDirectory(): Promise<string | null> {
     const handle = await picker({ mode: "readwrite" })
     const key = `fsa_${++browserDirectoryCounter}`
     browserDirectoryHandles.set(key, handle)
+    if (handle.name) {
+      browserDirectoryNames.set(key, handle.name)
+    }
     return key
   } catch (error) {
     if ((error as { name?: string })?.name === "AbortError") {
@@ -138,8 +168,32 @@ export async function pickSaveDirectory(): Promise<string | null> {
   }
 }
 
+async function withBrowserDirectoryLock<T>(
+  dirKey: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const previous = browserDirectoryLocks.get(dirKey) ?? Promise.resolve()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const queued = previous.then(() => gate)
+  browserDirectoryLocks.set(dirKey, queued)
+
+  await previous
+  try {
+    return await fn()
+  } finally {
+    release()
+    if (browserDirectoryLocks.get(dirKey) === queued) {
+      browserDirectoryLocks.delete(dirKey)
+    }
+  }
+}
+
 async function resolveUniqueBrowserFileName(
   handle: BrowserDirectoryHandle,
+  reservedNames: Set<string>,
   filename: string
 ): Promise<string> {
   const dot = filename.lastIndexOf(".")
@@ -148,13 +202,20 @@ async function resolveUniqueBrowserFileName(
 
   for (let suffix = 1; suffix < 1000; suffix += 1) {
     const candidate = suffix === 1 ? filename : `${stem}_${suffix}${ext}`
+    if (reservedNames.has(candidate)) {
+      continue
+    }
     try {
       await handle.getFileHandle(candidate, { create: false })
+      reservedNames.add(candidate)
     } catch {
+      reservedNames.add(candidate)
       return candidate
     }
   }
-  return `${stem}_${Date.now()}${ext}`
+  const fallback = `${stem}_${Date.now()}${ext}`
+  reservedNames.add(fallback)
+  return fallback
 }
 
 export async function saveBlobToDirectory(
@@ -172,8 +233,17 @@ export async function saveBlobToDirectory(
   }
 
   const safeName = filename.replace(/[\\/]+/g, "_") || "output.bin"
-  const uniqueName = await resolveUniqueBrowserFileName(handle, safeName)
-  const fileHandle = await handle.getFileHandle(uniqueName, { create: true })
+  const { uniqueName, fileHandle } = await withBrowserDirectoryLock(dirPath, async () => {
+    let reserved = browserReservedFileNames.get(dirPath)
+    if (!reserved) {
+      reserved = new Set<string>()
+      browserReservedFileNames.set(dirPath, reserved)
+    }
+    const resolvedName = await resolveUniqueBrowserFileName(handle, reserved, safeName)
+    const createdHandle = await handle.getFileHandle(resolvedName, { create: true })
+    return { uniqueName: resolvedName, fileHandle: createdHandle }
+  })
+
   const writable = await fileHandle.createWritable()
   try {
     await writable.write(blob)

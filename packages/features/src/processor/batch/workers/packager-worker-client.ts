@@ -315,7 +315,18 @@ export class PackagerWorkerClient {
 
     const worker = this.getOrCreateWorker();
     if (worker) {
-      return this.runWithWorker(worker, params);
+      try {
+        return await this.runWithWorker(worker, params);
+      } catch (error) {
+        if (
+          this.terminated ||
+          params.signal?.aborted ||
+          (error as { name?: string })?.name === "AbortError"
+        ) {
+          throw error;
+        }
+        return this.runFallback(params);
+      }
     }
 
     return this.runFallback(params);
