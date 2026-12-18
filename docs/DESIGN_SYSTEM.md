@@ -86,6 +86,9 @@ Never stack 8–12 open accordions in one long scrolling column:
 | Mode switcher / Inspector sub-tabs | `SegmentedControl` | Neutral container with `sky` active pill. |
 | Multi-option visual grid | `GridIconSelector` | Neutral cells with `sky` active border/tint. |
 | Single-select option list | `RadioCard` / `SelectChip` | Neutral default, `sky` when selected. |
+| Inline / form select dropdown | `Select` / `SelectInput` | Never write raw `<select>` tags. `Select` supports `size="xs" \| "sm" \| "default"` and `surface="default" \| "overlay"`; `SelectInput` adds a label + tooltip wrapper. |
+| Pure empty state | `EmptyStateCard` | Compact (`sm`) or standard (`md`) neutral empty state without drag-drop/URL handlers. |
+| File dropzone | `EmptyDropCard` | Dashed `rounded-xl` dropzone supporting click, drag-drop, clipboard paste, and URL import (`flex-1` compatible). |
 | Modal / Confirmation | `BaseDialog` / `ConfirmDialog` | `rounded-none` elevated surface. |
 | 3-column Studio shell | `StudioWorkspaceShell` | Shared edge-to-edge layout (`leftSidebar` + `<main>` + `<aside>` / mobile `BottomSheet`). |
 | Left navigation sidebar | `StudioNavigationSidebar` | Collapsible (`56px` / configurable width) monochrome tool navigation. |

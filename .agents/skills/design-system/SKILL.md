@@ -26,7 +26,9 @@ Before writing or editing any UI code in `packages/ui`, `packages/features`, `ap
 - **DON'T** nest bordered colored cards inside accordions. Use `SidebarCard` compact action rows for sub-dialog triggers.
 
 ### 3. Shared Primitives & Tokens First
-- **DO** import primitives from `@imify/ui` (`Button`, `AccordionCard`, `SidebarCard`, `SegmentedControl`, `SelectChip`, `RadioCard`, `CheckboxCard`, `BaseDialog`, `EmptyDropCard`).
+- **DO** import primitives from `@imify/ui` (`Button`, `Select`, `SelectInput`, `AccordionCard`, `SidebarCard`, `SegmentedControl`, `SelectChip`, `RadioCard`, `CheckboxCard`, `BaseDialog`, `EmptyStateCard`, `EmptyDropCard`).
+- **DO** use `Select` (for inline/toolbar/overlay dropdowns) or `SelectInput` (with field label/tooltip) instead of writing raw HTML `<select>` elements.
+- **DO** use `EmptyStateCard` for non-interactive empty states (empty filter/recent lists) and `EmptyDropCard` for interactive image dropzones.
 - **DO** follow the radius scale: `rounded-none` (all modal shells/`BaseDialog`), `rounded-md` (inputs/buttons/rows/nav), `rounded-lg` (popovers/segmented groups/cards), `rounded-xl` (dropzone).
 - **DO** ensure both **Light Mode** and **Dark Mode** (`dark:` classes) have clean contrast.
 - **DON'T** add per-app CSS resets or scrollbar rules in `apps/*`; shared base tokens and scrollbars live in `packages/ui/src/styles/base.css`.
