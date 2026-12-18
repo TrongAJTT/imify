@@ -5,12 +5,21 @@ export function setPreviewWorkerFactory(factory: WorkerFactory) {
   previewWorkerFactory = factory;
 }
 
-interface WorkerPreviewRequestMessage {
-  id: number
-  type: "preview"
-  sourceBlob: Blob
-  maxDimension: number
-}
+type WorkerPreviewRequestMessage =
+  | {
+      id: number
+      type: "preview"
+      sourceBlob: Blob
+      maxDimension: number
+    }
+  | {
+      id: number
+      type: "preview_imagedata"
+      width: number
+      height: number
+      buffer: ArrayBuffer
+      maxDimension: number
+    }
 
 interface WorkerPreviewSuccessMessage {
   id: number
@@ -22,6 +31,7 @@ interface WorkerPreviewSuccessMessage {
   height: number
   previewWidth: number
   previewHeight: number
+  wasDownscaled?: boolean
 }
 
 interface WorkerPreviewErrorMessage {
@@ -39,6 +49,7 @@ export interface WorkerImagePreviewResult {
   height: number
   previewWidth: number
   previewHeight: number
+  wasDownscaled: boolean
 }
 
 interface PendingPreviewTask {
@@ -66,6 +77,27 @@ class ImagePreviewWorkerClient {
       }
 
       worker.postMessage(message)
+    })
+  }
+
+  executeImageData(imageData: ImageData, maxDimension: number): Promise<WorkerImagePreviewResult> {
+    const worker = this.getWorker()
+    const taskId = this.nextTaskId++
+    const bufferCopy = imageData.data.slice().buffer
+
+    return new Promise<WorkerImagePreviewResult>((resolve, reject) => {
+      this.taskById.set(taskId, { resolve, reject })
+
+      const message: WorkerPreviewRequestMessage = {
+        id: taskId,
+        type: "preview_imagedata",
+        width: imageData.width,
+        height: imageData.height,
+        buffer: bufferCopy,
+        maxDimension
+      }
+
+      worker.postMessage(message, [bufferCopy])
     })
   }
 
@@ -113,7 +145,8 @@ class ImagePreviewWorkerClient {
         width: message.width,
         height: message.height,
         previewWidth: message.previewWidth,
-        previewHeight: message.previewHeight
+        previewHeight: message.previewHeight,
+        wasDownscaled: Boolean(message.wasDownscaled)
       })
     }
 
@@ -145,6 +178,14 @@ export function createImagePreviewInWorker(sourceBlob: Blob, maxDimension: numbe
   }
 
   return previewWorkerClient.execute(sourceBlob, maxDimension)
+}
+
+export function createImageDataPreviewInWorker(imageData: ImageData, maxDimension: number): Promise<WorkerImagePreviewResult> {
+  if (!isImagePreviewWorkerSupported()) {
+    return Promise.reject(new Error("Image preview worker is unavailable in this runtime"))
+  }
+
+  return previewWorkerClient.executeImageData(imageData, maxDimension)
 }
 
 export function terminateImagePreviewWorker(): void {

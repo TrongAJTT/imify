@@ -1,11 +1,20 @@
 import { decodeImageBitmapForEncoding } from "./color-managed-pipeline"
 
-interface PreviewRequestMessage {
-  id: number
-  type: "preview"
-  sourceBlob: Blob
-  maxDimension: number
-}
+type PreviewRequestMessage =
+  | {
+      id: number
+      type: "preview"
+      sourceBlob: Blob
+      maxDimension: number
+    }
+  | {
+      id: number
+      type: "preview_imagedata"
+      width: number
+      height: number
+      buffer: ArrayBuffer
+      maxDimension: number
+    }
 
 interface PreviewSuccessMessage {
   id: number
@@ -17,6 +26,7 @@ interface PreviewSuccessMessage {
   height: number
   previewWidth: number
   previewHeight: number
+  wasDownscaled: boolean
 }
 
 interface PreviewErrorMessage {
@@ -43,7 +53,7 @@ function clampPreviewDimension(value: number): number {
 self.onmessage = (event: MessageEvent<PreviewRequestMessage>) => {
   const message = event.data
 
-  if (!message || message.type !== "preview") {
+  if (!message || (message.type !== "preview" && message.type !== "preview_imagedata")) {
     return
   }
 
@@ -52,7 +62,13 @@ self.onmessage = (event: MessageEvent<PreviewRequestMessage>) => {
     let imageBitmap: ImageBitmap | null = null
 
     try {
-      imageBitmap = await decodeImageBitmapForEncoding(message.sourceBlob)
+      if (message.type === "preview_imagedata") {
+        const pixels = new Uint8ClampedArray(message.buffer)
+        const imageData = new ImageData(pixels, message.width, message.height)
+        imageBitmap = await createImageBitmap(imageData)
+      } else {
+        imageBitmap = await decodeImageBitmapForEncoding(message.sourceBlob)
+      }
 
       const width = Math.max(1, imageBitmap.width)
       const height = Math.max(1, imageBitmap.height)
@@ -61,6 +77,7 @@ self.onmessage = (event: MessageEvent<PreviewRequestMessage>) => {
 
       const previewWidth = Math.max(1, Math.round(width * scale))
       const previewHeight = Math.max(1, Math.round(height * scale))
+      const wasDownscaled = previewWidth < width || previewHeight < height
 
       const canvas = new OffscreenCanvas(previewWidth, previewHeight)
       const ctx = canvas.getContext("2d", { alpha: true })
@@ -74,16 +91,8 @@ self.onmessage = (event: MessageEvent<PreviewRequestMessage>) => {
       ctx.clearRect(0, 0, previewWidth, previewHeight)
       ctx.drawImage(imageBitmap, 0, 0, previewWidth, previewHeight)
 
-      let previewBlob: Blob
-      try {
-        previewBlob = await canvas.convertToBlob({
-          type: "image/webp",
-          quality: 0.86
-        })
-      } catch {
-        previewBlob = await canvas.convertToBlob({ type: "image/png" })
-      }
-
+      // Always encode lossless PNG for comparison previews so pixel inspection stays faithful.
+      const previewBlob = await canvas.convertToBlob({ type: "image/png" })
       const outputBuffer = await previewBlob.arrayBuffer()
 
       workerPostMessage.postMessage(
@@ -96,7 +105,8 @@ self.onmessage = (event: MessageEvent<PreviewRequestMessage>) => {
           width,
           height,
           previewWidth,
-          previewHeight
+          previewHeight,
+          wasDownscaled
         },
         [outputBuffer]
       )
