@@ -22,6 +22,7 @@ interface ViewerShellProps {
   onZoomChange: (zoom: number) => void;
   onPanChange: (x: number, y: number) => void;
   className?: string;
+  fillContainer?: boolean;
 }
 
 const MIN_ZOOM = 10;
@@ -38,6 +39,7 @@ export function ViewerShell({
   onZoomChange,
   onPanChange,
   className = "",
+  fillContainer = true,
 }: ViewerShellProps) {
   const { t } = useTranslation("diffchecker");
   const ref = useRef<HTMLDivElement>(null);
@@ -104,11 +106,13 @@ export function ViewerShell({
   return (
     <div
       ref={ref}
-      className={`relative overflow-hidden rounded-lg border border-slate-200 select-none touch-none [--ck-a:#e2e8f0] [--ck-b:#f8fafc] dark:border-slate-700 dark:[--ck-a:#334155] dark:[--ck-b:#1e293b] ${isPanning ? "cursor-grabbing" : "cursor-grab"} ${className}`}
+      className={`relative overflow-hidden rounded-lg border border-slate-200 select-none touch-none [--ck-a:#e2e8f0] [--ck-b:#f8fafc] dark:border-slate-700 dark:[--ck-a:#334155] dark:[--ck-b:#1e293b] ${fillContainer ? "flex-1 h-full min-h-0 w-full" : ""} ${isPanning ? "cursor-grabbing" : "cursor-grab"} ${className}`}
       style={{
         height: isFullscreen
           ? "100dvh"
-          : `${Math.max(120, Math.round(containerHeight))}px`,
+          : fillContainer
+            ? undefined
+            : `${Math.max(120, Math.round(containerHeight))}px`,
         backgroundImage:
           "repeating-conic-gradient(var(--ck-a) 0% 25%, var(--ck-b) 0% 50%)",
         backgroundSize: "16px 16px",
@@ -154,15 +158,17 @@ export function ViewerShell({
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
       />
-      <div
-        onPointerDown={handleResizeStart}
-        className={`absolute bottom-0 left-0 right-0 h-1 bg-slate-300 transition-colors z-20 hover:bg-sky-400 dark:bg-slate-600 dark:hover:bg-sky-500 ${isResizing ? "bg-sky-400 dark:bg-sky-500" : ""} ${isFullscreen ? "hidden" : ""}`}
-        style={{ cursor: "ns-resize", touchAction: "none" }}
-      >
+      {!fillContainer && (
         <div
-          className={`absolute inset-x-0 bottom-0 h-1 transition-colors ${isResizing ? "bg-sky-400 dark:bg-sky-500" : ""}`}
-        />
-      </div>
+          onPointerDown={handleResizeStart}
+          className={`absolute bottom-0 left-0 right-0 h-1 bg-slate-300 transition-colors z-20 hover:bg-sky-400 dark:bg-slate-600 dark:hover:bg-sky-500 ${isResizing ? "bg-sky-400 dark:bg-sky-500" : ""} ${isFullscreen ? "hidden" : ""}`}
+          style={{ cursor: "ns-resize", touchAction: "none" }}
+        >
+          <div
+            className={`absolute inset-x-0 bottom-0 h-1 transition-colors ${isResizing ? "bg-sky-400 dark:bg-sky-500" : ""}`}
+          />
+        </div>
+      )}
     </div>
   );
 }

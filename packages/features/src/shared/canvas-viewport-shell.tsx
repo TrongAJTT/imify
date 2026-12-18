@@ -20,8 +20,9 @@ export interface CanvasViewportShellProps {
   panY: number;
   onZoomChange: (zoom: number) => void;
   onPanChange: (x: number, y: number) => void;
-  containerHeight: number;
+  containerHeight?: number;
   onHeightChange?: (height: number) => void;
+  fillContainer?: boolean;
   minHeight?: number;
   interactionMode?: PreviewInteractionMode;
   minZoom?: number;
@@ -47,8 +48,9 @@ export function CanvasViewportShell({
   panY,
   onZoomChange,
   onPanChange,
-  containerHeight,
+  containerHeight = 480,
   onHeightChange,
+  fillContainer = true,
   minHeight = 200,
   interactionMode = "zoom",
   minZoom = 10,
@@ -141,9 +143,13 @@ export function CanvasViewportShell({
           ).current = node;
         }
       }}
-      className={`relative rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-100/50 dark:bg-slate-800/30 p-2 overflow-hidden select-none touch-none ${cursorClass} ${className}`}
+      className={`relative rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-100/50 dark:bg-slate-800/30 p-2 overflow-hidden select-none touch-none ${fillContainer ? "flex-1 h-full min-h-0 w-full" : ""} ${cursorClass} ${className}`}
       style={{
-        height: isFullscreen ? "100vh" : `${containerHeight}px`,
+        height: isFullscreen
+          ? "100vh"
+          : fillContainer
+            ? undefined
+            : `${containerHeight}px`,
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -155,6 +161,7 @@ export function CanvasViewportShell({
       >
         {applyTransformToChildren ? (
           <div
+            className="flex h-full w-full min-h-0 min-w-0 items-center justify-center"
             style={{
               transform: `translate(${panX}px, ${panY}px) scale(${zoom / 100})`,
               transformOrigin: "center center",
@@ -194,7 +201,7 @@ export function CanvasViewportShell({
       </div>
 
       {/* Resize Bottom Handle */}
-      {enableResizer && !isFullscreen && onHeightChange && (
+      {!fillContainer && enableResizer && !isFullscreen && onHeightChange && (
         <div
           onPointerDown={handleResizeStart}
           className={`absolute bottom-0 left-0 right-0 h-1 bg-slate-300 dark:bg-slate-600 hover:bg-sky-400 dark:hover:bg-sky-500 transition-colors z-20 pointer-events-auto ${

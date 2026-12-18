@@ -42,7 +42,7 @@ export function StudioWorkspaceShell({
           {subHeader ?? null}
 
           <main
-            className={`flex-1 overflow-y-auto bg-white dark:bg-slate-950 p-2 md:p-6 ${
+            className={`flex-1 flex flex-col min-h-0 overflow-y-auto bg-white dark:bg-slate-950 p-2 md:p-6 ${
               showMobileRightSidebar ? "pb-14" : ""
             } ${mainClassName}`}
           >
