@@ -23,11 +23,11 @@ const WEBP_EFFORT_PROFILES: Record<number, WebpEffortProfile> = {
   1: { method: 0, pass: 1, autofilter: 0, preprocessing: 0 },
   2: { method: 1, pass: 1, autofilter: 0, preprocessing: 0 },
   3: { method: 2, pass: 1, autofilter: 0, preprocessing: 0 },
-  4: { method: 3, pass: 1, autofilter: 1, preprocessing: 0 },
-  5: { method: 4, pass: 2, autofilter: 1, preprocessing: 0 },
-  6: { method: 5, pass: 3, autofilter: 1, preprocessing: 0 },
-  7: { method: 5, pass: 4, autofilter: 1, preprocessing: 0 },
-  8: { method: 6, pass: 5, autofilter: 1, preprocessing: 0 },
+  4: { method: 3, pass: 1, autofilter: 0, preprocessing: 0 },
+  5: { method: 4, pass: 1, autofilter: 0, preprocessing: 0 },
+  6: { method: 5, pass: 2, autofilter: 1, preprocessing: 0 },
+  7: { method: 5, pass: 3, autofilter: 1, preprocessing: 0 },
+  8: { method: 6, pass: 4, autofilter: 1, preprocessing: 0 },
   9: { method: 6, pass: 6, autofilter: 1, preprocessing: 2 }
 }
 
@@ -92,11 +92,32 @@ function isImageDataFullyOpaque(imageData: ImageData): boolean {
 }
 
 /**
- * WebP encoding defaults to libwebp WASM (SIMD when supported) across all platforms
- * so output compression ratio is deterministic and significantly tighter than browser canvas.toBlob().
+ * Hybrid WebP routing:
+ * - Default lossy export (effort === 5, no advanced flags) uses fast native OffscreenCanvas/canvas.toBlob
+ *   which runs native C++ libwebp ~3x faster on high-res (12MP+) images with virtually identical size.
+ * - Advanced options (lossless, nearLossless, sharpYuv, preserveExactAlpha, or custom effort != 5)
+ *   route through libwebp WASM SIMD in a background worker.
  */
 export function shouldUseWebpWasm(options?: WebpEncodeOptions): boolean {
-  return !options?.preferCanvas
+  if (options?.preferCanvas) {
+    return false
+  }
+
+  const webp = options?.webp
+  if (!webp) {
+    return false
+  }
+
+  const effort = clampWebpEffort(webp.effort)
+  const nearLossless = clampNearLossless(webp.nearLossless)
+
+  return Boolean(
+    webp.lossless ||
+      effort !== 5 ||
+      webp.sharpYuv ||
+      webp.preserveExactAlpha ||
+      (webp.lossless && nearLossless !== 100)
+  )
 }
 
 export function buildWebpEncodeOptions(

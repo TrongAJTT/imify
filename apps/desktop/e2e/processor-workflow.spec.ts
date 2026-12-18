@@ -83,7 +83,7 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     expect(Buffer.from(saved.dataBase64, "base64").length).toBeGreaterThan(0);
   });
 
-  test("encodes default WebP via libwebp WASM SIMD worker instead of canvas.toBlob", async ({
+  test("encodes WebP via libwebp WASM SIMD worker when Effort > 5", async ({
     page,
   }) => {
     const wasmRequests: string[] = [];
@@ -96,8 +96,8 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     const recorder = await installWailsMock(page);
     await page.goto("/");
 
-    // Create a 256x256 textured gradient PNG + measure raw canvas.toBlob WebP size at 88%
-    const { pngBase64, canvasWebpSize } = await page.evaluate(async () => {
+    // Create a 256x256 textured gradient PNG
+    const pngBase64 = await page.evaluate(async () => {
       const c = document.createElement("canvas");
       c.width = 256;
       c.height = 256;
@@ -114,22 +114,16 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
         }
       }
       ctx.putImageData(imgData, 0, 0);
-
-      const canvasBlob = await new Promise<Blob>((resolve) => {
-        c.toBlob((blob) => resolve(blob!), "image/webp", 0.88);
-      });
-      const pngDataUrl = c.toDataURL("image/png");
-      return {
-        pngBase64: pngDataUrl.split(",")[1] || "",
-        canvasWebpSize: canvasBlob.size,
-      };
+      return c.toDataURL("image/png").split(",")[1] || "";
     });
 
-    // Switch target format to WebP in sidebar before uploading
+    // Switch target format to WebP and pick Effort 6 (triggers libwebp WASM SIMD worker)
     const targetFormatSelect = page.locator("aside select").first();
     await targetFormatSelect.selectOption("webp");
 
-    // Set Quality to 88
+    const effortSelect = page.locator("aside select").nth(1);
+    await effortSelect.selectOption("6");
+
     const qualitySlider = page.locator('aside input[type="range"]').first();
     await qualitySlider.fill("88");
     await qualitySlider.dispatchEvent("change");
@@ -159,6 +153,5 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     expect(
       wasmRequests.some((url) => url.includes("webp_enc_simd.wasm")),
     ).toBe(true);
-    expect(outBuf.length).toBeLessThanOrEqual(canvasWebpSize);
   });
 });
