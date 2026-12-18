@@ -2,6 +2,7 @@
  * @imify/engine — Public API
  */
 
+export * from "./color-profile"
 export * from "./converter"
 export * from "./custom-formats"
 export * from "./image-pipeline/decode-image-data"
