@@ -1,4 +1,4 @@
-# Feature Platform Matrix (Web vs Extension)
+# Feature Platform Matrix (Web · Extension · Desktop)
 
 This document lists major product features and where they are available:
 
@@ -106,15 +106,14 @@ flowchart TD
 
 Core features only available in web app runtime:
 
-- Marketing/landing website (`/`)
 - Extension gateway page (`/extension`)
 - Next.js route metadata / sitemap / robots integration
 - Web-first route flows and page SEO behavior
-- Progressive Web App (PWA) with full offline support
+- Progressive Web App (PWA) with full offline support (`/` opens directly into `StudioHomeDashboard`)
 
 ```mermaid
 flowchart TD
-  W[Web] --> W1[Landing Page]
+  W[Web] --> W1[Studio Home PWA Entry]
   W --> W2[Extension Gateway Page]
   W --> W3[SEO Metadata Routing]
   W --> W4[Sitemap and Robots]
@@ -127,7 +126,8 @@ flowchart TD
 
 | Feature                   | Web | Extension         | Desktop | Notes                                                                  |
 | ------------------------- | --- | ----------------- | ------- | ---------------------------------------------------------------------- |
-| Single Processor          | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Studio Home Dashboard     | Yes | No                | Yes     | Shared `StudioHomeDashboard` (Quick Drop, Recent Tools/Presets, Spotlight) |
+| Single Processor          | Yes | Yes               | Yes     | Shared workflow + Quick Edit Studio (Quick Resize, Crop, Paint, Blur)  |
 | Batch Processor           | Yes | Yes               | Yes     | Shared workflow                                                        |
 | Image Splitter            | Yes | Yes               | Yes     | Shared workflow                                                        |
 | Image Splicing            | Yes | Yes               | Yes     | Shared workflow                                                        |
@@ -135,7 +135,7 @@ flowchart TD
 | Collage Maker             | Yes | No                | Yes     | Shared `CollageMakerWorkspace`                                         |
 | Pattern Generator         | Yes | Yes               | Yes     | Shared workflow                                                        |
 | Difference Checker        | Yes | Yes               | Yes     | Shared workflow                                                        |
-| Image Inspector           | Yes | Yes               | Yes     | Shared workflow                                                        |
+| Image Inspector           | Yes | Yes               | Yes     | EXIF, ICC v2/v4 Profile extraction/export, Lightbox 1px Eyedropper     |
 | PDF Studio                | Yes | No                | Yes     | Shared `SharedPdfStudioPage`                                           |
 | Background Remover        | Yes | Yes               | Yes     | AI models via transformers.js                                          |
 | Upscaler                  | Yes | No                | Yes     | AI models via transformers.js                                          |
@@ -144,7 +144,7 @@ flowchart TD
 | SEO Audit runtime scanner | No  | Yes (Chrome/Edge) | No      | Needs browser page/content-script context                              |
 | Popup app                 | No  | Yes (Chrome/Edge) | No      | Extension runtime only                                                 |
 | Sidepanel app             | No  | Yes (Chrome/Edge) | No      | Chrome/Edge (MV3). Firefox uses main workspace entry.                  |
-| Landing / marketing pages | Yes | No                | No      | Web site shell only                                                    |
+| Adaptive Native Engine    | No  | No                | Yes     | Rust `cdylib` + Go `purego` hybrid codec routing (`auto`/`native`/`wasm`) |
 | PWA / Offline Support     | Yes | Yes               | N/A     | Web uses Service Workers; Extension is naturally offline; Desktop is a native bundle. |
 
 ## How to Maintain This Matrix

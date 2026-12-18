@@ -99,8 +99,8 @@ All tool workspaces across **Desktop**, **Extension**, and **Web (tool routes)**
    - **Center (`<main>`)**: `bg-white` / `bg-slate-950`, scrollable workspace canvas (`flex-1 min-w-0 overflow-y-auto`).
    - **Right (`<aside>`)**: `slate-50` / `slate-900`, `border-l` hairline, width `min(widthPx, 40%)` (`BottomSheet` + `BottomSheetTriggerBar` on `< 800px`).
 2. **Web Hybrid Shell**:
-   - **Tool routes** (`/single-processor`, `/qr-generator`, ...): Full-viewport `h-dvh` Studio Shell on desktop (`>= 800px`) with `StudioNavigationSidebar` (no `All Tools` header dropdown) and a `28px` (`h-7`) bottom status bar; on `< 800px`, hides left sidebar and restores `All Tools` in `WebHeader`.
-   - **Monolithic / Landing routes** (`/`, `/extension`, `/recovery`, `/update`): Natural document scroll (`min-h-dvh`), floating header (`max-w-6xl`), `All Tools` dropdown, and full footer for SEO/legal links.
+   - **Studio routes** (`/`, `/single-processor`, `/qr-generator`, ...): Full-viewport `h-dvh` Studio Shell on desktop (`>= 800px`) with `StudioNavigationSidebar` (pinned `Home` top item, no `All Tools` header dropdown) and a `28px` (`h-7`) bottom status bar; on `< 800px`, hides left sidebar and restores `All Tools` in `WebHeader`. `/` renders `StudioHomeDashboard` inside the Studio Shell (with version/engine badges and tool search injected into the appbar).
+   - **Monolithic Web routes** (`/extension`, `/recovery`, `/update`): Natural document scroll (`min-h-dvh`), floating header (`max-w-6xl`), `All Tools` dropdown, and full footer for SEO/legal links.
 
 ---
 

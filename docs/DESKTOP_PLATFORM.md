@@ -6,20 +6,22 @@
 
 ## 🏛️ Architecture Overview
 
-The desktop app wraps the shared `@imify/features` workspace shell inside a lightweight Go + native WebView shell:
+The desktop app wraps the shared `@imify/features` workspace shell inside a lightweight Go + native WebView shell, paired with an optional **Adaptive Native Codec Engine**:
 - **Linux**: GTK4 + WebKitGTK 6.0 wrapper packaged as a standalone binary or **AppImage**.
 - **Windows**: Microsoft Edge WebView2 wrapper compiled with `CGO_ENABLED=0` as a **True Portable Executable / ZIP**.
+- **Adaptive Native Engine**: `native/imify-codec-native` (Rust `cdylib`) loaded dynamically via Go `purego` (`native_codec_*.go` + authenticated local loopback server `native_server.go`) and bridged to `@imify/engine/adaptive-router` (`apps/desktop/src/adapters/desktop-engine-adapter.ts`). Heavy raster exports (`>= 4 MP`, `effort > 5`, or batch jobs) route to native CPU threads while interactive live previews stay zero-IPC in WASM/Canvas.
+- **Unified Studio Entry**: Defaults to `StudioHomeDashboard` (`DEFAULT_TOOL = "home"`, configurable in Settings) and supports OS file drop (`imify:files-dropped`), native file save dialogs (`BridgeService.SaveFileBase64`), and `DevToolsDialog`.
 
 ```mermaid
 flowchart TD
-  APP["apps/desktop"] --> GO["Go Shell (main.go + bridge_service.go)"]
+  APP["apps/desktop"] --> GO["Go Shell (main.go + bridge_service.go + native_server.go)"]
   APP --> VITE["src/ (React Frontend Shell)"]
 
-  GO --> DIALOG["BridgeService.SaveFileBase64 (Native Save Dialog + Direct File Write)"]
-  GO --> OPENER["BridgeService.OpenExternalURL (System Default Browser)"]
+  GO --> DIALOG["BridgeService (Native Save Dialog, OS File Drop, External URL)"]
+  GO --> PUREGO["purego -> native/imify-codec-native (Rust cdylib)"]
 
-  VITE --> SHARED_FEATURES["@imify/features (All Tool Workspaces)"]
-  VITE --> SHARED_ENGINE["@imify/engine (WASM Codec Pipelines)"]
+  VITE --> SHARED_FEATURES["@imify/features (StudioHomeDashboard + All Tool Workspaces)"]
+  VITE --> SHARED_ENGINE["@imify/engine (Adaptive Router: Native + WASM)"]
   VITE --> SHARED_STORES["@imify/stores (Zustand State)"]
   VITE --> SHARED_UI["@imify/ui (Design System)"]
 ```
@@ -77,6 +79,9 @@ Configurations follow the standard XDG base directory specification (`~/.config/
 ```bash
 # Start desktop development with hot reload:
 pnpm dev:desktop
+
+# Run Go unit tests + Playwright E2E suite:
+pnpm test:desktop
 
 # Build native desktop binary for current OS:
 pnpm build:desktop

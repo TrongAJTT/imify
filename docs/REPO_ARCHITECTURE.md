@@ -1,12 +1,12 @@
-# Repository Architecture (Web + Extension)
+# Repository Architecture (Desktop · Web · Extension)
 
 This document gives a high-level architecture view of the repository, with three main application branches:
 
-- `apps/desktop` (Wails v3 native desktop app for Linux & Windows)
-- `apps/web` (Next.js web app)
-- `apps/extension` (Plasmo browser extension)
+- `apps/desktop` (Wails v3 native desktop app for Linux & Windows + Rust `cdylib` native codec bridge)
+- `apps/web` (Next.js App Router PWA static export)
+- `apps/extension` (Plasmo MV3 browser extension)
 
-and the shared workspace packages both branches consume.
+and the shared workspace packages all three platforms consume.
 
 ---
 
@@ -18,6 +18,7 @@ flowchart TD
 
   ROOT --> APPS[apps]
   ROOT --> PACKAGES[packages]
+  ROOT --> NATIVE[native]
   ROOT --> ASSETS[assets]
   ROOT --> SCRIPTS[scripts]
 
@@ -30,11 +31,14 @@ flowchart TD
   PACKAGES --> STORES[packages stores]
   PACKAGES --> ENGINE[packages engine]
   PACKAGES --> UI[packages ui]
+  PACKAGES --> I18N[packages i18n]
   PACKAGES --> CONFIG[packages config]
 
-  DESKTOP --> CORE & FEATURES & STORES & ENGINE & UI
-  WEB --> CORE & FEATURES & STORES & ENGINE & UI
-  EXT --> CORE & FEATURES & STORES & ENGINE & UI
+  NATIVE --> RUST_CODEC[native imify-codec-native]
+
+  DESKTOP --> CORE & FEATURES & STORES & ENGINE & UI & I18N & RUST_CODEC
+  WEB --> CORE & FEATURES & STORES & ENGINE & UI & I18N
+  EXT --> CORE & FEATURES & STORES & ENGINE & UI & I18N
 
   ASSETS --> DESKTOP & WEB & EXT
   SCRIPTS --> WEB
@@ -87,6 +91,17 @@ This gives:
   - stores
   - engine
   - UI components
+
+---
+
+### 3) Desktop Branch (`apps/desktop`)
+
+- Framework: **Wails v3** (Go shell + React/Vite frontend) + optional `native/imify-codec-native` (Rust `cdylib` loaded via Go `purego`).
+- Responsibility:
+  - Portable-first desktop shell (Linux AppImage / Windows Portable WebView2)
+  - Native file save/read dialogs, OS file-drop routing, and authenticated local loopback native codec server
+  - Adaptive engine adapter (`auto` / `native` / `wasm`) wired to `@imify/engine/adaptive-router`
+- Consumes the same shared modules (`StudioHomeDashboard`, tool workspaces, stores, UI primitives, i18n).
 
 ---
 
