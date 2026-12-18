@@ -25,6 +25,7 @@
     "./indexed-db": "./src/indexed-db.ts",
     "./jxl-options": "./src/jxl-options.ts",
     "./paper-constants": "./src/paper-constants.ts",
+    "./platform-capabilities": "./src/platform-capabilities.ts",
     "./resize-state": "./src/resize-state.ts",
     "./resize-resampling": "./src/resize-resampling.ts",
     "./storage-adapter": "./src/storage-adapter.ts",

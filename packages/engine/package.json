@@ -12,6 +12,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./*": "./src/*",
+    "./ai": "./src/ai/index.ts",
+    "./ai/*": "./src/ai/*.ts",
     "./converter": "./src/converter/index.ts",
     "./converter/*": "./src/converter/*.ts",
     "./custom-formats": "./src/custom-formats/index.ts",

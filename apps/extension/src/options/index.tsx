@@ -30,9 +30,8 @@ import {
   StudioWorkspaceShell,
 } from "@imify/features/workspace-shell"
 import { GlobalModalsHost } from "@imify/features/shared/global-modals-host"
-import { useDevModeEnabled } from "@imify/features"
 import type { DevModeSettingsAdapter } from "@imify/features/dev-mode/dev-mode-settings-adapter"
-import { getDevModeEnabled } from "@imify/features/dev-mode/dev-mode-store"
+import { getDevModeEnabled, useDevModeEnabled } from "@imify/features/dev-mode/dev-mode-store"
 import {
   ensureRuntimeLogCaptureInstalled,
   setRuntimeLogCaptureEnabled
@@ -59,12 +58,6 @@ import { ProcessorWorkspaceShell } from "@imify/features/processor/processor-wor
 import { EditorProvider } from "@imify/features/filling/editor-context"
 import { DiffcheckerTab } from "@/options/components/diffchecker"
 import { InspectorTab } from "@/options/components/inspector"
-import { 
-  SharedBackgroundRemoverPage,
-  BackgroundRemoverWorkspace, 
-  BackgroundRemoverDropZone,
-  BackgroundRemoverSidebarShell 
-} from "@imify/features/background-removal"
 import { DiffcheckerSidebarShell } from "@imify/features/diffchecker"
 import { InspectorSidebarShell } from "@imify/features/inspector"
 import {
@@ -599,36 +592,6 @@ export default function OptionsPage() {
         return (
           <InspectorTab onOpenSingleProcessor={() => void setActiveTab("single")} />
         )
-      case "background-remover":
-        return (
-          <ProcessorWorkspaceShell
-            context="single"
-            workspace={
-              <SharedBackgroundRemoverPage
-                renderWorkspace={(props) => (
-                  <>
-                    {!props.sourceFile ? (
-                      <BackgroundRemoverDropZone onLoadFile={(file) => void props.onLoadFile(file)} />
-                    ) : (
-                      props.sourceImageData ? (
-                        <BackgroundRemoverWorkspace
-                          sourceFile={props.sourceFile}
-                          sourceImageData={props.sourceImageData}
-                          resultImageData={props.resultImageData}
-                          isProcessing={props.isProcessing}
-                          progressPayload={props.progressPayload}
-                          onClear={props.onClear}
-                          onStartProcessing={props.onStartProcessing}
-                          modelId={props.modelId}
-                        />
-                      ) : null
-                    )}
-                  </>
-                )}
-              />
-            }
-          />
-        )
       case "qr-generator":
         return (
           <SharedQrGeneratorPage
@@ -659,7 +622,6 @@ export default function OptionsPage() {
     switch (activeTab) {
       case "qr-reader": return "Scan Results"
       case "qr-generator": return "QR Generator"
-      case "background-remover": return "Background Remover"
       case "single": return "Processor"
       case "batch": return "Batch Processor"
       default: return "Configuration"
@@ -847,9 +809,6 @@ export default function OptionsPage() {
 
                 {activeTab === "inspector" && (
                   <InspectorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
-                )}
-                {activeTab === "background-remover" && (
-                  <BackgroundRemoverSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />
                 )}
                 {activeTab === "qr-generator" && (
                   <QrGeneratorSidebarShell enableWideSidebarGrid={enableWideWorkspaceSidebarGrid} />

@@ -1,3 +1,7 @@
+import {
+  EXTENSION_CAPABILITIES,
+  registerPlatformCapabilities
+} from "@imify/core/platform-capabilities"
 import { registerStorageAdapter } from "@imify/core/storage-adapter"
 import {
   FEATURE_MEDIA_ASSET_PATHS,
@@ -55,10 +59,6 @@ import v2_2Md from "url:@assets/changelogs/v2-2.md"
 import v2_1Md from "url:@assets/changelogs/v2-1.md"
 import v1_5Md from "url:@assets/changelogs/v1-5.md"
 import v1_0Md from "url:@assets/changelogs/v1-0.md"
-import onnxWasm from "url:@assets/onnx-engines/ort-wasm-simd-threaded.wasm"
-import onnxMjs from "url:@assets/onnx-engines/ort-wasm-simd-threaded.mjs"
-import onnxWasmAsyncify from "url:@assets/onnx-engines/ort-wasm-simd-threaded.asyncify.wasm"
-import onnxMjsAsyncify from "url:@assets/onnx-engines/ort-wasm-simd-threaded.asyncify.mjs"
 
 let adaptersBootstrapped = false
 const extensionMediaAssetMap: Record<string, string> = {
@@ -99,11 +99,7 @@ const extensionMediaAssetMap: Record<string, string> = {
   [FEATURE_MEDIA_ASSET_PATHS.common.v2_2]: v2_2Md,
   [FEATURE_MEDIA_ASSET_PATHS.common.v2_1]: v2_1Md,
   [FEATURE_MEDIA_ASSET_PATHS.common.v1_5]: v1_5Md,
-  [FEATURE_MEDIA_ASSET_PATHS.common.v1_0]: v1_0Md,
-  [FEATURE_MEDIA_ASSET_PATHS.ai.onnxWasm]: onnxWasm,
-  [FEATURE_MEDIA_ASSET_PATHS.ai.onnxMjs]: onnxMjs,
-  [FEATURE_MEDIA_ASSET_PATHS.ai.onnxWasmAsyncify]: onnxWasmAsyncify,
-  [FEATURE_MEDIA_ASSET_PATHS.ai.onnxMjsAsyncify]: onnxMjsAsyncify
+  [FEATURE_MEDIA_ASSET_PATHS.common.v1_0]: v1_0Md
 }
 
 const extensionWasmFactoryMap: Record<string, unknown> = {
@@ -126,6 +122,7 @@ export function bootstrapExtensionAdapters(): void {
     return
   }
 
+  registerPlatformCapabilities(EXTENSION_CAPABILITIES)
   registerStorageAdapter(plasmoStorageAdapter)
   registerFeatureMediaRuntimeAdapter({
     resolveAssetUrl: (url) => {

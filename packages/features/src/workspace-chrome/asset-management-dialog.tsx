@@ -18,7 +18,7 @@ import { AssetFontsTab } from "@imify/features/workspace-chrome/asset-tabs/asset
 import { AssetCollagePresetsTab } from "./asset-tabs/asset-collage-presets-tab";
 import { useWatermarkStore } from "@imify/stores/stores/watermark-store";
 import { useFontStore } from "@imify/stores/stores/font-store";
-import { formatFileSize } from "@imify/core";
+import { formatFileSize, getPlatformCapabilities } from "@imify/core";
 
 interface AssetManagementDialogProps {
   isOpen: boolean;
@@ -103,7 +103,10 @@ export function AssetManagementDialog({
   const [isMobile, setIsMobile] = useState(false);
 
   const tabs = React.useMemo(() => {
-    return ASSET_TABS_RAW.map((tab) => ({
+    const supportsLocalAi = getPlatformCapabilities().supportsLocalAi;
+    return ASSET_TABS_RAW.filter(
+      (tab) => tab.id !== "ai-models" || supportsLocalAi,
+    ).map((tab) => ({
       ...tab,
       label: t(tab.labelKey),
       description: t(tab.descKey),

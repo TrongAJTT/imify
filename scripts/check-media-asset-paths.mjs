@@ -60,6 +60,10 @@ async function main() {
   }
 
   for (const token of featureAssetTokens) {
+    // AI ONNX runtime engines are intentionally excluded from the lean MV3 Extension shell.
+    if (token.startsWith("FEATURE_MEDIA_ASSET_PATHS.ai.")) {
+      continue
+    }
     if (!bootstrapSource.includes(token)) {
       failures.push(`Extension runtime map is missing token: ${token}`)
     }

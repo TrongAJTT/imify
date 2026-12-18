@@ -1,5 +1,5 @@
 import React from "react";
-import { APP_ROUTES } from "@imify/core";
+import { APP_ROUTES, isToolEnabledOnPlatform } from "@imify/core";
 import {
   ArrowLeftRight,
   FileOutput,
@@ -214,9 +214,8 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     href: APP_ROUTES.BACKGROUND_REMOVER,
     categoryId: "image-processing",
     iconColorClassName: "text-pink-500",
-    extTabId: "background-remover",
     showOnWebToolsMenu: true,
-    showOnExtSidebar: true,
+    showOnExtSidebar: false,
     showOnDesktopSidebar: true,
   },
   {
@@ -225,9 +224,8 @@ export const WORKSPACE_TOOLS: WorkspaceToolDefinition[] = [
     href: APP_ROUTES.UPSCALER,
     categoryId: "image-processing",
     iconColorClassName: "text-indigo-500",
-    extTabId: "upscaler",
     showOnWebToolsMenu: true,
-    showOnExtSidebar: true,
+    showOnExtSidebar: false,
     showOnDesktopSidebar: true,
   },
   {
@@ -431,7 +429,8 @@ export function getExtensionSidebarToolGroups(lng?: string): Array<{
         (tool) =>
           tool.categoryId === category.id &&
           tool.showOnExtSidebar &&
-          tool.extTabId,
+          tool.extTabId &&
+          isToolEnabledOnPlatform(tool.id),
       ).map((tool) => {
         const toolLabelKey = getToolIdKey(tool.id);
         const label = i18n.isInitialized
@@ -470,7 +469,10 @@ export function getDesktopSidebarToolGroups(lng?: string): Array<{
     return {
       title,
       items: WORKSPACE_TOOLS.filter(
-        (tool) => tool.categoryId === category.id && tool.showOnDesktopSidebar,
+        (tool) =>
+          tool.categoryId === category.id &&
+          tool.showOnDesktopSidebar &&
+          isToolEnabledOnPlatform(tool.id),
       ).map((tool) => {
         const toolLabelKey = getToolIdKey(tool.id);
         const label = i18n.isInitialized

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  WEB_CAPABILITIES,
+  registerPlatformCapabilities,
+} from "@imify/core/platform-capabilities";
 import { registerStorageAdapter } from "@imify/core/storage-adapter";
 import { registerEngineRuntimeAdapter } from "@imify/engine/converter/runtime-adapter";
 import { setPreviewWorkerFactory } from "@imify/engine/converter/preview-worker-client";
@@ -36,6 +40,7 @@ function ensureWebAdaptersRegistered(): void {
   }
 
   try {
+    registerPlatformCapabilities(WEB_CAPABILITIES);
     registerStorageAdapter(localStorageAdapter);
     registerEngineRuntimeAdapter({
       resolveWasmUrl: (fileName) =>
