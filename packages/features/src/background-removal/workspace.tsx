@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import type { PreviewSource } from "@imify/engine/preview";
 import { Button } from "@imify/ui";
 import { useBackgroundRemoverStore, promptRenameInput, toast } from "@imify/stores";
 import { BACKGROUND_REMOVAL_MODELS } from "./models";
@@ -69,7 +70,26 @@ export function BackgroundRemoverWorkspace({
 
   // Cleanup blob URL when component unmounts or sourceFile changes
   useEffect(() => {
-    return () => {
+    const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
+  return () => {
       if (sourceFileUrl) URL.revokeObjectURL(sourceFileUrl);
     };
   }, [sourceFileUrl]);
@@ -139,7 +159,26 @@ export function BackgroundRemoverWorkspace({
       setProcessTime((end - startTime) / 1000);
       setStartTime(null);
     }
-    return () => clearInterval(interval);
+    const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
+  return () => clearInterval(interval);
   }, [isProcessing]);
 
   // Background encoding to get file size and delta
@@ -225,7 +264,26 @@ export function BackgroundRemoverWorkspace({
       encodePreview();
     }, 500);
 
-    return () => {
+    const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
+  return () => {
       isAborted = true;
       clearTimeout(debounceTimer);
     };
@@ -382,6 +440,25 @@ export function BackgroundRemoverWorkspace({
     }
   };
 
+  const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
   return (
     <WorkspaceCanvasLayout
       className="gap-4"
@@ -497,8 +574,8 @@ export function BackgroundRemoverWorkspace({
             <PixelCompareWorkspace
               className="h-full w-full"
               mode={viewMode}
-              imageDataA={sourceImageData}
-              imageDataB={resultImageData}
+              sourceA={previewSourceA}
+              sourceB={previewSourceB}
               splitPosition={splitPosition}
               onSplitChange={setSplitPosition}
               zoom={zoom}

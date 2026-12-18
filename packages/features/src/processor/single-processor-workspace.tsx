@@ -18,10 +18,8 @@ import type { FormatConfig } from "@imify/core/types";
 import { convertImage } from "@imify/engine/converter";
 import { applyExifPolicy } from "@imify/engine/converter/exif";
 import { fetchRemoteImageAsFile } from "@imify/engine/converter/remote-image-import";
-import {
-  decodeBlobToImageData,
-  decodeFileToImageData,
-} from "@imify/engine/image-pipeline/decode-image-data";
+import type { PreviewSource } from "@imify/engine/preview";
+import { decodeFileToImageData } from "@imify/engine/image-pipeline/decode-image-data";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { useWatermarkStore } from "@imify/stores/stores/watermark-store";
 import { useTranslation } from "@imify/i18n";
@@ -58,7 +56,6 @@ import {
 import { applyQuickEditsToImageBlob } from "./quick-edit/render-quick-edits";
 
 const PREVIEW_DEBOUNCE_MS = 420;
-const PREVIEW_MAX_DIMENSION = 3072;
 const IMPACT_CHIP_BREAKPOINT_PX = 500;
 const STATS_ROW_BREAKPOINT_PX = 380;
 
@@ -152,13 +149,9 @@ export function SingleProcessorWorkspace({
   const [sourceImageData, setSourceImageData] = useState<ImageData | null>(
     null,
   );
-  const [compareSourceImageData, setCompareSourceImageData] =
-    useState<ImageData | null>(null);
+  const [compareSourceBlob, setCompareSourceBlob] = useState<Blob | null>(null);
   const [sourceMeta, setSourceMeta] = useState<ImageMeta | null>(null);
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
-  const [resultImageData, setResultImageData] = useState<ImageData | null>(
-    null,
-  );
   const [resultMeta, setResultMeta] = useState<ImageMeta | null>(null);
   const [resultOutputExtension, setResultOutputExtension] = useState<
     string | null
@@ -250,11 +243,10 @@ export function SingleProcessorWorkspace({
   const clearAll = () => {
     setSourceFile(null);
     setSourceImageData(null);
-    setCompareSourceImageData(null);
+    setCompareSourceBlob(null);
     setSourceMeta(null);
     setErrorText(null);
     setResultBlob(null);
-    setResultImageData(null);
     setResultMeta(null);
     setResultOutputExtension(null);
     setResultNameDimensions(null);
@@ -278,13 +270,22 @@ export function SingleProcessorWorkspace({
 
     setSourceFile(file);
     try {
-      const decodedSource = await decodeFileToImageData(file);
+      const dims = await readImageDimensions(file);
       if (attachSequenceRef.current !== attachSequence) return;
-      setSourceImageData(decodedSource.imageData);
-      const meta = toImageMeta(decodedSource.width, decodedSource.height);
-      setSourceMeta(meta);
-      lastSyncedDimsRef.current = { width: meta.width, height: meta.height };
-      syncResizeToSource(meta.width, meta.height);
+      if (dims && dims.width > 0 && dims.height > 0) {
+        const meta = toImageMeta(dims.width, dims.height);
+        setSourceMeta(meta);
+        lastSyncedDimsRef.current = { width: meta.width, height: meta.height };
+        syncResizeToSource(meta.width, meta.height);
+      } else {
+        const decodedSource = await decodeFileToImageData(file);
+        if (attachSequenceRef.current !== attachSequence) return;
+        setSourceImageData(decodedSource.imageData);
+        const meta = toImageMeta(decodedSource.width, decodedSource.height);
+        setSourceMeta(meta);
+        lastSyncedDimsRef.current = { width: meta.width, height: meta.height };
+        syncResizeToSource(meta.width, meta.height);
+      }
     } catch (error) {
       if (attachSequenceRef.current !== attachSequence) return;
       clearAll();
@@ -326,15 +327,69 @@ export function SingleProcessorWorkspace({
     enabled: !sourceFile,
   });
 
+  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
+  useEffect(() => {
+    if (!isEditingMode || !sourceFile || sourceImageData) return;
+    let cancelled = false;
+    void decodeFileToImageData(sourceFile)
+      .then((decoded) => {
+        if (!cancelled) {
+          setSourceImageData(decoded.imageData);
+        }
+      })
+      .catch(() => {
+        // QuickEditCanvas handles missing sourceImageData gracefully.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditingMode, sourceFile, sourceImageData]);
+
   useEffect(() => {
     const file = consumePendingOptimizeFile?.();
     if (file) void attachSingleFile(file);
   }, [consumePendingOptimizeFile]);
 
+  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
+  useEffect(() => {
+    if (!isEditingMode || !sourceFile || sourceImageData) return;
+    let cancelled = false;
+    void decodeFileToImageData(sourceFile)
+      .then((decoded) => {
+        if (!cancelled) {
+          setSourceImageData(decoded.imageData);
+        }
+      })
+      .catch(() => {
+        // QuickEditCanvas handles missing sourceImageData gracefully.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditingMode, sourceFile, sourceImageData]);
+
   useEffect(() => {
     const importUrl = consumePendingImportUrl?.();
     if (importUrl) void importFromImageUrls([importUrl]);
   }, [consumePendingImportUrl]);
+
+  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
+  useEffect(() => {
+    if (!isEditingMode || !sourceFile || sourceImageData) return;
+    let cancelled = false;
+    void decodeFileToImageData(sourceFile)
+      .then((decoded) => {
+        if (!cancelled) {
+          setSourceImageData(decoded.imageData);
+        }
+      })
+      .catch(() => {
+        // QuickEditCanvas handles missing sourceImageData gracefully.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditingMode, sourceFile, sourceImageData]);
 
   useEffect(() => {
     if (!sourceFile || !resultBlob || !resultOutputExtension) {
@@ -367,6 +422,24 @@ export function SingleProcessorWorkspace({
     sourceFile,
   ]);
 
+  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
+  useEffect(() => {
+    if (!isEditingMode || !sourceFile || sourceImageData) return;
+    let cancelled = false;
+    void decodeFileToImageData(sourceFile)
+      .then((decoded) => {
+        if (!cancelled) {
+          setSourceImageData(decoded.imageData);
+        }
+      })
+      .catch(() => {
+        // QuickEditCanvas handles missing sourceImageData gracefully.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditingMode, sourceFile, sourceImageData]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const update = () => {
@@ -377,6 +450,24 @@ export function SingleProcessorWorkspace({
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
+
+  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
+  useEffect(() => {
+    if (!isEditingMode || !sourceFile || sourceImageData) return;
+    let cancelled = false;
+    void decodeFileToImageData(sourceFile)
+      .then((decoded) => {
+        if (!cancelled) {
+          setSourceImageData(decoded.imageData);
+        }
+      })
+      .catch(() => {
+        // QuickEditCanvas handles missing sourceImageData gracefully.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditingMode, sourceFile, sourceImageData]);
 
   useEffect(() => {
     if (!sourceFile) {
@@ -416,20 +507,7 @@ export function SingleProcessorWorkspace({
             syncResizeToSource(quickEdited.width, quickEdited.height);
           }
 
-          if (quickEdited.croppedOriginalBlob) {
-            try {
-              const decodedCroppedOrig = await decodeBlobToImageData(
-                quickEdited.croppedOriginalBlob,
-              );
-              if (requestSequenceRef.current !== currentSequence) return;
-              setCompareSourceImageData(decodedCroppedOrig.imageData);
-            } catch {
-              if (requestSequenceRef.current !== currentSequence) return;
-              setCompareSourceImageData(null);
-            }
-          } else {
-            setCompareSourceImageData(null);
-          }
+          setCompareSourceBlob(quickEdited.croppedOriginalBlob ?? null);
 
           const sourceBlob = await applyWatermarkToImageBlob(
             quickEdited.editedBlob,
@@ -471,30 +549,14 @@ export function SingleProcessorWorkspace({
                     outputExtension,
                   ),
           );
-          if (normalizedBlob.type.startsWith("image/")) {
-            try {
-              const decodedResult = await decodeBlobToImageData(
-                normalizedBlob,
-                { fileNameHint: `${sourceFile.name}.${outputExtension}` },
-              );
-              if (requestSequenceRef.current !== currentSequence) return;
-              setResultImageData(decodedResult.imageData);
-              setResultMeta(
-                toImageMeta(decodedResult.width, decodedResult.height),
-              );
-            } catch {
-              if (requestSequenceRef.current !== currentSequence) return;
-              setResultImageData(null);
-              setResultMeta(null);
-            }
+          if (normalizedBlob.type.startsWith("image/") && dimensions) {
+            setResultMeta(toImageMeta(dimensions.width, dimensions.height));
           } else {
-            setResultImageData(null);
             setResultMeta(null);
           }
         } catch (error) {
           if (requestSequenceRef.current !== currentSequence) return;
           setResultBlob(null);
-          setResultImageData(null);
           setResultMeta(null);
           setResultOutputExtension(null);
           setResultNameDimensions(null);
@@ -535,6 +597,38 @@ export function SingleProcessorWorkspace({
     : isProcessing
       ? t("processing")
       : "-";
+
+  const previewSourceA = useMemo<PreviewSource | null>(() => {
+    const activeBlob = compareSourceBlob ?? sourceFile;
+    if (!activeBlob || !sourceFile) return null;
+    return {
+      kind: "blob",
+      blob: activeBlob,
+      fileNameHint: sourceFile.name,
+      width: sourceMeta?.width,
+      height: sourceMeta?.height,
+    };
+  }, [compareSourceBlob, sourceFile, sourceMeta?.width, sourceMeta?.height]);
+
+  const previewSourceB = useMemo<PreviewSource | null>(() => {
+    if (!resultBlob || !sourceFile) return null;
+    if (!resultBlob.type.startsWith("image/")) return null;
+    const ext = resultOutputExtension ?? effectiveConfig.format;
+    return {
+      kind: "blob",
+      blob: resultBlob,
+      fileNameHint: `${sourceFile.name}.${ext}`,
+      width: resultMeta?.width,
+      height: resultMeta?.height,
+    };
+  }, [
+    resultBlob,
+    sourceFile,
+    resultOutputExtension,
+    effectiveConfig.format,
+    resultMeta?.width,
+    resultMeta?.height,
+  ]);
 
   if (!sourceFile) {
     return (
@@ -829,8 +923,8 @@ export function SingleProcessorWorkspace({
         <PixelCompareWorkspace
           className="flex-1 min-h-[320px]"
           mode={workspaceMode}
-          imageDataA={compareSourceImageData ?? sourceImageData}
-          imageDataB={resultImageData}
+          sourceA={previewSourceA}
+          sourceB={previewSourceB}
           labelA={t("original")}
           labelB={t("result")}
           splitPosition={splitPosition}
@@ -843,9 +937,6 @@ export function SingleProcessorWorkspace({
             setPanX(x);
             setPanY(y);
           }}
-          preferredMimeTypeA={sourceFile?.type}
-          preferredMimeTypeB={resultBlob?.type}
-          maxPreviewDimension={PREVIEW_MAX_DIMENSION}
           isProcessing={isProcessing}
           emptyFallback={<MutedText>{t("previewUnavailable")}</MutedText>}
         />

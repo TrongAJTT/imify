@@ -117,8 +117,6 @@ export function DiffcheckerWorkspace(props: DiffcheckerWorkspaceProps) {
           panY={props.panY}
           onZoomChange={props.onZoomChange}
           onPanChange={props.onPanChange}
-          preferredMimeTypeA={props.imageA?.file.type}
-          preferredMimeTypeB={props.imageB?.file.type}
           isProcessing={props.isComputing}
           multiImages={isMultiImage ? activeImagesList : undefined}
           alignAnchor={props.alignAnchor}

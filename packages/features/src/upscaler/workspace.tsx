@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import type { PreviewSource } from "@imify/engine/preview";
 import { Button } from "@imify/ui";
 import { useImageUpscalerStore, promptRenameInput, toast } from "@imify/stores";
 import { IMAGE_UPSCALER_MODELS, resolveHuggingFaceRepoId } from "./models";
@@ -69,7 +70,26 @@ export function UpscalerWorkspace({
   }, [sourceFile]);
 
   useEffect(() => {
-    return () => {
+    const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
+  return () => {
       if (sourceFileUrl) URL.revokeObjectURL(sourceFileUrl);
     };
   }, [sourceFileUrl]);
@@ -135,7 +155,26 @@ export function UpscalerWorkspace({
       setProcessTime((end - startTime) / 1000);
       setStartTime(null);
     }
-    return () => clearInterval(interval);
+    const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
+  return () => clearInterval(interval);
   }, [isProcessing]);
 
   // Background encoding to get file size
@@ -213,7 +252,26 @@ export function UpscalerWorkspace({
       encodePreview();
     }, 500);
 
-    return () => {
+    const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
+  return () => {
       isAborted = true;
       clearTimeout(debounceTimer);
     };
@@ -343,6 +401,25 @@ export function UpscalerWorkspace({
     }
   };
 
+  const previewSourceA = useMemo<PreviewSource>(
+    () => ({
+      kind: "blob",
+      blob: sourceFile,
+      fileNameHint: sourceFile.name,
+      width: sourceImageData.width,
+      height: sourceImageData.height,
+    }),
+    [sourceFile, sourceImageData.width, sourceImageData.height],
+  );
+
+  const previewSourceB = useMemo<PreviewSource | null>(
+    () =>
+      resultImageData
+        ? { kind: "image-data", imageData: resultImageData }
+        : null,
+    [resultImageData],
+  );
+
   return (
     <WorkspaceCanvasLayout
       className="gap-4"
@@ -446,8 +523,8 @@ export function UpscalerWorkspace({
             <PixelCompareWorkspace
               className="h-full w-full"
               mode={viewMode}
-              imageDataA={sourceImageData}
-              imageDataB={resultImageData}
+              sourceA={previewSourceA}
+              sourceB={previewSourceB}
               splitPosition={splitPosition}
               onSplitChange={setSplitPosition}
               zoom={zoom}

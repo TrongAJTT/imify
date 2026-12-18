@@ -41,8 +41,6 @@ interface PixelCompareWorkspaceProps {
   className?: string;
   labelA?: string;
   labelB?: string;
-  preferredMimeTypeA?: string;
-  preferredMimeTypeB?: string;
   maxPreviewDimension?: number;
   isProcessing?: boolean;
   emptyFallback?: ReactNode;
