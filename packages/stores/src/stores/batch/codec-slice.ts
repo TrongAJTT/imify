@@ -18,7 +18,6 @@ export interface CodecOptionsSliceState extends BatchContextStoreBase {
   formatOptions: BatchFormatOptions
   stripExif: boolean
   fileNamePattern: string
-  heavyFormatToast: { id: string; format: string } | null
 }
 
 export interface CodecOptionsSliceActions {
@@ -56,7 +55,6 @@ export interface CodecOptionsSliceActions {
   setTiffColorMode: (value: TiffColorMode) => void
   setStripExif: (value: boolean) => void
   setFileNamePattern: (value: string) => void
-  setHeavyFormatToast: (value: { id: string; format: string } | null) => void
 }
 
 export type CodecOptionsSlice = CodecOptionsSliceState & CodecOptionsSliceActions
@@ -272,6 +270,5 @@ export function createCodecOptionsSlice<TState extends CodecOptionsSlice>(
       }),
     setStripExif: (value) => set((state) => buildBatchContextFieldPatch(state, "stripExif", value)),
     setFileNamePattern: (value) => set((state) => buildBatchContextFieldPatch(state, "fileNamePattern", value)),
-    setHeavyFormatToast: (value) => set(() => ({ heavyFormatToast: value } as Partial<TState>)),
   }
 }

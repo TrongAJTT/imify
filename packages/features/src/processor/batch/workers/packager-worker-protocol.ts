@@ -64,6 +64,7 @@ export interface PackagerRunParams {
   entries: PackagerInputEntry[]
   exportFileName: string
   zipLevel?: number
+  signal?: AbortSignal
   onProgress?: (payload: { percent: number; message: string }) => void
 }
 

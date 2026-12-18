@@ -107,7 +107,6 @@ interface BatchStoreState
   skipOomWarning: boolean
   /** If true, do not show Image Splicing “high preview quality” warning */
   skipSplicingHeavyPreviewQualityWarning: boolean
-  heavyFormatToast: { id: string; format: string } | null
   /** Accordion open/close state for Export Format & Quality - per context */
   isTargetFormatQualityOpen: boolean
   /** Accordion open/close state for Resize - per context */
@@ -138,7 +137,6 @@ export const useBatchStore = create<BatchStoreState>()(
       skipDownloadConfirm: false,
       skipOomWarning: false,
       skipSplicingHeavyPreviewQualityWarning: false,
-      heavyFormatToast: null,
       isTargetFormatQualityOpen: true,
       isResizeOpen: true,
       contextConfigs: createDefaultContextConfigs(),
@@ -227,7 +225,6 @@ export const useBatchStore = create<BatchStoreState>()(
         // Only persist the non-runtime state
         const {
           isRunning,
-          heavyFormatToast,
           isTargetFormatQualityOpen,
           isResizeOpen,
           resizeQuickStats: _resizeQuickStats,

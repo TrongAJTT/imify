@@ -1,20 +1,49 @@
-import React from "react";
-import { X, ArrowRight } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowRight, Image as ImageIcon, X } from "lucide-react";
 import { Button, BodyText, MutedText } from "@imify/ui";
+import { useThumbnail } from "@imify/features/shared/hooks/use-thumbnail";
 import type { BatchQueueItem } from "./types";
 import { formatBytes } from "./utils";
-import { useThumbnail } from "@imify/features/shared/hooks/use-thumbnail";
 
-export function QueueItemCard({
-  item,
-  isRunning,
-  onRemove,
-}: {
+interface QueueItemCardProps {
   item: BatchQueueItem;
   isRunning: boolean;
   onRemove: (id: string) => void;
-}) {
-  const { thumbnail } = useThumbnail(item.file);
+}
+
+export const QueueItemCard = React.memo(function QueueItemCard({
+  item,
+  isRunning,
+  onRemove,
+}: QueueItemCardProps) {
+  const cardRef = useRef<HTMLElement | null>(null);
+  const [hasEnteredViewport, setHasEnteredViewport] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
+
+  useEffect(() => {
+    if (hasEnteredViewport) return;
+    const target = cardRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      setHasEnteredViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setHasEnteredViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasEnteredViewport]);
+
+  const { thumbnail } = useThumbnail(item.file, { enabled: hasEnteredViewport });
   const color =
     item.status === "success"
       ? "bg-emerald-500"
@@ -23,27 +52,37 @@ export function QueueItemCard({
         : "bg-sky-500";
 
   return (
-    <article className="relative flex flex-col overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
-      {thumbnail ? (
-        <div className="aspect-square w-full overflow-hidden bg-slate-100 dark:bg-slate-900 flex items-center justify-center border-b border-slate-100 dark:border-slate-700/50">
-          {!isRunning && item.status === "queued" ? (
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label="Remove file"
-              className="absolute right-2 top-2 z-[5] h-6 w-6 rounded-md bg-white/90 dark:bg-slate-900/90 p-1 text-slate-500 shadow-sm backdrop-blur hover:text-red-500 transition-colors border-0"
-              onClick={() => onRemove(item.id)}
-            >
-              <X size={14} />
-            </Button>
-          ) : null}
+    <article
+      ref={cardRef}
+      className="relative flex flex-col overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm"
+    >
+      <div className="relative aspect-square w-full overflow-hidden bg-slate-100 dark:bg-slate-900 flex items-center justify-center border-b border-slate-100 dark:border-slate-700/50">
+        {!isRunning && item.status === "queued" ? (
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="Remove file"
+            className="absolute right-2 top-2 z-[5] h-6 w-6 rounded-md bg-white/90 dark:bg-slate-900/90 p-1 text-slate-500 shadow-sm backdrop-blur hover:text-red-500 transition-colors border-0"
+            onClick={() => onRemove(item.id)}
+          >
+            <X size={14} />
+          </Button>
+        ) : null}
+        {thumbnail ? (
           <img
             alt={item.file.name}
             className="h-full w-full object-cover"
+            loading="lazy"
             src={thumbnail}
           />
-        </div>
-      ) : null}
+        ) : (
+          <ImageIcon
+            size={24}
+            className="text-slate-300 dark:text-slate-600"
+            aria-hidden="true"
+          />
+        )}
+      </div>
       <div className="flex flex-1 flex-col p-3 pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
@@ -98,4 +137,4 @@ export function QueueItemCard({
       </div>
     </article>
   );
-}
+});

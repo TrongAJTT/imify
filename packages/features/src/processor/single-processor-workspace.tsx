@@ -353,46 +353,10 @@ export function SingleProcessorWorkspace({
     if (file) void attachSingleFile(file);
   }, [consumePendingOptimizeFile]);
 
-  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
-  useEffect(() => {
-    if (!isEditingMode || !sourceFile || sourceImageData) return;
-    let cancelled = false;
-    void decodeFileToImageData(sourceFile)
-      .then((decoded) => {
-        if (!cancelled) {
-          setSourceImageData(decoded.imageData);
-        }
-      })
-      .catch(() => {
-        // QuickEditCanvas handles missing sourceImageData gracefully.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEditingMode, sourceFile, sourceImageData]);
-
   useEffect(() => {
     const importUrl = consumePendingImportUrl?.();
     if (importUrl) void importFromImageUrls([importUrl]);
   }, [consumePendingImportUrl]);
-
-  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
-  useEffect(() => {
-    if (!isEditingMode || !sourceFile || sourceImageData) return;
-    let cancelled = false;
-    void decodeFileToImageData(sourceFile)
-      .then((decoded) => {
-        if (!cancelled) {
-          setSourceImageData(decoded.imageData);
-        }
-      })
-      .catch(() => {
-        // QuickEditCanvas handles missing sourceImageData gracefully.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEditingMode, sourceFile, sourceImageData]);
 
   useEffect(() => {
     if (!sourceFile || !resultBlob || !resultOutputExtension) {
@@ -425,24 +389,6 @@ export function SingleProcessorWorkspace({
     sourceFile,
   ]);
 
-  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
-  useEffect(() => {
-    if (!isEditingMode || !sourceFile || sourceImageData) return;
-    let cancelled = false;
-    void decodeFileToImageData(sourceFile)
-      .then((decoded) => {
-        if (!cancelled) {
-          setSourceImageData(decoded.imageData);
-        }
-      })
-      .catch(() => {
-        // QuickEditCanvas handles missing sourceImageData gracefully.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEditingMode, sourceFile, sourceImageData]);
-
   useEffect(() => {
     if (typeof window === "undefined") return;
     const update = () => {
@@ -453,24 +399,6 @@ export function SingleProcessorWorkspace({
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
-
-  // Lazy-decode source ImageData only when entering Quick Edit (Crop / Paint / Blur)
-  useEffect(() => {
-    if (!isEditingMode || !sourceFile || sourceImageData) return;
-    let cancelled = false;
-    void decodeFileToImageData(sourceFile)
-      .then((decoded) => {
-        if (!cancelled) {
-          setSourceImageData(decoded.imageData);
-        }
-      })
-      .catch(() => {
-        // QuickEditCanvas handles missing sourceImageData gracefully.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEditingMode, sourceFile, sourceImageData]);
 
   useEffect(() => {
     if (!sourceFile) {

@@ -34,6 +34,8 @@ interface ConvertSuccessMessage {
   mimeType: string
   format: ImageFormat
   outputExtension?: string
+  width?: number
+  height?: number
 }
 
 interface ConvertErrorMessage {
@@ -137,7 +139,10 @@ const workerRasterConversionFacade = createRasterConversionFacade({
   }
 })
 
-async function convertRasterInWorker(sourceBlob: Blob, config: RasterWorkerConfig): Promise<{ blob: Blob; mimeType: string }> {
+async function convertRasterInWorker(
+  sourceBlob: Blob,
+  config: RasterWorkerConfig
+): Promise<{ blob: Blob; mimeType: string; width: number; height: number }> {
   const result = await workerRasterConversionFacade.convert(
     {
       sourceBlob,
@@ -158,7 +163,9 @@ async function convertRasterInWorker(sourceBlob: Blob, config: RasterWorkerConfi
 
   return {
     blob: result.outputBlob,
-    mimeType: result.mimeType
+    mimeType: result.mimeType,
+    width: result.width,
+    height: result.height
   }
 }
 
@@ -206,7 +213,9 @@ self.onmessage = async (event: MessageEvent<ConvertRequestMessage>) => {
         ok: true,
         outputBuffer,
         mimeType: result.mimeType,
-        format: message.config.format
+        format: message.config.format,
+        width: result.width,
+        height: result.height
       },
       [outputBuffer]
     )

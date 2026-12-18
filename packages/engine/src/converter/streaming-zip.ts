@@ -1,10 +1,13 @@
-import { AsyncZipDeflate, Zip } from "fflate";
+import { AsyncZipDeflate, Zip, ZipPassThrough } from "fflate";
+
+export type StreamingZipLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 export interface StreamingZipOptions {
-  level?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  level?: StreamingZipLevel;
 }
 
 export class StreamingZip {
+  private readonly level: StreamingZipLevel;
   private zip: Zip;
   private chunks: Uint8Array[] = [];
   private isFinalized = false;
@@ -14,7 +17,7 @@ export class StreamingZip {
   private finalizeReject!: (error: Error) => void;
 
   constructor(options: StreamingZipOptions = {}) {
-    const level = options.level ?? 6;
+    this.level = options.level ?? 6;
     this.zip = new Zip((err, chunk, isLast) => {
       if (err) {
         if (this.finalizeReject) this.finalizeReject(err);
@@ -57,11 +60,14 @@ export class StreamingZip {
       throw new Error("Invalid file data type");
     }
 
-    return new Promise<void>((resolve, reject) => {
-      const deflateFile = new AsyncZipDeflate(filename, { level: 6 });
-      this.zip.add(deflateFile);
+    return new Promise<void>((resolve) => {
+      const zipEntry =
+        this.level === 0
+          ? new ZipPassThrough(filename)
+          : new AsyncZipDeflate(filename, { level: this.level });
+      this.zip.add(zipEntry);
 
-      deflateFile.push(u8Data, true);
+      zipEntry.push(u8Data, true);
       resolve();
     });
   }

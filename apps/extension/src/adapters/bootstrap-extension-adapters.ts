@@ -151,7 +151,14 @@ export function bootstrapExtensionAdapters(): void {
     createConversionWorker: () =>
       new Worker(new URL("@imify/engine/converter/conversion.worker", import.meta.url), {
         type: "module"
-      })
+      }),
+    createPackagerWorker: () =>
+      new Worker(
+        new URL("@imify/features/processor/batch/workers/packager.worker", import.meta.url),
+        {
+          type: "module"
+        }
+      )
   })
   setPreviewWorkerFactory(
     () =>

@@ -30,11 +30,12 @@ import { BatchQueueGrid } from "./queue-grid";
 import { BatchSummaryCard } from "./summary-card";
 import { BatchUploadDropzone } from "./upload-dropzone";
 import type { BatchQueueItem } from "./types";
-import { readImageDimensions } from "./pipeline";
+import { readImageDimensions } from "@imify/core/file-name-pattern";
 import {
   MAX_FILE_SIZE_BYTES,
   MAX_TOTAL_QUEUE_BYTES,
   formatBytes,
+  runWithConcurrency,
   toMb,
   withBatchResize,
 } from "./utils";
@@ -68,16 +69,10 @@ export function BatchProcessorWorkspace() {
   const stripExif = useBatchStore((s) => s.stripExif);
   const fileNamePattern = useBatchStore((s) => s.fileNamePattern);
   const watermark = useWatermarkStore((s) => s.contextWatermarks.batch);
-  const skipDownloadConfirm = useBatchStore((s) => s.skipDownloadConfirm);
-  const skipOomWarning = useBatchStore((s) => s.skipOomWarning);
-  const setSkipOomWarning = useBatchStore((s) => s.setSkipOomWarning);
-  const heavyFormatToast = useBatchStore((s) => s.heavyFormatToast);
-  const setHeavyFormatToast = useBatchStore((s) => s.setHeavyFormatToast);
   const setBatchIsRunning = useBatchStore((s) => s.setIsRunning);
   const syncResizeToSource = useBatchStore((s) => s.syncResizeToSource);
   const setResizeQuickStats = useBatchStore((s) => s.setResizeQuickStats);
   const [queue, setQueue] = useState<BatchQueueItem[]>([]);
-  const [batchInputValue, setBatchInputValue] = useState("");
   const [isPdfSplitOpen, setIsPdfSplitOpen] = useState(false);
   const pdfSplitRef = useRef<HTMLDivElement>(null);
   const firstQueueItem = queue[0];
@@ -142,9 +137,7 @@ export function BatchProcessorWorkspace() {
     paused,
     cancelRequested,
     summary,
-    batchToastPayload,
     executionProgress,
-    clearBatchToast,
     runBatch,
     requestCancel,
     togglePause,
@@ -160,8 +153,6 @@ export function BatchProcessorWorkspace() {
   const {
     isExporting,
     activeExportAction,
-    exportToastPayload,
-    clearExportToast,
     downloadIndividually,
     downloadAsZip,
     mergeIntoPdf,
@@ -174,15 +165,6 @@ export function BatchProcessorWorkspace() {
   useEffect(() => {
     setBatchIsRunning(isRunning);
   }, [isRunning, setBatchIsRunning]);
-  useEffect(() => {
-    if (!heavyFormatToast) return;
-    toast.warning(
-      `${heavyFormatToast.format} encoding is heavy`,
-      "If your PC is low-spec, consider lowering Concurrency to 1 or 2 to avoid lags.",
-      6000,
-    );
-    setHeavyFormatToast(null);
-  }, [heavyFormatToast, setHeavyFormatToast]);
   useEffect(() => {
     if (!isPdfSplitOpen) return;
     const handlePointerDown = (event: PointerEvent) => {
@@ -240,13 +222,15 @@ export function BatchProcessorWorkspace() {
     openImportProgress({ totalCount: imageFiles.length });
 
     try {
-      const sanitizedFiles = await Promise.all(
-        imageFiles.map(async (file) => {
+      const sanitizedFiles = await runWithConcurrency(
+        imageFiles,
+        4,
+        async (file) => {
           const sanitized = await sanitizeFile(file);
           processedCount++;
           updateImportProgress(processedCount, imageFiles.length, file.name);
           return sanitized;
-        }),
+        },
       );
 
       const nextItems: BatchQueueItem[] = sanitizedFiles.map((file) => ({
@@ -268,24 +252,23 @@ export function BatchProcessorWorkspace() {
           `Imported ${nextItems.length} files`,
       );
 
-      void Promise.all(
-        nextItems.map(async (item) => ({
-          id: item.id,
-          dimensions: await readImageDimensions(item.file),
-        })),
-      ).then((dimensionResults) => {
+      void runWithConcurrency(nextItems, 4, async (item) => ({
+        id: item.id,
+        dimensions: await readImageDimensions(item.file),
+      })).then((dimensionResults) => {
+        const dimensionMap = new Map(
+          dimensionResults.map((entry) => [entry.id, entry.dimensions]),
+        );
         setQueue((currentQueue) =>
           currentQueue.map((queueItem) => {
-            const matched = dimensionResults.find(
-              (entry) => entry.id === queueItem.id,
-            );
-            if (!matched?.dimensions) {
+            const matchedDims = dimensionMap.get(queueItem.id);
+            if (!matchedDims) {
               return queueItem;
             }
             return {
               ...queueItem,
-              sourceWidth: matched.dimensions.width,
-              sourceHeight: matched.dimensions.height,
+              sourceWidth: matchedDims.width,
+              sourceHeight: matchedDims.height,
             };
           }),
         );
@@ -401,13 +384,11 @@ export function BatchProcessorWorkspace() {
         onRunAll={async (mode = "all") => {
           const customInput = await promptRenameInput(fileNamePattern);
           if (customInput === null) return;
-          setBatchInputValue(customInput);
           void runBatch(mode, customInput);
         }}
         onRunFailed={async () => {
           const customInput = await promptRenameInput(fileNamePattern);
           if (customInput === null) return;
-          setBatchInputValue(customInput);
           void runBatch("failed", customInput);
         }}
         onTogglePause={togglePause}

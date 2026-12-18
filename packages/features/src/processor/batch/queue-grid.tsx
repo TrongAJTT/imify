@@ -1,7 +1,7 @@
 import React from "react";
 import { Inbox } from "lucide-react";
 import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
-import { BodyText } from "@imify/ui";
+import { EmptyStateCard } from "@imify/ui";
 import { useTranslation } from "@imify/i18n";
 import { SortableQueueItem } from "../../shared/sortable-queue-item";
 import type { BatchQueueItem } from "./types";
@@ -35,13 +35,12 @@ export function BatchQueueGrid({
           </SortableQueueItem>
         ))}
         {queue.length === 0 ? (
-          <div className="col-span-full py-12 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/10 text-slate-500 dark:text-slate-400">
-            <Inbox
-              size={48}
-              className="mb-3 text-slate-300 dark:text-slate-600"
-            />
-            <BodyText className="font-medium">{t("noFilesInQueue")}</BodyText>
-          </div>
+          <EmptyStateCard
+            icon={<Inbox size={40} />}
+            title={t("noFilesInQueue")}
+            dashed
+            className="col-span-full py-12"
+          />
         ) : null}
       </div>
     </SortableContext>

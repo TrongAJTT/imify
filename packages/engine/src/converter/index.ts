@@ -11,18 +11,31 @@ export interface ConvertImageParams {
   config: FormatConfig
   /** Optional: If true, force usage of native browser encoder if available */
   preferNative?: boolean
+  signal?: AbortSignal
 }
 
 export interface ConvertImageResult {
   blob: Blob
   format: ImageFormat
   outputExtension?: string
+  width?: number
+  height?: number
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) {
+    return
+  }
+  const error = new Error("Conversion task aborted")
+  error.name = "AbortError"
+  throw error
 }
 
 export async function convertImage(
   params: ConvertImageParams
 ): Promise<ConvertImageResult> {
-  const { sourceBlob, config } = params
+  const { sourceBlob, config, signal } = params
+  throwIfAborted(signal)
 
   if (config.format === "pdf") {
     const blob = await convertImageToPdf({
@@ -48,8 +61,11 @@ export async function convertImage(
     }
 
     try {
-      return await convertImageWithWorker(sourceBlob, config)
-    } catch {
+      return await convertImageWithWorker(sourceBlob, config, signal)
+    } catch (error) {
+      if ((error as { name?: string })?.name === "AbortError" || signal?.aborted) {
+        throwIfAborted(signal)
+      }
       const icoOutput = await convertSourceToIcoOutput(sourceBlob, config.formatOptions?.ico)
 
       return {
@@ -75,7 +91,9 @@ export async function convertImage(
 
       return {
         blob: raster.outputBlob,
-        format: config.format
+        format: config.format,
+        width: raster.width,
+        height: raster.height
       }
     } catch (e) {
       // Fallback to worker if native path fails
@@ -102,7 +120,9 @@ export async function convertImage(
 
     return {
       blob: raster.outputBlob,
-      format: config.format
+      format: config.format,
+      width: raster.width,
+      height: raster.height
     }
   }
 
@@ -127,13 +147,18 @@ export async function convertImage(
 
     return {
       blob: raster.outputBlob,
-      format: config.format
+      format: config.format,
+      width: raster.width,
+      height: raster.height
     }
   }
 
   try {
-    return await convertImageWithWorker(sourceBlob, config)
-  } catch {
+    return await convertImageWithWorker(sourceBlob, config, signal)
+  } catch (error) {
+    if ((error as { name?: string })?.name === "AbortError" || signal?.aborted) {
+      throwIfAborted(signal)
+    }
     const raster = await convertRasterImage({
       sourceBlob,
       targetFormat: config.format,
@@ -152,7 +177,9 @@ export async function convertImage(
 
     return {
       blob: raster.outputBlob,
-      format: config.format
+      format: config.format,
+      width: raster.width,
+      height: raster.height
     }
   }
 }

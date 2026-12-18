@@ -30,11 +30,20 @@ async function generateThumbnailBlob(file: File): Promise<Blob | null> {
   }
 }
 
-export function useThumbnail(file: File | null) {
+export interface UseThumbnailOptions {
+  enabled?: boolean;
+}
+
+export function useThumbnail(
+  file: File | null,
+  options: UseThumbnailOptions = {},
+) {
+  const { enabled = true } = options;
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const generatedForFileRef = useRef<File | null>(null);
 
   useEffect(() => {
     if (!file) {
@@ -42,9 +51,25 @@ export function useThumbnail(file: File | null) {
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
       }
+      generatedForFileRef.current = null;
       setThumbnail(null);
       setIsLoading(false);
       setError(null);
+      return;
+    }
+
+    if (generatedForFileRef.current !== file) {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+      generatedForFileRef.current = null;
+      setThumbnail(null);
+      setError(null);
+    }
+
+    if (!enabled || generatedForFileRef.current === file) {
+      setIsLoading(false);
       return;
     }
 
@@ -52,56 +77,55 @@ export function useThumbnail(file: File | null) {
     setIsLoading(true);
     setError(null);
 
-    // Initial instant fallback to original file ObjectURL while thumbnail is generated
-    const directUrl = URL.createObjectURL(file);
-    if (!thumbnail) {
-      setThumbnail(directUrl);
-    }
-
     generateThumbnailBlob(file)
       .then((blob) => {
         if (!isMounted) {
-          URL.revokeObjectURL(directUrl);
           return;
         }
 
-        if (blob) {
-          const thumbUrl = URL.createObjectURL(blob);
-          if (objectUrlRef.current) {
-            URL.revokeObjectURL(objectUrlRef.current);
-          }
-          URL.revokeObjectURL(directUrl);
-          objectUrlRef.current = thumbUrl;
-          setThumbnail(thumbUrl);
-        } else {
-          objectUrlRef.current = directUrl;
-          setThumbnail(directUrl);
+        const resolvedUrl = blob
+          ? URL.createObjectURL(blob)
+          : URL.createObjectURL(file);
+        if (objectUrlRef.current) {
+          URL.revokeObjectURL(objectUrlRef.current);
         }
+        objectUrlRef.current = resolvedUrl;
+        generatedForFileRef.current = file;
+        setThumbnail(resolvedUrl);
         setIsLoading(false);
       })
       .catch((err) => {
-        if (isMounted) {
-          objectUrlRef.current = directUrl;
-          setThumbnail(directUrl);
-          setError(
-            err instanceof Error
-              ? err
-              : new Error("Failed to generate thumbnail"),
-          );
-          setIsLoading(false);
-        } else {
-          URL.revokeObjectURL(directUrl);
+        if (!isMounted) {
+          return;
         }
+        const fallbackUrl = URL.createObjectURL(file);
+        if (objectUrlRef.current) {
+          URL.revokeObjectURL(objectUrlRef.current);
+        }
+        objectUrlRef.current = fallbackUrl;
+        generatedForFileRef.current = file;
+        setThumbnail(fallbackUrl);
+        setError(
+          err instanceof Error
+            ? err
+            : new Error("Failed to generate thumbnail"),
+        );
+        setIsLoading(false);
       });
 
     return () => {
       isMounted = false;
+    };
+  }, [enabled, file]);
+
+  useEffect(() => {
+    return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
       }
     };
-  }, [file]);
+  }, []);
 
   return { thumbnail, isLoading, error };
 }

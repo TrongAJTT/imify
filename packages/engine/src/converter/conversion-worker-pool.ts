@@ -18,6 +18,17 @@ interface WorkerTask {
   config: FormatConfig
   resolve: (value: ConvertImageResult) => void
   reject: (reason?: unknown) => void
+  cleanupAbort?: () => void
+}
+
+function createAbortError(message = "Conversion task aborted"): Error {
+  const error = new Error(message)
+  error.name = "AbortError"
+  return error
+}
+
+function shouldMaterializeBlobForWorker(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent || "")
 }
 
 interface WorkerConvertRequestMessage {
@@ -35,6 +46,8 @@ interface WorkerConvertSuccessMessage {
   mimeType: string
   format: ImageFormat
   outputExtension?: string
+  width?: number
+  height?: number
 }
 
 interface WorkerConvertErrorMessage {
@@ -99,24 +112,24 @@ class ConversionWorkerPool {
     this.flushQueue()
   }
 
-  async execute(sourceBlob: Blob, config: FormatConfig): Promise<ConvertImageResult> {
-    // Pre-materialise bytes on the main thread before sending to the worker.
-    //
-    // On Android Chrome/WebView, a File from the file picker is backed by a
-    // content:// URI.  When the blob is postMessage'd to a Worker, Chrome
-    // transfers the content URI reference — not the raw bytes.  Worker threads
-    // do NOT have Android ContentResolver access, so createImageBitmap() inside
-    // the worker will always fail for such blobs.
-    //
-    // Calling arrayBuffer() here forces a full read on the main thread.  The
-    // resulting Blob is backed by a plain in-memory ArrayBuffer with no content
-    // URI, so the worker can decode it without any Android restrictions.
+  async execute(sourceBlob: Blob, config: FormatConfig, signal?: AbortSignal): Promise<ConvertImageResult> {
+    if (signal?.aborted) {
+      throw createAbortError()
+    }
+
+    // Pre-materialise bytes on the main thread ONLY on Android WebView/Chrome,
+    // where content:// URI blobs cannot be read inside Worker threads.
     let materializedBlob = sourceBlob
-    try {
-      const buffer = await sourceBlob.arrayBuffer()
-      materializedBlob = new Blob([buffer], { type: sourceBlob.type || "image/jpeg" })
-    } catch {
-      // use original blob if the pre-read fails
+    if (shouldMaterializeBlobForWorker()) {
+      try {
+        const buffer = await sourceBlob.arrayBuffer()
+        materializedBlob = new Blob([buffer], { type: sourceBlob.type || "image/jpeg" })
+      } catch {
+        // use original blob if the pre-read fails
+      }
+      if (signal?.aborted) {
+        throw createAbortError()
+      }
     }
 
     const taskId = this.nextTaskId++
@@ -130,6 +143,23 @@ class ConversionWorkerPool {
         reject
       }
 
+      if (signal) {
+        const onAbort = () => {
+          const queuedIdx = this.queue.indexOf(task)
+          if (queuedIdx >= 0) {
+            this.queue.splice(queuedIdx, 1)
+          }
+          this.taskById.delete(taskId)
+          task.cleanupAbort?.()
+          reject(createAbortError())
+        }
+        task.cleanupAbort = () => {
+          signal.removeEventListener("abort", onAbort)
+          task.cleanupAbort = undefined
+        }
+        signal.addEventListener("abort", onAbort, { once: true })
+      }
+
       this.queue.push(task)
       this.flushQueue()
     })
@@ -137,11 +167,13 @@ class ConversionWorkerPool {
 
   terminate(): void {
     for (const task of this.queue) {
+      task.cleanupAbort?.()
       task.reject(new Error("Conversion task cancelled"))
     }
     this.queue = []
 
     for (const task of this.taskById.values()) {
+      task.cleanupAbort?.()
       task.reject(new Error("Conversion task cancelled"))
     }
     this.taskById.clear()
@@ -205,6 +237,7 @@ class ConversionWorkerPool {
     }
 
     this.taskById.delete(message.id)
+    task.cleanupAbort?.()
 
     if (!message.ok) {
       task.reject(new Error(message.error || "Conversion worker failed"))
@@ -215,7 +248,9 @@ class ConversionWorkerPool {
     task.resolve({
       blob: new Blob([message.outputBuffer], { type: message.mimeType }),
       format: message.format,
-      outputExtension: message.outputExtension
+      outputExtension: message.outputExtension,
+      width: message.width,
+      height: message.height
     })
 
     this.flushQueue()
@@ -306,7 +341,11 @@ export function terminateConversionWorkerPool(format?: WorkerFormat): void {
   }
 }
 
-export function convertImageWithWorker(sourceBlob: Blob, config: FormatConfig): Promise<ConvertImageResult> {
+export function convertImageWithWorker(
+  sourceBlob: Blob,
+  config: FormatConfig,
+  signal?: AbortSignal
+): Promise<ConvertImageResult> {
   if (config.format === "pdf") {
     return Promise.reject(new Error("PDF conversion is not supported in conversion worker"))
   }
@@ -319,5 +358,5 @@ export function convertImageWithWorker(sourceBlob: Blob, config: FormatConfig): 
     return Promise.reject(new Error("Conversion worker is unavailable in this runtime"))
   }
 
-  return getPool(config.format).execute(sourceBlob, config)
+  return getPool(config.format).execute(sourceBlob, config, signal)
 }

@@ -1,7 +1,4 @@
-import { toOutputFilename } from "@imify/core/download-utils"
 import { APP_CONFIG } from "@imify/core/config"
-import type { ConversionProgressPayload, FormatConfig } from "@imify/core/types"
-import { toast } from "@imify/stores"
 import { downloadWithFilename, formatBytes, withBatchResize } from "../processor-utils"
 
 export const MAX_FILE_SIZE_BYTES = APP_CONFIG.BATCH.MAX_FILE_SIZE_MB * 1024 * 1024
@@ -19,48 +16,27 @@ export function sleep(ms: number): Promise<void> {
   })
 }
 
-export async function publishProgressToActiveTab(payload: ConversionProgressPayload): Promise<void> {
-  const maybeChrome = (globalThis as unknown as {
-    chrome?: {
-      tabs?: {
-        query?: (queryInfo: { active: boolean; currentWindow: boolean }) => Promise<Array<{ id?: number }>>
-        sendMessage?: (tabId: number, message: unknown) => Promise<void>
-      }
+export async function runWithConcurrency<TInput, TOutput>(
+  items: readonly TInput[],
+  concurrency: number,
+  worker: (item: TInput, index: number) => Promise<TOutput>
+): Promise<TOutput[]> {
+  if (!items.length) {
+    return []
+  }
+
+  const results = new Array<TOutput>(items.length)
+  const workerCount = Math.max(1, Math.min(Math.floor(concurrency) || 1, items.length))
+  let nextIndex = 0
+
+  const runSlot = async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex
+      nextIndex += 1
+      results[current] = await worker(items[current], current)
     }
-  }).chrome
-
-  if (!maybeChrome?.tabs?.query || !maybeChrome.tabs.sendMessage) {
-    return
   }
 
-  try {
-    const tabs = await maybeChrome.tabs.query({ active: true, currentWindow: true })
-    const activeTabId = tabs[0]?.id
-    if (!activeTabId) {
-      return
-    }
-    await maybeChrome.tabs.sendMessage(activeTabId, { type: "CONVERT_PROGRESS", payload })
-  } catch {
-    // Shared-safe no-op when runtime messaging is unavailable.
-  }
-}
-
-export async function notifyProgress(
-  id: string,
-  fileName: string,
-  config: FormatConfig,
-  status: ConversionProgressPayload["status"],
-  percent: number,
-  message?: string
-): Promise<void> {
-  const payload: ConversionProgressPayload = {
-    id,
-    fileName: toOutputFilename(fileName, config.format),
-    targetFormat: config.format,
-    status,
-    percent,
-    message
-  }
-  toast.progress(payload)
-  await publishProgressToActiveTab(payload)
+  await Promise.all(Array.from({ length: workerCount }, () => runSlot()))
+  return results
 }

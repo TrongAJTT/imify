@@ -62,6 +62,16 @@ function ensureWebAdaptersRegistered(): void {
             type: "module",
           },
         ),
+      createPackagerWorker: () =>
+        new Worker(
+          new URL(
+            "@imify/features/processor/batch/workers/packager.worker",
+            import.meta.url,
+          ),
+          {
+            type: "module",
+          },
+        ),
     });
     setPreviewWorkerFactory(
       () =>

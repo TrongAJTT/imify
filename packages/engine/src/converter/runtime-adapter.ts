@@ -2,6 +2,7 @@ export interface EngineRuntimeAdapter {
   resolveWasmUrl?: (fileName: string) => string
   createWasmWorker?: () => Worker
   createConversionWorker?: () => Worker
+  createPackagerWorker?: () => Worker
   getWasmFactoryModule?: (fileName: string) => unknown
   getWasmNamedModule?: (fileName: string) => unknown
   useWasmWorkers?: boolean
@@ -42,6 +43,13 @@ export function createEngineConversionWorker(): Worker {
     throw new Error("Engine runtime adapter is missing createConversionWorker")
   }
   return activeEngineRuntimeAdapter.createConversionWorker()
+}
+
+export function createEnginePackagerWorker(): Worker | null {
+  if (!activeEngineRuntimeAdapter?.createPackagerWorker || typeof Worker !== "function") {
+    return null
+  }
+  return activeEngineRuntimeAdapter.createPackagerWorker()
 }
 
 export function resolveEngineWasmFactoryModule(fileName: string): unknown | null {

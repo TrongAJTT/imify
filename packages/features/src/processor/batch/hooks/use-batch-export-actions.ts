@@ -1,17 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { confirmBatchDownload } from "@imify/stores";
+import { confirmBatchDownload, toast } from "@imify/stores";
 import { toUserFacingConversionError } from "@imify/core/error-utils";
-import type {
-  ConversionProgressPayload,
-  FormatConfig,
-} from "@imify/core/types";
+import type { FormatConfig, ImageFormat } from "@imify/core/types";
+import type { StreamingZipLevel } from "@imify/engine/converter/streaming-zip";
 import type { BatchExportAction, BatchQueueItem } from "../types";
 import { downloadWithFilename, sleep } from "../utils";
 import { PackagerWorkerClient } from "../workers";
 import type { PackagerInputEntry, PackagerJobMode } from "../workers";
 
+const COMPRESSED_ZIP_FORMATS = new Set<ImageFormat>([
+  "jpg",
+  "webp",
+  "avif",
+  "jxl",
+  "png",
+  "ico",
+]);
+
 function getBatchZipTimestamp(): number {
   return Math.floor(Date.now() / 1000);
+}
+
+export function resolveBatchZipLevel(format: ImageFormat): StreamingZipLevel {
+  return COMPRESSED_ZIP_FORMATS.has(format) ? 0 : 6;
 }
 
 export function useBatchExportActions({
@@ -26,52 +37,28 @@ export function useBatchExportActions({
   const [isExporting, setIsExporting] = useState(false);
   const [activeExportAction, setActiveExportAction] =
     useState<BatchExportAction | null>(null);
-  const [exportToastPayload, setExportToastPayload] =
-    useState<ConversionProgressPayload | null>(null);
-  const exportToastHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
   const packagerWorkerRef = useRef<PackagerWorkerClient | null>(null);
-  const clearExportToastHideTimer = () => {
-    if (!exportToastHideTimerRef.current) return;
-    clearTimeout(exportToastHideTimerRef.current);
-    exportToastHideTimerRef.current = null;
-  };
-  const pushExportToast = (payload: ConversionProgressPayload) => {
-    clearExportToastHideTimer();
-    setExportToastPayload(payload);
-    if (payload.status === "success" || payload.status === "error") {
-      exportToastHideTimerRef.current = setTimeout(() => {
-        setExportToastPayload(null);
-        exportToastHideTimerRef.current = null;
-      }, 3000);
-    }
-  };
+
   useEffect(
     () => () => {
-      clearExportToastHideTimer();
       packagerWorkerRef.current?.terminate();
       packagerWorkerRef.current = null;
     },
     [],
   );
+
   const getPackagerWorker = () => {
     if (!packagerWorkerRef.current) {
       packagerWorkerRef.current = new PackagerWorkerClient();
     }
     return packagerWorkerRef.current;
   };
+
   const getSuccessfulOutputs = () =>
     queue.filter(
       (item) =>
         item.status === "success" && item.outputBlob && item.outputFileName,
     );
-  const clearExportToast = (toastId?: string) => {
-    clearExportToastHideTimer();
-    setExportToastPayload((current) =>
-      !current || (toastId && current.id !== toastId) ? current : null,
-    );
-  };
 
   const downloadIndividually = async () => {
     const successful = getSuccessfulOutputs();
@@ -91,6 +78,10 @@ export function useBatchExportActions({
         );
         await sleep(120);
       }
+    } catch (error) {
+      toast.error(
+        toUserFacingConversionError(error, "Unable to export individual files"),
+      );
     } finally {
       setIsExporting(false);
       setActiveExportAction(null);
@@ -98,54 +89,18 @@ export function useBatchExportActions({
   };
 
   const runPackagerExport = async (params: {
-    toastId: string;
     exportFileName: string;
-    targetFormat: FormatConfig["format"];
     mode: PackagerJobMode;
     entries: PackagerInputEntry[];
-    initialMessage: string;
-    successMessage: string;
+    zipLevel?: StreamingZipLevel;
   }) => {
-    pushExportToast({
-      id: params.toastId,
-      fileName: params.exportFileName,
-      targetFormat: params.targetFormat,
-      status: "processing",
-      percent: 8,
-      message: params.initialMessage,
-    });
     const result = await getPackagerWorker().run({
       mode: params.mode,
       entries: params.entries,
       exportFileName: params.exportFileName,
-      zipLevel: 6,
-      onProgress: ({ percent, message }) =>
-        pushExportToast({
-          id: params.toastId,
-          fileName: params.exportFileName,
-          targetFormat: params.targetFormat,
-          status: "processing",
-          percent,
-          message,
-        }),
-    });
-    pushExportToast({
-      id: params.toastId,
-      fileName: params.exportFileName,
-      targetFormat: params.targetFormat,
-      status: "processing",
-      percent: 96,
-      message: "Opening download dialog...",
+      zipLevel: params.zipLevel ?? 6,
     });
     await downloadWithFilename(result.outputBlob, result.outputFileName);
-    pushExportToast({
-      id: params.toastId,
-      fileName: params.exportFileName,
-      targetFormat: params.targetFormat,
-      status: "success",
-      percent: 100,
-      message: params.successMessage,
-    });
   };
 
   const downloadAsZip = async () => {
@@ -153,30 +108,19 @@ export function useBatchExportActions({
     if (!successful.length || isExporting) return;
     setIsExporting(true);
     setActiveExportAction("zip");
-    const toastId = `batch_export_zip_${Date.now()}`;
     const exportFileName = `imify_batch_${getBatchZipTimestamp()}.zip`;
     try {
       await runPackagerExport({
-        toastId,
         exportFileName,
-        targetFormat: config.format,
         mode: "zip",
+        zipLevel: resolveBatchZipLevel(config.format),
         entries: successful.map((item) => ({
           name: item.outputFileName as string,
           blob: item.outputBlob as Blob,
         })),
-        initialMessage: "Collecting converted files...",
-        successMessage: "ZIP download started",
       });
     } catch (error) {
-      pushExportToast({
-        id: toastId,
-        fileName: exportFileName,
-        targetFormat: config.format,
-        status: "error",
-        percent: 100,
-        message: toUserFacingConversionError(error, "Unable to export ZIP"),
-      });
+      toast.error(toUserFacingConversionError(error, "Unable to export ZIP"));
     } finally {
       setIsExporting(false);
       setActiveExportAction(null);
@@ -191,30 +135,18 @@ export function useBatchExportActions({
     setIsExporting(true);
     setActiveExportAction("merge_pdf");
     onClosePdfSplit();
-    const toastId = `batch_export_merge_pdf_${Date.now()}`;
     const exportFileName = `imify_batch_${getBatchZipTimestamp()}.pdf`;
     try {
       await runPackagerExport({
-        toastId,
         exportFileName,
-        targetFormat: "pdf",
         mode: "merge_pdf",
         entries: successful.map((item, index) => ({
           name: item.outputFileName || `page_${index + 1}.jpg`,
           blob: item.outputBlob as Blob,
         })),
-        initialMessage: "Preparing pages for merged PDF...",
-        successMessage: "PDF download started",
       });
     } catch (error) {
-      pushExportToast({
-        id: toastId,
-        fileName: exportFileName,
-        targetFormat: "pdf",
-        status: "error",
-        percent: 100,
-        message: toUserFacingConversionError(error, "Unable to merge PDF"),
-      });
+      toast.error(toUserFacingConversionError(error, "Unable to merge PDF"));
     } finally {
       setIsExporting(false);
       setActiveExportAction(null);
@@ -227,33 +159,21 @@ export function useBatchExportActions({
     setIsExporting(true);
     setActiveExportAction("individual_pdf");
     onClosePdfSplit();
-    const toastId = `batch_export_individual_pdf_${Date.now()}`;
     const exportFileName = `imify_batch_pdf_${getBatchZipTimestamp()}.zip`;
     try {
       await runPackagerExport({
-        toastId,
         exportFileName,
-        targetFormat: "pdf",
         mode: "pdf_zip",
+        zipLevel: 6,
         entries: successful.map((item, index) => ({
           name: item.outputFileName || `image_${index + 1}.jpg`,
           blob: item.outputBlob as Blob,
         })),
-        initialMessage: "Preparing individual PDFs...",
-        successMessage: "PDF ZIP download started",
       });
     } catch (error) {
-      pushExportToast({
-        id: toastId,
-        fileName: exportFileName,
-        targetFormat: "pdf",
-        status: "error",
-        percent: 100,
-        message: toUserFacingConversionError(
-          error,
-          "Unable to export individual PDFs",
-        ),
-      });
+      toast.error(
+        toUserFacingConversionError(error, "Unable to export individual PDFs"),
+      );
     } finally {
       setIsExporting(false);
       setActiveExportAction(null);
@@ -263,8 +183,6 @@ export function useBatchExportActions({
   return {
     isExporting,
     activeExportAction,
-    exportToastPayload,
-    clearExportToast,
     downloadIndividually,
     downloadAsZip,
     mergeIntoPdf,

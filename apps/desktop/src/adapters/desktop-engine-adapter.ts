@@ -12,6 +12,7 @@ import { registerEngineRuntimeAdapter } from "@imify/engine/converter/runtime-ad
 import WasmEncodeWorker from "@imify/engine/converter/wasm-encode.worker?worker";
 import ConversionWorker from "@imify/engine/converter/conversion.worker?worker";
 import PreviewWorker from "@imify/engine/converter/preview.worker?worker";
+import PackagerWorker from "@imify/features/processor/batch/workers/packager.worker?worker";
 import { BridgeService } from "../bindings/github.com/imify/desktop";
 import type { NativeCapabilities } from "../bindings/github.com/imify/desktop/models";
 
@@ -48,6 +49,7 @@ export function bootstrapDesktopEngine(): void {
     },
     createWasmWorker: () => new WasmEncodeWorker(),
     createConversionWorker: () => new ConversionWorker(),
+    createPackagerWorker: () => new PackagerWorker(),
     useWasmWorkers: true,
   });
 
