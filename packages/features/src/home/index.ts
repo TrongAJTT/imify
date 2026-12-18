@@ -5,7 +5,8 @@ export {
   type StudioHomeToolItem,
 } from "./studio-home-dashboard";
 export {
-  readRecentToolIds,
+  readRecentTools,
   recordRecentTool,
-  useRecentToolIds,
+  useRecentTools,
+  type RecentToolEntry,
 } from "./recent-tools";

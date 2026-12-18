@@ -121,6 +121,7 @@ export function WorkspaceOptionsHeader({
 }: WorkspaceOptionsHeaderProps) {
   const { t } = useTranslation("workspace");
   const breadcrumb = useWorkspaceHeaderStore((s) => s.breadcrumb);
+  const headerActions = useWorkspaceHeaderStore((s) => s.actions);
   const onBack = useWorkspaceHeaderStore((s) => s.onBack);
   const stars = useGithubStars();
   const logoSrc = resolveFeatureMediaAssetUrl(
@@ -374,6 +375,9 @@ export function WorkspaceOptionsHeader({
       </div>
 
       <div className="flex items-center gap-1 shrink-0">
+        {headerActions ? (
+          <div className="mr-1 flex items-center gap-1.5">{headerActions}</div>
+        ) : null}
         {isDesktop ? (
           <div className="flex items-center gap-1">
             {/* Donate Button */}

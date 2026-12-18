@@ -4,16 +4,40 @@ import { useEffect, useState } from "react";
 
 const RECENT_TOOLS_KEY = "imify_recent_tools";
 const RECENT_TOOLS_EVENT = "imify:recent-tools-changed";
-const MAX_RECENT_TOOLS = 6;
+const MAX_RECENT_TOOLS = 3;
 
-export function readRecentToolIds(): string[] {
+export interface RecentToolEntry {
+  id: string;
+  lastUsedAt: number;
+}
+
+export function readRecentTools(): RecentToolEntry[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(RECENT_TOOLS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((id): id is string => typeof id === "string" && id.length > 0 && id !== "home");
+    const now = Date.now();
+    const entries: RecentToolEntry[] = [];
+    for (const item of parsed) {
+      if (typeof item === "string" && item.length > 0 && item !== "home") {
+        entries.push({ id: item, lastUsedAt: now });
+      } else if (
+        item &&
+        typeof item === "object" &&
+        typeof (item as RecentToolEntry).id === "string" &&
+        (item as RecentToolEntry).id.length > 0 &&
+        (item as RecentToolEntry).id !== "home"
+      ) {
+        const ts = Number((item as RecentToolEntry).lastUsedAt);
+        entries.push({
+          id: (item as RecentToolEntry).id,
+          lastUsedAt: Number.isFinite(ts) && ts > 0 ? ts : now,
+        });
+      }
+    }
+    return entries.slice(0, MAX_RECENT_TOOLS);
   } catch {
     return [];
   }
@@ -22,11 +46,11 @@ export function readRecentToolIds(): string[] {
 export function recordRecentTool(toolId: string): void {
   if (typeof window === "undefined" || !toolId || toolId === "home") return;
   try {
-    const current = readRecentToolIds();
-    const next = [toolId, ...current.filter((id) => id !== toolId)].slice(
-      0,
-      MAX_RECENT_TOOLS,
-    );
+    const current = readRecentTools();
+    const next: RecentToolEntry[] = [
+      { id: toolId, lastUsedAt: Date.now() },
+      ...current.filter((entry) => entry.id !== toolId),
+    ].slice(0, MAX_RECENT_TOOLS);
     window.localStorage.setItem(RECENT_TOOLS_KEY, JSON.stringify(next));
     window.dispatchEvent(new CustomEvent(RECENT_TOOLS_EVENT));
   } catch {
@@ -34,12 +58,12 @@ export function recordRecentTool(toolId: string): void {
   }
 }
 
-export function useRecentToolIds(): string[] {
-  const [ids, setIds] = useState<string[]>([]);
+export function useRecentTools(): RecentToolEntry[] {
+  const [entries, setEntries] = useState<RecentToolEntry[]>([]);
 
   useEffect(() => {
-    setIds(readRecentToolIds());
-    const sync = () => setIds(readRecentToolIds());
+    setEntries(readRecentTools());
+    const sync = () => setEntries(readRecentTools());
     window.addEventListener(RECENT_TOOLS_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
@@ -48,5 +72,5 @@ export function useRecentToolIds(): string[] {
     };
   }, []);
 
-  return ids;
+  return entries;
 }

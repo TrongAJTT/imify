@@ -391,10 +391,6 @@ export function App() {
 
   // Tools without a dedicated tab component set their header from the shell.
   useEffect(() => {
-    if (activeTool === "home") {
-      resetHeader();
-      return;
-    }
     if (activeTool === "qr-generator") {
       setHeaderSection("QR Generator");
       setHeaderActions(null);

@@ -11,7 +11,6 @@ import {
 import { getWorkspaceToolsMenuGroups } from "@imify/features/workspace-shell";
 import type { PresetModuleType } from "@imify/features/shared/unified-preset-manager";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
-import { useWorkspaceHeaderStore } from "@imify/stores/stores/workspace-header-store";
 import { useWorkspaceSettingsDialogStore } from "@imify/stores/stores/workspace-settings-dialog-store";
 import { useTranslation } from "@imify/i18n";
 import { buildToolEntryHref } from "@/features/presets/tool-entry-route";
@@ -21,18 +20,13 @@ export function HomeClient() {
   const { i18n } = useTranslation(["workspace"]);
   const [isMounted, setIsMounted] = useState(false);
 
-  const resetHeader = useWorkspaceHeaderStore((s) => s.resetHeader);
   const openSettingsDialog = useWorkspaceSettingsDialogStore(
     (s) => s.openSettingsDialog,
   );
 
   useEffect(() => {
     setIsMounted(true);
-    resetHeader();
-    return () => {
-      resetHeader();
-    };
-  }, [resetHeader]);
+  }, []);
 
   const toolGroups = useMemo(
     () => getWorkspaceToolsMenuGroups(isMounted ? undefined : "en"),

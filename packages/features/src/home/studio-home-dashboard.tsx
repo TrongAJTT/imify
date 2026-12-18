@@ -10,7 +10,6 @@ import {
   Cpu,
   ImagePlus,
   Search,
-  Settings,
   X,
 } from "lucide-react";
 import { getAppMetadata } from "@imify/core";
@@ -22,6 +21,7 @@ import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { usePatternPresetStore } from "@imify/stores/stores/pattern-preset-store";
 import { useSplicingPresetStore } from "@imify/stores/stores/splicing-preset-store";
 import { useSplitterPresetStore } from "@imify/stores/stores/splitter-preset-store";
+import { useWorkspaceHeaderStore } from "@imify/stores/stores/workspace-header-store";
 import { useTranslation } from "@imify/i18n";
 import { Button, SegmentedControl } from "@imify/ui";
 import { isCommonImageFile } from "../shared/image-file-utils";
@@ -36,7 +36,8 @@ import {
 import { useClipboardImageIntake } from "../shared/use-clipboard-image-intake";
 import type { FileHandoffTargetToolId } from "../shared/workspace-file-handoff";
 import { renderWorkspaceToolIcon } from "../workspace-shell/workspace-tools";
-import { recordRecentTool, useRecentToolIds } from "./recent-tools";
+import { useHomeSearchStore } from "./home-search-store";
+import { recordRecentTool, useRecentTools } from "./recent-tools";
 
 export interface StudioHomeToolItem {
   id: string;
@@ -116,6 +117,71 @@ const TOOL_PREVIEW_ASSET_MAP: Record<string, string> = {
   "qr-reader": FEATURE_MEDIA_ASSET_PATHS.illustrations.qrReaderSvg,
 };
 
+function HomeHeaderSearch() {
+  const { t } = useTranslation("workspace");
+  const query = useHomeSearchStore((s) => s.query);
+  const setQuery = useHomeSearchStore((s) => s.setQuery);
+  const clearQuery = useHomeSearchStore((s) => s.clearQuery);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === "/" &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  return (
+    <div className="relative w-44 sm:w-60">
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+      <input
+        ref={inputRef}
+        type="text"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && query) {
+            clearQuery();
+          }
+        }}
+        placeholder={t("dashboard.searchPlaceholder", {
+          defaultValue: "Filter tools (press / )...",
+        })}
+        className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400"
+      />
+      {query ? (
+        <button
+          type="button"
+          onClick={clearQuery}
+          className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+          aria-label="Clear filter"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Software-first Studio Home Dashboard shared across Web (PWA) and Desktop shells.
  */
@@ -125,14 +191,17 @@ export function StudioHomeDashboard({
   onOpenTool,
   onOpenPreset,
   onDropImageForTool,
-  onOpenSettings,
 }: StudioHomeDashboardProps) {
   const { t } = useTranslation("workspace");
   const appVersion = useMemo(() => getAppMetadata().version, []);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [query, setQuery] = useState("");
+  const query = useHomeSearchStore((s) => s.query);
+  const clearQuery = useHomeSearchStore((s) => s.clearQuery);
+  const setHeaderBreadcrumb = useWorkspaceHeaderStore((s) => s.setBreadcrumb);
+  const setHeaderActions = useWorkspaceHeaderStore((s) => s.setActions);
+  const resetHeader = useWorkspaceHeaderStore((s) => s.resetHeader);
+
   const [dropTargetTool, setDropTargetTool] =
     useState<FileHandoffTargetToolId>("single-processor");
   const [isDragOver, setIsDragOver] = useState(false);
@@ -141,8 +210,9 @@ export function StudioHomeDashboard({
     useState<NativeEngineCapabilities | null>(null);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const recentToolIds = useRecentToolIds();
+  const recentTools = useRecentTools();
 
   const allTools = useMemo(
     () => toolGroups.flatMap((group) => group.items),
@@ -168,10 +238,17 @@ export function StudioHomeDashboard({
 
   const recentToolItems = useMemo(() => {
     const byId = new Map(allTools.map((item) => [item.id, item]));
-    return recentToolIds
-      .map((id) => byId.get(id))
-      .filter((item): item is StudioHomeToolItem => Boolean(item));
-  }, [allTools, recentToolIds]);
+    return recentTools
+      .map((entry) => {
+        const tool = byId.get(entry.id);
+        return tool ? { ...tool, lastUsedAt: entry.lastUsedAt } : null;
+      })
+      .filter(
+        (item): item is StudioHomeToolItem & { lastUsedAt: number } =>
+          Boolean(item),
+      )
+      .slice(0, 3);
+  }, [allTools, recentTools]);
 
   useEffect(() => {
     let active = true;
@@ -182,6 +259,48 @@ export function StudioHomeDashboard({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const engineLabel =
+    platform === "desktop" && capabilities?.available
+      ? t("dashboard.engineNative", {
+          cores: capabilities.cpuCores,
+          defaultValue: `Native Rust · ${capabilities.cpuCores} cores`,
+        })
+      : t("dashboard.engineWasm", {
+          defaultValue: "WebAssembly · Local",
+        });
+
+  useEffect(() => {
+    setHeaderBreadcrumb(
+      <div className="flex items-center gap-1.5">
+        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+          v{appVersion}
+        </span>
+        <span className="hidden items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 md:inline-flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <Cpu className="h-3 w-3 text-slate-400 dark:text-slate-500" />
+          <span className="tabular-nums">{engineLabel}</span>
+        </span>
+      </div>,
+    );
+    setHeaderActions(<HomeHeaderSearch />);
+    return () => {
+      clearQuery();
+      resetHeader();
+    };
+  }, [
+    appVersion,
+    clearQuery,
+    engineLabel,
+    resetHeader,
+    setHeaderActions,
+    setHeaderBreadcrumb,
+  ]);
 
   useEffect(() => {
     if (isCarouselPaused || spotlightTools.length <= 1) return;
@@ -196,32 +315,6 @@ export function StudioHomeDashboard({
       setCarouselIndex(0);
     }
   }, [carouselIndex, spotlightTools.length]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === "/" &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey
-      ) {
-        const target = event.target as HTMLElement | null;
-        const tag = target?.tagName?.toLowerCase();
-        if (
-          tag === "input" ||
-          tag === "textarea" ||
-          tag === "select" ||
-          target?.isContentEditable
-        ) {
-          return;
-        }
-        event.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
 
   const handleOpenToolWithRecent = useCallback(
     (toolId: string, href?: string) => {
@@ -260,6 +353,35 @@ export function StudioHomeDashboard({
       }
     },
   });
+
+  const formatRelativeTime = useCallback(
+    (timestamp: number) => {
+      const diffSec = Math.max(0, Math.floor((nowMs - timestamp) / 1000));
+      if (diffSec < 60) {
+        return t("dashboard.justNow", { defaultValue: "Just now" });
+      }
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) {
+        return t("dashboard.minutesAgo", {
+          count: diffMin,
+          defaultValue: `${diffMin}m ago`,
+        });
+      }
+      const diffHours = Math.floor(diffMin / 60);
+      if (diffHours < 24) {
+        return t("dashboard.hoursAgo", {
+          count: diffHours,
+          defaultValue: `${diffHours}h ago`,
+        });
+      }
+      const diffDays = Math.floor(diffHours / 24);
+      return t("dashboard.daysAgo", {
+        count: diffDays,
+        defaultValue: `${diffDays}d ago`,
+      });
+    },
+    [nowMs, t],
+  );
 
   const { presets } = useUnifiedPresets();
   const recentProcessorIds = useBatchStore((s) => s.recentPresetIds);
@@ -352,94 +474,13 @@ export function StudioHomeDashboard({
       .filter((group) => group.items.length > 0);
   }, [normalizedQuery, t, toolGroups]);
 
-  const engineLabel =
-    platform === "desktop" && capabilities?.available
-      ? t("dashboard.engineNative", {
-          cores: capabilities.cpuCores,
-          defaultValue: `Native Rust · ${capabilities.cpuCores} cores`,
-        })
-      : t("dashboard.engineWasm", {
-          defaultValue: "WebAssembly · Local",
-        });
-
   const activeSpotlight = spotlightTools[carouselIndex] ?? null;
 
   return (
     <div className="flex w-full flex-col gap-5">
-      {/* Studio Header Strip */}
-      <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-              {t("dashboard.title", { defaultValue: "Imify Studio" })}
-            </h1>
-            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-              v{appVersion}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <Cpu className="h-3 w-3 text-slate-400 dark:text-slate-500" />
-              <span className="tabular-nums">{engineLabel}</span>
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {t("dashboard.subtitle", {
-              defaultValue:
-                "Local-first workspace for image processing, layout, and inspection.",
-            })}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 sm:w-64 sm:flex-initial">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && query) {
-                  setQuery("");
-                }
-              }}
-              placeholder={t("dashboard.searchPlaceholder", {
-                defaultValue: "Filter tools (press / )...",
-              })}
-              className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-                aria-label="Clear filter"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            ) : null}
-          </div>
-
-          {onOpenSettings ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onOpenSettings}
-              className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {t("dashboard.openSettings", { defaultValue: "Settings" })}
-              </span>
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
       {/* Studio Top Band: Command Stack (Left) + Feature Spotlight Carousel (Right) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left Column: Quick Drop + Recent Tools + Recent Presets */}
+        {/* Left Column: Quick Drop + Recent Tools (max 3 list) + Recent Presets */}
         <div className="flex flex-col gap-3 lg:col-span-5">
           {/* Quick Drop Card */}
           <div
@@ -530,7 +571,7 @@ export function StudioHomeDashboard({
             ) : null}
           </div>
 
-          {/* Recent Tools Card */}
+          {/* Recent Tools Card (max 3, list view with access time) */}
           <div className="rounded-lg border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
             <div className="mb-2 flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
@@ -549,18 +590,25 @@ export function StudioHomeDashboard({
                 })}
               </p>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-col gap-1">
                 {recentToolItems.map((tool) => (
                   <button
                     key={tool.id}
                     type="button"
                     onClick={() => handleOpenToolWithRecent(tool.id, tool.href)}
-                    className="group inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-sky-400/70 hover:bg-sky-50/60 hover:text-sky-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/60 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+                    className="group flex h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
-                    <span className="text-slate-400 transition-colors group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400">
-                      {renderWorkspaceToolIcon(tool.id, 14)}
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-400 transition-colors group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400">
+                        {renderWorkspaceToolIcon(tool.id, 14)}
+                      </span>
+                      <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-200">
+                        {tool.label}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                      {formatRelativeTime(tool.lastUsedAt)}
                     </span>
-                    <span className="truncate">{tool.label}</span>
                   </button>
                 ))}
               </div>
@@ -618,27 +666,26 @@ export function StudioHomeDashboard({
           </div>
         </div>
 
-        {/* Right Column: Feature Spotlight Carousel */}
+        {/* Right Column: Tall Feature Spotlight Carousel (no thumbnail strip) */}
         {activeSpotlight ? (
           <div
             onMouseEnter={() => setIsCarouselPaused(true)}
             onMouseLeave={() => setIsCarouselPaused(false)}
-            className="flex flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50 lg:col-span-7"
+            className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50 lg:col-span-7"
           >
-            {/* Large Preview Stage */}
-            <div className="relative h-56 w-full overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 sm:h-64 xl:h-72">
+            {/* Tall Preview Stage */}
+            <div className="relative min-h-[260px] w-full flex-1 overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 lg:min-h-[340px]">
               <img
                 key={activeSpotlight.id}
                 src={resolveFeatureMediaAssetUrl(activeSpotlight.previewPath)}
                 alt={activeSpotlight.label}
                 className={`h-full w-full transition-opacity duration-300 ${
                   activeSpotlight.previewPath.endsWith(".svg")
-                    ? "bg-slate-50 object-contain p-6 dark:bg-slate-900"
+                    ? "bg-slate-50 object-contain p-8 dark:bg-slate-900"
                     : "object-cover object-top"
                 }`}
               />
 
-              {/* Prev / Next Controls */}
               {spotlightTools.length > 1 ? (
                 <>
                   <button
@@ -651,7 +698,7 @@ export function StudioHomeDashboard({
                           spotlightTools.length,
                       )
                     }
-                    className="absolute left-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200/80 bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"
+                    className="absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200/80 bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -663,88 +710,53 @@ export function StudioHomeDashboard({
                         (prev) => (prev + 1) % spotlightTools.length,
                       )
                     }
-                    className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200/80 bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"
+                    className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200/80 bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </>
               ) : null}
 
-              {/* Slide Counter Pill */}
-              <div className="absolute right-2.5 top-2.5 rounded-md border border-slate-200/80 bg-white/90 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-300">
+              <div className="absolute right-3 top-3 rounded-md border border-slate-200/80 bg-white/90 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-300">
                 {carouselIndex + 1} / {spotlightTools.length}
               </div>
             </div>
 
             {/* Active Tool Info + Open CTA */}
-            <div className="flex flex-col gap-3 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
-                    {renderWorkspaceToolIcon(activeSpotlight.id, 16)}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                      {activeSpotlight.label}
-                    </div>
-                    {activeSpotlight.description ? (
-                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                        {activeSpotlight.description}
-                      </p>
-                    ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
+                  {renderWorkspaceToolIcon(activeSpotlight.id, 16)}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                    {activeSpotlight.label}
                   </div>
+                  {activeSpotlight.description ? (
+                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {activeSpotlight.description}
+                    </p>
+                  ) : null}
                 </div>
-
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() =>
-                    handleOpenToolWithRecent(
-                      activeSpotlight.id,
-                      activeSpotlight.href,
-                    )
-                  }
-                  className="h-8 shrink-0 gap-1 px-3 text-xs"
-                >
-                  <span>
-                    {t("dashboard.openTool", { defaultValue: "Open Tool" })}
-                  </span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Button>
               </div>
 
-              {/* Thumbnail Strip */}
-              <div className="grid grid-cols-7 gap-1.5">
-                {spotlightTools.map((tool, index) => {
-                  const isActive = index === carouselIndex;
-                  const isSvg = tool.previewPath.endsWith(".svg");
-                  return (
-                    <button
-                      key={tool.id}
-                      type="button"
-                      title={tool.label}
-                      onClick={() => setCarouselIndex(index)}
-                      className={`h-9 overflow-hidden rounded border transition-all ${
-                        isActive
-                          ? "border-sky-500 ring-1 ring-sky-500/60 dark:border-sky-400 dark:ring-sky-400/60"
-                          : "border-slate-200 opacity-70 hover:border-slate-300 hover:opacity-100 dark:border-slate-800 dark:hover:border-slate-700"
-                      }`}
-                    >
-                      <img
-                        src={resolveFeatureMediaAssetUrl(tool.previewPath)}
-                        alt={tool.label}
-                        loading="lazy"
-                        className={`h-full w-full ${
-                          isSvg
-                            ? "bg-slate-50 object-contain p-1 dark:bg-slate-900"
-                            : "object-cover object-top"
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() =>
+                  handleOpenToolWithRecent(
+                    activeSpotlight.id,
+                    activeSpotlight.href,
+                  )
+                }
+                className="h-8 shrink-0 gap-1 px-3 text-xs"
+              >
+                <span>
+                  {t("dashboard.openTool", { defaultValue: "Open Tool" })}
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Button>
             </div>
           </div>
         ) : null}
@@ -774,6 +786,7 @@ export function StudioHomeDashboard({
                     (descKey ? t(descKey, { defaultValue: "" }) : "");
                   const previewPath = TOOL_PREVIEW_ASSET_MAP[tool.id];
                   const isSvgIllustration = previewPath?.endsWith(".svg");
+                  const isHighlighted = activeSpotlight?.id === tool.id;
 
                   return (
                     <button
@@ -782,10 +795,14 @@ export function StudioHomeDashboard({
                       onClick={() =>
                         handleOpenToolWithRecent(tool.id, tool.href)
                       }
-                      className="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition-colors hover:border-sky-400/70 hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-sky-500/60 dark:hover:bg-slate-900"
+                      className={`group flex flex-col overflow-hidden rounded-lg border text-left transition-all ${
+                        isHighlighted
+                          ? "border-sky-500 bg-sky-50/40 ring-2 ring-sky-500/20 dark:border-sky-400 dark:bg-sky-500/10 dark:ring-sky-400/20"
+                          : "border-slate-200 bg-white hover:border-sky-400/70 hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-sky-500/60 dark:hover:bg-slate-900"
+                      }`}
                     >
                       {previewPath ? (
-                        <div className="relative h-28 w-full overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
+                        <div className="relative h-32 w-full overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
                           <img
                             src={resolveFeatureMediaAssetUrl(previewPath)}
                             alt={tool.label}
@@ -796,27 +813,37 @@ export function StudioHomeDashboard({
                                 : "object-cover object-top"
                             }`}
                           />
+
+                          {description ? (
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-slate-950/85 px-3 py-2 text-[11px] leading-relaxed text-slate-100 opacity-0 backdrop-blur-sm transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+                              <p className="line-clamp-3">{description}</p>
+                            </div>
+                          ) : null}
                         </div>
                       ) : null}
 
-                      <div className="flex w-full flex-1 flex-col gap-1.5 p-3">
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500 transition-colors group-hover:bg-sky-50 group-hover:text-sky-600 dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-sky-500/15 dark:group-hover:text-sky-400">
-                              {renderWorkspaceToolIcon(tool.id, 15)}
-                            </span>
-                            <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                              {tool.label}
-                            </span>
-                          </div>
-                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:text-sky-500 group-hover:opacity-100 dark:text-slate-500" />
+                      <div className="flex w-full items-center justify-between gap-2 px-3 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors ${
+                              isHighlighted
+                                ? "bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400"
+                                : "bg-slate-100 text-slate-500 group-hover:bg-sky-50 group-hover:text-sky-600 dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-sky-500/15 dark:group-hover:text-sky-400"
+                            }`}
+                          >
+                            {renderWorkspaceToolIcon(tool.id, 15)}
+                          </span>
+                          <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                            {tool.label}
+                          </span>
                         </div>
-
-                        {description ? (
-                          <p className="line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                            {description}
-                          </p>
-                        ) : null}
+                        <ArrowUpRight
+                          className={`h-3.5 w-3.5 shrink-0 transition-opacity ${
+                            isHighlighted
+                              ? "text-sky-500 opacity-100"
+                              : "text-slate-400 opacity-0 group-hover:text-sky-500 group-hover:opacity-100 dark:text-slate-500"
+                          }`}
+                        />
                       </div>
                     </button>
                   );

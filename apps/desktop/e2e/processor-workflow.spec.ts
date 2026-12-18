@@ -327,7 +327,7 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     page,
   }) => {
     await page.goto("/");
-    await expect(page.locator("main")).toContainText("Imify Studio");
+    await expect(page.locator("main")).toContainText(/Quick Drop|Mở nhanh ảnh/i);
 
     const inspectToggle = page
       .locator("main button", { hasText: /^Inspect$|^Kiểm tra ảnh$/i })
