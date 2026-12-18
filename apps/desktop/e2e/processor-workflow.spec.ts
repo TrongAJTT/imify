@@ -245,4 +245,66 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     expect(previewStats.loadedCount).toBeGreaterThanOrEqual(2);
     expect(previewStats.roseWarnings).toBe(0);
   });
+
+  test("Image Inspector detects Display P3 signal and supports 1px arrow stepping in Lightbox", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const inspectorNav = page
+      .locator("nav button")
+      .filter({ hasText: /Image Inspector|Kiểm tra ảnh/i })
+      .first();
+    await inspectorNav.click();
+    await expect(page.locator("main")).toContainText(
+      /Supports JPG, PNG, WebP, AVIF|Hỗ trợ JPG, PNG, WebP, AVIF/i,
+    );
+
+    const basePng = createMinimalPng(20, 20);
+    // Insert cICP chunk (Display P3 primaries = 12) right before IEND
+    const iendOffset = basePng.length - 12;
+    const cicpChunk = makeChunk("cICP", Buffer.from([12, 13, 0, 1]));
+    const p3Png = Buffer.concat([
+      basePng.subarray(0, iendOffset),
+      cicpChunk,
+      basePng.subarray(iendOffset),
+    ]);
+
+    const fileInput = page.locator('main input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: "display-p3-sample.png",
+      mimeType: "image/png",
+      buffer: p3Png,
+    });
+
+    await expect(page.locator("main")).toContainText("Display P3", {
+      timeout: 15_000,
+    });
+
+    const inspectBtn = page
+      .locator("main button", { hasText: /Inspect Pixels|Soi Pixel/i })
+      .first();
+    await inspectBtn.click();
+
+    const dialog = page.locator('[role="dialog"]');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+    const coords = page.getByTestId("lightbox-pixel-coords");
+    await expect(coords).toHaveText("(10, 10)");
+
+    await page.keyboard.press("ArrowRight");
+    await expect(coords).toHaveText("(11, 10)");
+
+    await page.keyboard.press("ArrowDown");
+    await expect(coords).toHaveText("(11, 11)");
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(coords).toHaveText("(10, 11)");
+
+    await page.keyboard.press("ArrowUp");
+    await expect(coords).toHaveText("(10, 10)");
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
 });

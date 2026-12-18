@@ -50,7 +50,7 @@ export function InspectorWorkspace({ result, bitmap, imageUrl, file, onOptimizeN
         <ColorInspectorCard color={result.color} palette={result.palette} />
         <ExifTableCard entries={result.exifEntries} />
       </div>
-      <VisualAnalysisDialog imageUrl={imageUrl} alt={result.basic.fileName} />
+      <VisualAnalysisDialog imageUrl={imageUrl} alt={result.basic.fileName} bitmap={bitmap} />
     </div>
   )
 }
