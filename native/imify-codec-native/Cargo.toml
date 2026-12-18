@@ -1,0 +1,20 @@
+[package]
+name = "imify-codec-native"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Portable native image codec cdylib loaded dynamically via Go purego for Imify Desktop"
+
+[lib]
+name = "imify_codec"
+crate-type = ["cdylib"]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "tiff"] }
+oxipng = { version = "9.1", default-features = false, features = ["parallel"] }
+webp = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"

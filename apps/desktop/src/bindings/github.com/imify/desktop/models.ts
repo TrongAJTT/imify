@@ -11,6 +11,28 @@ export interface DroppedFilePayload {
 }
 
 /**
+ * LocalAiAssetsInventory summarizes portable Local AI runtime and model directories.
+ */
+export interface LocalAiAssetsInventory {
+    "modelsDir": string;
+    "runtimeDir": string;
+    "onnxRuntimeInstalled": boolean;
+    "onnxRuntimePath": string;
+    "providers": string[] | null;
+    "models": LocalAiModelInfo[] | null;
+}
+
+/**
+ * LocalAiModelInfo describes a portable .onnx model file managed in ./models/.
+ */
+export interface LocalAiModelInfo {
+    "name": string;
+    "path": string;
+    "sizeBytes": number;
+    "sha256": string;
+}
+
+/**
  * NativeCapabilities describes what local native accelerators are available to the Desktop UI.
  */
 export interface NativeCapabilities {

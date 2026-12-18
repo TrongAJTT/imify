@@ -24,6 +24,7 @@
     "preview:web": "pnpm sync:assets && pnpm --filter @imify/web preview",
     "build:web": "pnpm sync:assets && pnpm --filter @imify/web build",
     "dev:desktop": "pnpm --filter @imify/desktop dev",
+    "build:native": "node scripts/build-native-codec.mjs",
     "build:desktop": "pnpm --filter @imify/desktop build",
     "build:desktop:portable": "pnpm --filter @imify/desktop build:portable",
     "build:desktop:appimage": "pnpm --filter @imify/desktop build:appimage",

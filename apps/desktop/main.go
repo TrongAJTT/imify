@@ -52,6 +52,12 @@ func withCrossOriginIsolation(next http.Handler) http.Handler {
 func main() {
 	bridge := &BridgeService{}
 	nativeServer := NewNativeServer()
+	if backend := loadNativeCodecBackend(); backend != nil {
+		nativeServer.SetCodecBackend(backend)
+	}
+	if _, providers := detectLocalAiProvidersInBaseDir(resolvePortableBaseDir()); len(providers) > 0 {
+		nativeServer.SetAIProviders(providers)
+	}
 	bridge.setNativeServer(nativeServer)
 
 	app := application.New(application.Options{

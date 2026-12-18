@@ -8,5 +8,7 @@ export {
 
 export type {
     DroppedFilePayload,
+    LocalAiAssetsInventory,
+    LocalAiModelInfo,
     NativeCapabilities
 } from "./models.js";

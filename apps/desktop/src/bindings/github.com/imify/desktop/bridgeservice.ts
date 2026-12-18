@@ -16,10 +16,24 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * DeleteLocalAiModel deletes a cached/imported .onnx file from portable ./models/.
+ */
+export function DeleteLocalAiModel(fileName: string): $CancellablePromise<void> {
+    return $Call.ByID(1653748461, fileName);
+}
+
+/**
  * GetNativeCapabilities reports available Go native codecs, AI providers, and authenticated HTTP IPC info.
  */
 export function GetNativeCapabilities(): $CancellablePromise<$models.NativeCapabilities> {
     return $Call.ByID(2572861573);
+}
+
+/**
+ * ListLocalAiAssets inventories portable ./models/*.onnx files and ./runtime/ ONNX Runtime libs.
+ */
+export function ListLocalAiAssets(): $CancellablePromise<$models.LocalAiAssetsInventory> {
+    return $Call.ByID(2057712696);
 }
 
 /**
@@ -34,6 +48,13 @@ export function OpenExternalURL(rawURL: string): $CancellablePromise<void> {
  */
 export function ReadFilesBase64(paths: string[] | null): $CancellablePromise<$models.DroppedFilePayload[] | null> {
     return $Call.ByID(588154716, paths);
+}
+
+/**
+ * RegisterLocalAiModel imports a user-supplied .onnx file into portable ./models/ with SHA-256 verification.
+ */
+export function RegisterLocalAiModel(sourcePath: string): $CancellablePromise<$models.LocalAiModelInfo> {
+    return $Call.ByID(2376730879, sourcePath);
 }
 
 /**

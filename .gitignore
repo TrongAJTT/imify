@@ -67,3 +67,6 @@ assets/wasm/
 # Internal docs
 docs/knowledge/
 .codegraph/
+
+# Native Rust build artifacts
+native/**/target/
