@@ -72,9 +72,9 @@ import { Subheading, MutedText } from "@imify/ui/ui/typography";
 import { Button } from "@imify/ui/ui/button";
 import { Tooltip, ZoomPanControl } from "@imify/ui";
 import { promptRenameInput } from "@imify/stores";
-import { useCanvasResizer } from "../../shared/use-canvas-resizer";
 import { useCanvasViewport } from "../../shared/use-canvas-viewport";
-import { getInitialCanvasHeightPx } from "@imify/core";
+import { useElementSize } from "../../shared/use-element-size";
+import { WorkspaceCanvasLayout } from "../../workspace-shell/workspace-canvas-layout";
 import {
   PreviewInteractionModeToggle,
   type PreviewInteractionMode,
@@ -122,22 +122,16 @@ export function FillWorkspace({ template }: FillWorkspaceProps) {
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const emptyImageUploadInputRef = useRef<HTMLInputElement>(null);
-  const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
-  const [previewContainerHeight, setPreviewContainerHeight] = useState(() =>
-    getInitialCanvasHeightPx(680),
-  );
+  const stageSize = useElementSize(containerRef, {
+    initialWidth: 800,
+    initialHeight: 600,
+    minWidth: 1,
+    minHeight: 1,
+  });
   const [previewZoom, setPreviewZoom] = useState(100);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
   const [previewInteractionMode, setPreviewInteractionMode] =
     useState<PreviewInteractionMode>("zoom");
-  const {
-    isResizing: isResizingPreview,
-    handleResizeStart: handlePreviewResizeStart,
-  } = useCanvasResizer({
-    containerRef,
-    onHeightChange: setPreviewContainerHeight,
-    minHeight: 320,
-  });
 
   const {
     isPanning: isViewportPanning,
@@ -539,24 +533,6 @@ export function FillWorkspace({ template }: FillWorkspaceProps) {
       },
     },
   ]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const ro = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        setStageSize({
-          width: Math.floor(entry.contentRect.width),
-          height: Math.max(320, Math.floor(entry.contentRect.height)),
-        });
-      }
-    });
-
-    ro.observe(container);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1851,8 +1827,10 @@ export function FillWorkspace({ template }: FillWorkspaceProps) {
       ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <WorkspaceCanvasLayout
+      className="gap-4"
+      header={
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <Subheading>{t("dialog.fillTitle")}</Subheading>
@@ -1922,11 +1900,12 @@ export function FillWorkspace({ template }: FillWorkspaceProps) {
           </Button>
         </div>
       </div>
-
+      }
+    >
       <div
         ref={containerRef}
-        className="relative w-full bg-slate-100 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden select-none touch-none"
-        style={{ height: `${previewContainerHeight}px`, cursor }}
+        className="relative flex-1 min-h-0 w-full bg-slate-100 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden select-none touch-none"
+        style={{ cursor }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -2807,24 +2786,8 @@ export function FillWorkspace({ template }: FillWorkspaceProps) {
           minZoom={PREVIEW_MIN_ZOOM}
           maxZoom={PREVIEW_MAX_ZOOM}
         />
-
-        <div
-          onPointerDown={handlePreviewResizeStart}
-          className={`absolute bottom-0 left-0 right-0 h-1 bg-slate-300 dark:bg-slate-600 hover:bg-sky-400 dark:hover:bg-sky-500 transition-colors z-20 ${
-            isResizingPreview ? "bg-sky-400 dark:bg-sky-500" : ""
-          }`}
-          style={{ cursor: "ns-resize", touchAction: "none" }}
-          role="separator"
-          aria-label="Resize fill preview height"
-        >
-          <div
-            className={`absolute inset-x-0 bottom-0 h-1 transition-colors ${
-              isResizingPreview ? "bg-sky-500" : ""
-            }`}
-          />
-        </div>
       </div>
-    </div>
+    </WorkspaceCanvasLayout>
   );
 }
 

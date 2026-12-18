@@ -49,10 +49,10 @@ import { GridRowReorderOverlay } from "./grid-row-reorder-overlay";
 import { templateStorage } from "../template-storage";
 import type { FillingTemplate, GridDesignParams } from "../types";
 import { DEFAULT_GRID_DESIGN_PARAMS } from "../types";
-import { getInitialCanvasHeightPx } from "@imify/core";
 import { useTranslation } from "@imify/i18n";
 import { useCanvasViewport } from "../../shared/use-canvas-viewport";
-import { useCanvasResizer } from "../../shared/use-canvas-resizer";
+import { useElementSize } from "../../shared/use-element-size";
+import { WorkspaceCanvasLayout } from "../../workspace-shell/workspace-canvas-layout";
 import {
   CANVAS_PADDING,
   PREVIEW_MAX_ZOOM,
@@ -92,20 +92,14 @@ export function GridDesignWorkspace({
   const { t } = useTranslation("filling");
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
-  const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
-  const [previewContainerHeight, setPreviewContainerHeight] = useState(() =>
-    getInitialCanvasHeightPx(680),
-  );
+  const stageSize = useElementSize(containerRef, {
+    initialWidth: 800,
+    initialHeight: 600,
+    minWidth: 1,
+    minHeight: 1,
+  });
   const [previewZoom, setPreviewZoom] = useState(100);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
-  const {
-    isResizing: isResizingPreview,
-    handleResizeStart: handlePreviewResizeStart,
-  } = useCanvasResizer({
-    containerRef,
-    onHeightChange: setPreviewContainerHeight,
-    minHeight: 320,
-  });
   const [previewInteractionMode, setPreviewInteractionMode] =
     useState<PreviewInteractionMode>("zoom");
 
@@ -148,28 +142,6 @@ export function GridDesignWorkspace({
       template.gridDesignParams ?? { ...DEFAULT_GRID_DESIGN_PARAMS },
     );
   }, [setGridDesignParams, template.gridDesignParams, template.id]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) {
-      return;
-    }
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) {
-        return;
-      }
-
-      setStageSize({
-        width: Math.floor(entry.contentRect.width),
-        height: Math.max(400, Math.floor(entry.contentRect.height)),
-      });
-    });
-
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   useShortcutActions([
     {
@@ -340,8 +312,10 @@ export function GridDesignWorkspace({
   }, [autoSave, buildUpdatedTemplate, customActions, updateTemplate]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <WorkspaceCanvasLayout
+      className="gap-4"
+      header={
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <Subheading>{t("dialog.gridTitle")}</Subheading>
           <MutedText className="mt-0.5 text-xs truncate">
@@ -453,11 +427,11 @@ export function GridDesignWorkspace({
           )}
         </div>
       </div>
-
+      }
+    >
       <div
         ref={containerRef}
-        className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 select-none touch-none"
-        style={{ height: `${previewContainerHeight}px` }}
+        className="relative flex-1 min-h-0 w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 select-none touch-none"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -501,22 +475,7 @@ export function GridDesignWorkspace({
           minZoom={PREVIEW_MIN_ZOOM}
           maxZoom={PREVIEW_MAX_ZOOM}
         />
-        <div
-          onPointerDown={handlePreviewResizeStart}
-          className={`absolute bottom-0 left-0 right-0 h-1 bg-slate-300 dark:bg-slate-600 hover:bg-sky-400 dark:hover:bg-sky-500 transition-colors z-20 ${
-            isResizingPreview ? "bg-sky-400 dark:bg-sky-500" : ""
-          }`}
-          style={{ cursor: "ns-resize", touchAction: "none" }}
-          role="separator"
-          aria-label="Resize grid designer preview height"
-        >
-          <div
-            className={`absolute inset-x-0 bottom-0 h-1 transition-colors ${
-              isResizingPreview ? "bg-sky-500" : ""
-            }`}
-          />
-        </div>
       </div>
-    </div>
+    </WorkspaceCanvasLayout>
   );
 }

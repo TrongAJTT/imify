@@ -433,7 +433,11 @@ export function CollageMakerWorkspace({
   }, [sidebarContent, sidebarTitle, onSidebarChange]);
 
   return (
-    <div className="space-y-4 p-0">
+    <div
+      className={
+        stage === 1 ? "space-y-4 p-0" : "flex flex-1 min-h-0 flex-col"
+      }
+    >
       {/* STAGE 1: PREPARE IMAGES */}
       {stage === 1 && (
         <div className="space-y-4">

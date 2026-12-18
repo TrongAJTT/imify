@@ -36,6 +36,8 @@ import {
 } from "../../shared/media-assets";
 import { useShortcutActions } from "../use-shortcut-actions";
 import { useCanvasViewport } from "../../shared/use-canvas-viewport";
+import { useElementSize } from "../../shared/use-element-size";
+import { WorkspaceCanvasLayout } from "../../workspace-shell/workspace-canvas-layout";
 import {
   type SymmetricControlId,
   PREVIEW_MIN_ZOOM,
@@ -136,7 +138,12 @@ export function SymmetricWorkspace({
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
-  const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
+  const stageSize = useElementSize(containerRef, {
+    initialWidth: 800,
+    initialHeight: 600,
+    minWidth: 1,
+    minHeight: 1,
+  });
   const [previewZoom, setPreviewZoom] = useState(100);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
   const [previewInteractionMode, setPreviewInteractionMode] =
@@ -196,22 +203,6 @@ export function SymmetricWorkspace({
       template.symmetricParams ?? { ...DEFAULT_SYMMETRIC_PARAMS },
     );
   }, [setSymmetricParams, template.id, template.symmetricParams]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const ro = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        setStageSize({
-          width: Math.floor(entry.contentRect.width),
-          height: Math.max(400, Math.floor(entry.contentRect.height)),
-        });
-      }
-    });
-    ro.observe(container);
-    return () => ro.disconnect();
-  }, []);
 
   const clampPreviewZoom = useCallback((value: number) => {
     return Math.max(
@@ -584,8 +575,10 @@ export function SymmetricWorkspace({
   }, [generatedLayers, params, template, updateTemplate]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <WorkspaceCanvasLayout
+      className="gap-4"
+      header={
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <Subheading>{t("dialog.symmetricTitle")}</Subheading>
@@ -667,11 +660,12 @@ export function SymmetricWorkspace({
           </div>
         </div>
       </div>
-
+      }
+    >
       <div
         ref={containerRef}
-        className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 select-none touch-none"
-        style={{ minHeight: 400, cursor }}
+        className="relative flex-1 min-h-0 w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 select-none touch-none"
+        style={{ cursor }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -926,6 +920,6 @@ export function SymmetricWorkspace({
           maxZoom={PREVIEW_MAX_ZOOM}
         />
       </div>
-    </div>
+    </WorkspaceCanvasLayout>
   );
 }
