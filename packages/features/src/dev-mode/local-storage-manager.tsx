@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@imify/ui/ui/button";
 import { Subheading, BodyText, MutedText } from "@imify/ui/ui/typography";
-import { AccordionCard } from "@imify/ui/index";
+import { AccordionCard, Select } from "@imify/ui/index";
 import { confirmDialog, alertDialog, toast } from "@imify/stores";
 
 interface StorageItem {
@@ -309,15 +309,17 @@ export function LocalStorageManager() {
             </div>
 
             {/* Search Target Select */}
-            <select
+            <Select<SearchTarget>
+              size="sm"
+              aria-label="Search target"
               value={searchTarget}
-              onChange={(e) => setSearchTarget(e.target.value as SearchTarget)}
-              className="text-xs px-2 py-1.5 rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 text-slate-700 dark:text-slate-200 cursor-pointer"
-            >
-              <option value="key">Search keys</option>
-              <option value="value">Search values</option>
-              <option value="both">Search both</option>
-            </select>
+              onChange={setSearchTarget}
+              options={[
+                { value: "key", label: "Search keys" },
+                { value: "value", label: "Search values" },
+                { value: "both", label: "Search both" },
+              ]}
+            />
           </div>
 
           <div className="flex items-center gap-2">

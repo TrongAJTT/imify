@@ -21,6 +21,7 @@ import {
   MutedText,
   Subheading,
   BaseDialog,
+  Select,
 } from "@imify/ui";
 import { formatFileSize } from "@imify/core";
 import { useFontStore } from "@imify/stores/stores/font-store";
@@ -640,21 +641,19 @@ export function AssetFontsTab() {
                     className="w-full pl-9 pr-3 py-1.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-violet-500"
                   />
                 </div>
-                <select
+                <Select
+                  size="sm"
+                  aria-label={t("assets.fonts.allStyles")}
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-lg text-xs bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-violet-500"
-                >
-                  <option value="all">{t("assets.fonts.allStyles")}</option>
-                  <option value="sans-serif">
-                    {t("assets.fonts.sansSerif")}
-                  </option>
-                  <option value="serif">{t("assets.fonts.serif")}</option>
-                  <option value="handwriting">
-                    {t("assets.fonts.handwriting")}
-                  </option>
-                  <option value="display">{t("assets.fonts.display")}</option>
-                </select>
+                  onChange={setCategoryFilter}
+                  options={[
+                    { value: "all", label: t("assets.fonts.allStyles") },
+                    { value: "sans-serif", label: t("assets.fonts.sansSerif") },
+                    { value: "serif", label: t("assets.fonts.serif") },
+                    { value: "handwriting", label: t("assets.fonts.handwriting") },
+                    { value: "display", label: t("assets.fonts.display") },
+                  ]}
+                />
               </div>
             )}
           </div>

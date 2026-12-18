@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Plus, RotateCcw } from "lucide-react";
-import { EmptyDropCard, Shield, MutedText, Button } from "@imify/ui";
+import { Plus, RotateCcw, Search } from "lucide-react";
+import { EmptyDropCard, EmptyStateCard, Shield, Button } from "@imify/ui";
 import { useTranslation } from "@imify/i18n";
 import { PRESET_HIGHLIGHT_COLORS } from "@imify/stores/stores/preset-colors";
 import {
@@ -163,9 +163,8 @@ export function ProcessorPresetSelectView({
                 variant="secondary"
                 size="sm"
                 onClick={refreshPresets}
-                className="gap-2 h-8 px-3"
               >
-                <RotateCcw size={12} className="scale-x-[-1]" />
+                <RotateCcw size={14} className="scale-x-[-1]" />
                 <span className="hidden sm:inline">{t("common:refresh")}</span>
               </Button>
             }
@@ -173,14 +172,14 @@ export function ProcessorPresetSelectView({
           <div className="mb-4 flex justify-start">{filterControl}</div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
             {sortedPresets.length === 0 ? (
-              <div className="col-span-full py-12 text-center">
-                <MutedText>
-                  {t(
-                    "presetSelector.noPresetsMatchFilter",
-                    "No presets match the selected filter.",
-                  )}
-                </MutedText>
-              </div>
+              <EmptyStateCard
+                className="col-span-full"
+                icon={<Search size={18} />}
+                title={t(
+                  "presetSelector.noPresetsMatchFilter",
+                  "No presets match the selected filter.",
+                )}
+              />
             ) : (
               sortedPresets.map((preset) => (
                 <PresetCard

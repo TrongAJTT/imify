@@ -4,6 +4,7 @@ import React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Copy, RefreshCw, AlignLeft } from "lucide-react";
 import { Button } from "@imify/ui/ui/button";
+import { Select } from "@imify/ui/ui/select";
 import { Tooltip } from "@imify/ui/ui/tooltip";
 import {
   DEV_MODE_FEATURES,
@@ -182,17 +183,14 @@ export function DevModeStateViewer({
         <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
           Show:
         </span>
-        <select
+        <Select<StoreFilter>
+          size="xs"
+          aria-label="Store filter"
           value={filter}
-          onChange={(event) => setFilter(event.target.value as StoreFilter)}
-          className="text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 px-2 py-1 focus:outline-none focus:ring-1 focus:ring-sky-500 max-w-[200px] sm:max-w-xs truncate"
-        >
-          {filterOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          onChange={setFilter}
+          options={filterOptions}
+          className="max-w-[200px] sm:max-w-xs"
+        />
         <div className="ml-auto flex items-center gap-1.5">
           <Tooltip content="Toggle word wrap">
             <Button
