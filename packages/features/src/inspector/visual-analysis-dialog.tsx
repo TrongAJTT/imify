@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import {
   Check,
+  ChevronDown,
   Copy,
   Maximize2,
   Minimize2,
@@ -824,31 +825,37 @@ export function VisualAnalysisDialog({
         </div>
 
         {/* Controls */}
-        <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-white/10 bg-slate-900/75 p-1 text-xs text-slate-200 backdrop-blur-md">
-          <select
-            aria-label={t("previewChannel")}
-            value={previewChannelMode}
-            onChange={(e) => setPreviewChannelMode(e.target.value as PreviewChannelMode)}
-            className="h-7 rounded bg-slate-800/90 px-2 text-[11px] text-slate-100 outline-none hover:bg-slate-800"
-          >
-            <option value="all">{t("channelAll")}</option>
-            <option value="red">{t("channelRed")}</option>
-            <option value="green">{t("channelGreen")}</option>
-            <option value="blue">{t("channelBlue")}</option>
-            <option value="alpha">{t("channelAlpha")}</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-white/10 bg-slate-900/85 p-1 text-xs text-slate-200 backdrop-blur-md">
+          <div className="relative">
+            <select
+              aria-label={t("previewChannel")}
+              value={previewChannelMode}
+              onChange={(e) => setPreviewChannelMode(e.target.value as PreviewChannelMode)}
+              className="h-7 cursor-pointer appearance-none rounded border border-white/10 bg-slate-800 pl-2.5 pr-7 text-[11px] font-medium text-slate-100 outline-none transition-colors hover:bg-slate-700 [color-scheme:dark]"
+            >
+              <option value="all" className="bg-slate-900 text-slate-100">{t("channelAll")}</option>
+              <option value="red" className="bg-slate-900 text-slate-100">{t("channelRed")}</option>
+              <option value="green" className="bg-slate-900 text-slate-100">{t("channelGreen")}</option>
+              <option value="blue" className="bg-slate-900 text-slate-100">{t("channelBlue")}</option>
+              <option value="alpha" className="bg-slate-900 text-slate-100">{t("channelAlpha")}</option>
+            </select>
+            <ChevronDown size={12} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400" />
+          </div>
 
-          <select
-            aria-label={t("colorBlindSim")}
-            value={colorBlindMode}
-            onChange={(e) => setColorBlindMode(e.target.value as ColorBlindMode)}
-            className="h-7 rounded bg-slate-800/90 px-2 text-[11px] text-slate-100 outline-none hover:bg-slate-800"
-          >
-            <option value="none">{t("normalVision")}</option>
-            <option value="protanopia">{t("protanopia")}</option>
-            <option value="deuteranopia">{t("deuteranopia")}</option>
-            <option value="tritanopia">{t("tritanopia")}</option>
-          </select>
+          <div className="relative">
+            <select
+              aria-label={t("colorBlindSim")}
+              value={colorBlindMode}
+              onChange={(e) => setColorBlindMode(e.target.value as ColorBlindMode)}
+              className="h-7 cursor-pointer appearance-none rounded border border-white/10 bg-slate-800 pl-2.5 pr-7 text-[11px] font-medium text-slate-100 outline-none transition-colors hover:bg-slate-700 [color-scheme:dark]"
+            >
+              <option value="none" className="bg-slate-900 text-slate-100">{t("normalVision")}</option>
+              <option value="protanopia" className="bg-slate-900 text-slate-100">{t("protanopia")}</option>
+              <option value="deuteranopia" className="bg-slate-900 text-slate-100">{t("deuteranopia")}</option>
+              <option value="tritanopia" className="bg-slate-900 text-slate-100">{t("tritanopia")}</option>
+            </select>
+            <ChevronDown size={12} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400" />
+          </div>
 
           <div className="mx-0.5 h-4 w-px bg-white/10" />
 
