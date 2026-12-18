@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@imify/i18n";
-import { confirmBatchDownload, toast } from "@imify/stores";
-import {
-  pickSaveDirectory,
-  saveBlobToDirectory,
-} from "@imify/core/download-utils";
+import { toast } from "@imify/stores";
+import { reserveUniqueFileName } from "@imify/core/file-name-pattern";
 import { toUserFacingConversionError } from "@imify/core/error-utils";
 import type { FormatConfig, ImageFormat } from "@imify/core/types";
+import { convertImageToPdf } from "@imify/engine/converter/pdf-engine";
 import type { StreamingZipLevel } from "@imify/engine/converter/streaming-zip";
+import { createMultiFileExportSink } from "../../../shared/multi-file-export-sink";
 import type { BatchExportAction, BatchQueueItem } from "../types";
-import { downloadWithFilename, runWithConcurrency, sleep } from "../utils";
+import { downloadWithFilename, runWithConcurrency } from "../utils";
 import { PackagerWorkerClient } from "../workers";
 import type { PackagerInputEntry, PackagerJobMode } from "../workers";
 
@@ -68,14 +67,17 @@ export function resolveBatchZipLevelForEntries(
   return allAlreadyCompressed ? 0 : 6;
 }
 
+function sanitizeBaseName(fileName: string): string {
+  const stripped = fileName.replace(/\.[^.]+$/, "").trim();
+  return stripped.length ? stripped : "output";
+}
+
 export function useBatchExportActions({
   queue,
   config,
-  onClosePdfSplit,
 }: {
   queue: BatchQueueItem[];
   config: FormatConfig;
-  onClosePdfSplit: () => void;
 }) {
   const { t } = useTranslation("processor");
   const [isExporting, setIsExporting] = useState(false);
@@ -109,56 +111,42 @@ export function useBatchExportActions({
     if (!successful.length || isExporting) {
       return;
     }
-    const confirmed = await confirmBatchDownload(successful.length);
-    if (!confirmed) return;
+
+    const sink = await createMultiFileExportSink({
+      estimatedCount: successful.length,
+      downloadDelayMs: 120,
+    });
+    if (!sink) return;
+
+    const usedNames = new Set<string>();
+    const targets = successful.map((item) => ({
+      blob: item.outputBlob as Blob,
+      fileName: reserveUniqueFileName(item.outputFileName as string, usedNames),
+    }));
 
     setIsExporting(true);
     setActiveExportAction("one_by_one");
     try {
-      for (const item of successful) {
-        await downloadWithFilename(
-          item.outputBlob as Blob,
-          item.outputFileName as string,
+      if (sink.mode === "directory") {
+        await runWithConcurrency(targets, 4, async (target) => {
+          await sink.saveFile(target.blob, target.fileName);
+        });
+        toast.success(
+          t("batchSavedToFolderToast", { count: targets.length }),
         );
-        await sleep(120);
+      } else {
+        for (const target of targets) {
+          await sink.saveFile(target.blob, target.fileName);
+        }
       }
     } catch (error) {
       toast.error(
-        toUserFacingConversionError(error, t("batchErrors.exportIndividual")),
-      );
-    } finally {
-      setIsExporting(false);
-      setActiveExportAction(null);
-    }
-  };
-
-  const saveToFolder = async () => {
-    const successful = getSuccessfulOutputs();
-    if (!successful.length || isExporting) {
-      return;
-    }
-
-    const dirPath = await pickSaveDirectory();
-    if (!dirPath) {
-      return;
-    }
-
-    setIsExporting(true);
-    setActiveExportAction("folder");
-    try {
-      await runWithConcurrency(successful, 4, async (item) => {
-        await saveBlobToDirectory(
-          dirPath,
-          item.outputFileName as string,
-          item.outputBlob as Blob,
-        );
-      });
-      toast.success(
-        t("batchSavedToFolderToast", { count: successful.length }),
-      );
-    } catch (error) {
-      toast.error(
-        toUserFacingConversionError(error, t("batchErrors.saveToFolder")),
+        toUserFacingConversionError(
+          error,
+          sink.mode === "directory"
+            ? t("batchErrors.saveToFolder")
+            : t("batchErrors.exportIndividual"),
+        ),
       );
     } finally {
       setIsExporting(false);
@@ -215,7 +203,6 @@ export function useBatchExportActions({
     if (!successful.length || isExporting) return;
     setIsExporting(true);
     setActiveExportAction("merge_pdf");
-    onClosePdfSplit();
     const exportFileName = `imify_batch_${getBatchZipTimestamp()}.pdf`;
     try {
       await runPackagerExport({
@@ -239,23 +226,55 @@ export function useBatchExportActions({
   const downloadIndividualPdfs = async () => {
     const successful = getSuccessfulOutputs();
     if (!successful.length || isExporting) return;
+
+    const sink = await createMultiFileExportSink({
+      estimatedCount: successful.length,
+      downloadDelayMs: 120,
+    });
+    if (!sink) return;
+
+    const usedNames = new Set<string>();
+    const targets = successful.map((item, index) => {
+      const baseName = sanitizeBaseName(
+        item.outputFileName || `image_${index + 1}`,
+      );
+      return {
+        blob: item.outputBlob as Blob,
+        fileName: reserveUniqueFileName(`${baseName}.pdf`, usedNames),
+      };
+    });
+
     setIsExporting(true);
     setActiveExportAction("individual_pdf");
-    onClosePdfSplit();
-    const exportFileName = `imify_batch_pdf_${getBatchZipTimestamp()}.zip`;
     try {
-      await runPackagerExport({
-        exportFileName,
-        mode: "pdf_zip",
-        zipLevel: 6,
-        entries: successful.map((item, index) => ({
-          name: item.outputFileName || `image_${index + 1}.jpg`,
-          blob: item.outputBlob as Blob,
-        })),
-      });
+      if (sink.mode === "directory") {
+        await runWithConcurrency(targets, 4, async (target) => {
+          const pdfBlob = await convertImageToPdf({
+            sourceBlob: target.blob,
+            resize: { mode: "inherit" },
+          });
+          await sink.saveFile(pdfBlob, target.fileName);
+        });
+        toast.success(
+          t("batchSavedToFolderToast", { count: targets.length }),
+        );
+      } else {
+        for (const target of targets) {
+          const pdfBlob = await convertImageToPdf({
+            sourceBlob: target.blob,
+            resize: { mode: "inherit" },
+          });
+          await sink.saveFile(pdfBlob, target.fileName);
+        }
+      }
     } catch (error) {
       toast.error(
-        toUserFacingConversionError(error, t("batchErrors.exportIndividualPdfs")),
+        toUserFacingConversionError(
+          error,
+          sink.mode === "directory"
+            ? t("batchErrors.saveToFolder")
+            : t("batchErrors.exportIndividualPdfs"),
+        ),
       );
     } finally {
       setIsExporting(false);
@@ -267,7 +286,6 @@ export function useBatchExportActions({
     isExporting,
     activeExportAction,
     downloadIndividually,
-    saveToFolder,
     downloadAsZip,
     mergeIntoPdf,
     downloadIndividualPdfs,

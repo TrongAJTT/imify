@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   closestCenter,
   DndContext,
@@ -84,8 +84,6 @@ export function BatchProcessorWorkspace({
   const syncResizeToSource = useBatchStore((s) => s.syncResizeToSource);
   const setResizeQuickStats = useBatchStore((s) => s.setResizeQuickStats);
   const [queue, setQueue] = useState<BatchQueueItem[]>([]);
-  const [isPdfSplitOpen, setIsPdfSplitOpen] = useState(false);
-  const pdfSplitRef = useRef<HTMLDivElement>(null);
   const firstQueueItem = queue[0];
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -158,16 +156,13 @@ export function BatchProcessorWorkspace({
   });
   const {
     isExporting,
-    activeExportAction,
     downloadIndividually,
-    saveToFolder,
     downloadAsZip,
     mergeIntoPdf,
     downloadIndividualPdfs,
   } = useBatchExportActions({
     queue,
     config: effectiveConfig,
-    onClosePdfSplit: () => setIsPdfSplitOpen(false),
   });
   useEffect(() => {
     setBatchIsRunning(isRunning);
@@ -183,18 +178,6 @@ export function BatchProcessorWorkspace({
       clearSummary();
     }
   }, [clearSummary, queue.length, summary]);
-  useEffect(() => {
-    if (!isPdfSplitOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        pdfSplitRef.current &&
-        !pdfSplitRef.current.contains(event.target as Node)
-      )
-        setIsPdfSplitOpen(false);
-    };
-    window.addEventListener("pointerdown", handlePointerDown);
-    return () => window.removeEventListener("pointerdown", handlePointerDown);
-  }, [isPdfSplitOpen]);
   useEffect(() => {
     if (!firstQueueItem) return;
     let active = true;
@@ -502,12 +485,9 @@ export function BatchProcessorWorkspace({
       {summary && !isRunning && queue.length > 0 ? (
         <div className="mb-4">
           <BatchSummaryCard
-            activeExportAction={activeExportAction}
-            canSaveToFolder={canSaveToDirectory()}
             supportsPdfExport={supportsPdfExport}
             formatBytes={formatBytes}
             isExporting={isExporting}
-            isPdfSplitOpen={isPdfSplitOpen}
             onDownloadAsZip={() => {
               void downloadAsZip();
             }}
@@ -520,12 +500,7 @@ export function BatchProcessorWorkspace({
             onMergeIntoPdf={() => {
               void mergeIntoPdf();
             }}
-            onSaveToFolder={() => {
-              void saveToFolder();
-            }}
-            onTogglePdfSplit={() => setIsPdfSplitOpen((current) => !current)}
             outputTotalAfterRun={outputTotalAfterRun}
-            pdfSplitRef={pdfSplitRef}
             reductionPercent={reductionPercent}
             savedToFolderCount={savedToFolderCount}
             sourceTotalAfterRun={sourceTotalAfterRun}

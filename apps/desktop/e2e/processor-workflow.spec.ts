@@ -388,7 +388,7 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     );
 
     const downloadZipBtn = page
-      .locator("main button", { hasText: /Download ZIP|Tải tệp ZIP/i })
+      .locator("main button", { hasText: /^(Export|Xuất)$/i })
       .first();
     await expect(downloadZipBtn).toBeEnabled();
     await downloadZipBtn.click();
