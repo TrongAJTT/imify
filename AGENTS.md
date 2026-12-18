@@ -63,8 +63,13 @@ All UI across `packages/ui`, `packages/features`, and `apps/*` MUST follow the *
 
 ### Before Modifying Existing Code:
 
+- **Tiered Context Exploration**:
+  1. **Structural Map (`CodeGraph MCP`)**: Run `codegraph_explore` first to map callers, callees, entry points, and cross-package blast radius (`packages/*` → `apps/*`).
+  2. **Semantic Verification (`LSP MCP`, when configured)**: Use `gopls` / `typescript-language-server` for exact Go implicit interface implementations, cross-package TypeScript references, symbol renames, and post-edit diagnostics. Exclude `node_modules`, `dist`, `.next`, `.turbo`, `public/wasm`, and `apps/*/assets` from language-server indexing.
+  3. **Lexical Search (`rg`)**: Use `rg` (ripgrep) for string literals, CSS tokens, i18n keys, env/config entries, and error messages.
+  4. **Targeted Reads**: Read only the relevant line ranges with `read_file` before editing.
+- **Go ↔ TypeScript Cross-Boundary Tracing (`apps/desktop`)**: Trace Wails v3 boundaries explicitly via the generated contract in `apps/desktop/src/bindings/github.com/imify/desktop/` (`BridgeService` in `apps/desktop/bridge_service.go`) and runtime events (`app.Event.Emit` in `apps/desktop/main.go` ↔ `Events.On` in `apps/desktop/src/adapters/`).
 - **Inspect Related Implementations**: Search existing tools and packages to avoid reinventing patterns.
-- **Use CodeGraph MCP**: Run `codegraph_explore` to inspect symbol callers, callees, and dependencies across the monorepo.
 - **Check Execution Context**: Distinguish between Next.js (Server vs. Client Component) and Extension (Background Service Worker, Options, Sidepanel, Content Script).
 - **Memory & Resource Safety**: Always handle `OffscreenCanvas`, `ImageBitmap` lifecycle explicitly (`bitmap.close()`, variable cleanup) to prevent tab OOM crashes.
 
