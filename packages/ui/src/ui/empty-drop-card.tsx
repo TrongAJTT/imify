@@ -2,6 +2,7 @@ import React, { type ReactNode, useRef, useState, useEffect } from "react";
 import { Heading, MutedText } from "./typography";
 import { Button } from "./button";
 import { SecondaryButton } from "./secondary-button";
+import { cn } from "./utils";
 import { Clipboard, Link2, Loader2, Plus } from "lucide-react";
 import { useTranslation } from "@imify/i18n";
 
@@ -10,6 +11,7 @@ interface EmptyDropCardProps {
   title: string;
   subtitle?: string;
   topRightSlot?: ReactNode;
+  errorMessage?: string | null;
   onDropFiles?: (files: FileList | null) => void;
   onClick?: () => void;
   fileInput?: {
@@ -18,6 +20,7 @@ interface EmptyDropCardProps {
     onInputFiles: (files: FileList | null) => void;
   };
   className?: string;
+  dropzoneClassName?: string;
   iconWrapperClassName?: string;
   titleClassName?: string;
   subtitleClassName?: string;
@@ -32,10 +35,12 @@ export function EmptyDropCard({
   title,
   subtitle,
   topRightSlot,
+  errorMessage,
   onDropFiles,
   onClick,
   fileInput,
   className = "",
+  dropzoneClassName = "",
   iconWrapperClassName = "",
   titleClassName = "",
   subtitleClassName = "",
@@ -46,6 +51,7 @@ export function EmptyDropCard({
 }: EmptyDropCardProps) {
   const { t } = useTranslation(["common", "processor"]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const [menuPosition, setMenuPosition] = useState<{
     x: number;
@@ -86,7 +92,10 @@ export function EmptyDropCard({
     }
   };
 
+  const hasContextMenu = Boolean(onPasteFiles || onProcessUrls);
+
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (!hasContextMenu) return;
     touchStartPos.current = { x: e.clientX, y: e.clientY };
     startLongPress(e.clientX, e.clientY);
   };
@@ -106,6 +115,7 @@ export function EmptyDropCard({
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
+    if (!hasContextMenu) return;
     e.preventDefault();
     setMenuPosition({ x: e.clientX, y: e.clientY });
   };
@@ -176,14 +186,17 @@ export function EmptyDropCard({
   };
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={cn("relative flex flex-col", className)}>
       {fileInput ? (
         <input
           ref={inputRef}
           className="hidden"
           accept={fileInput.accept}
           multiple={fileInput.multiple}
-          onChange={(event) => fileInput.onInputFiles(event.target.files)}
+          onChange={(event) => {
+            fileInput.onInputFiles(event.target.files);
+            event.currentTarget.value = "";
+          }}
           type="file"
         />
       ) : null}
@@ -199,9 +212,22 @@ export function EmptyDropCard({
             handleClick();
           }
         }}
-        onDragOver={(event) => event.preventDefault()}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          setIsDragOver(true);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!isDragOver) setIsDragOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setIsDragOver(false);
+          }
+        }}
         onDrop={(event) => {
           event.preventDefault();
+          setIsDragOver(false);
           onDropFiles?.(event.dataTransfer.files);
         }}
         onContextMenu={handleContextMenu}
@@ -209,7 +235,13 @@ export function EmptyDropCard({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerMove={handlePointerMove}
-        className="group flex min-h-[240px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 px-6 py-12 text-center transition-colors hover:bg-slate-100 [&.file-drop-target-active]:border-sky-500 [&.file-drop-target-active]:bg-sky-50/70 dark:border-slate-600 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 dark:[&.file-drop-target-active]:border-sky-400 dark:[&.file-drop-target-active]:bg-sky-950/30 bg-slate-50 select-none"
+        className={cn(
+          "group flex min-h-[240px] flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors select-none",
+          isDragOver
+            ? "border-sky-500 bg-sky-50/70 dark:border-sky-400 dark:bg-sky-950/30"
+            : "border-slate-300 bg-slate-50 hover:bg-slate-100 [&.file-drop-target-active]:border-sky-500 [&.file-drop-target-active]:bg-sky-50/70 dark:border-slate-600 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 dark:[&.file-drop-target-active]:border-sky-400 dark:[&.file-drop-target-active]:bg-sky-950/30",
+          dropzoneClassName,
+        )}
       >
         <div
           className={`mb-4 rounded-full border border-slate-100 bg-white p-4 shadow-sm transition-transform group-hover:-translate-y-1 dark:border-slate-700/50 dark:bg-slate-800 ${iconWrapperClassName}`}
@@ -223,6 +255,11 @@ export function EmptyDropCard({
           <MutedText className={`mt-1.5 ${subtitleClassName}`}>
             {subtitle}
           </MutedText>
+        ) : null}
+        {errorMessage ? (
+          <p className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">
+            {errorMessage}
+          </p>
         ) : null}
       </div>
 

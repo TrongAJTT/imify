@@ -1,14 +1,11 @@
 import { HelpCircle } from "lucide-react";
 import React, { type ReactNode } from "react";
 
-import { InfoPopover } from "./info-popover";
+import { Select, type SelectOption } from "./select";
 import { LabelText } from "./typography";
 import { Tooltip } from "./tooltip";
 
-export interface SelectInputOption {
-  value: string;
-  label: string;
-}
+export type SelectInputOption = SelectOption<string>;
 
 export function SelectInput({
   label,
@@ -50,18 +47,14 @@ export function SelectInput({
       >
         {labelElement}
       </LabelText>
-      <select
+      <Select
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        options={options}
+        onChange={onChange}
         disabled={disabled}
-        className="w-full h-9 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 px-3 text-xs leading-5 text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-      >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+        fullWidth
+        size="default"
+      />
     </div>
   );
 }
