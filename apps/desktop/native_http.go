@@ -28,6 +28,8 @@ const (
 type NativeCapabilities struct {
 	Available         bool     `json:"available"`
 	CpuCores          int      `json:"cpuCores"`
+	TotalMemoryMb     int      `json:"totalMemoryMb"`
+	AvailableMemoryMb int      `json:"availableMemoryMb"`
 	NativeCodecs      []string `json:"nativeCodecs"`
 	NativeResizers    []string `json:"nativeResizers"`
 	NativeAiAvailable bool     `json:"nativeAiAvailable"`
@@ -185,9 +187,13 @@ func (s *NativeServer) Capabilities() NativeCapabilities {
 		}
 	}
 
+	totalMemoryMb, availableMemoryMb := readSystemMemoryMb()
+
 	return NativeCapabilities{
 		Available:         true,
 		CpuCores:          runtime.NumCPU(),
+		TotalMemoryMb:     totalMemoryMb,
+		AvailableMemoryMb: availableMemoryMb,
 		NativeCodecs:      codecs,
 		NativeResizers:    resizers,
 		NativeAiAvailable: len(providers) > 0,

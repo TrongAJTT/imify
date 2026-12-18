@@ -20,6 +20,7 @@ import {
 import { useTranslation } from "@imify/i18n";
 import { canSaveToDirectory } from "@imify/core/download-utils";
 import { readImageDimensions } from "@imify/core/file-name-pattern";
+import { readImageDimensionsFromHeader } from "@imify/core/image-dimensions";
 import { buildResizeQuickStatsFromDimensions } from "@imify/core/resize-quick-stats";
 import { fetchRemoteImagesFromUrls } from "@imify/engine/converter/remote-image-import";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
@@ -41,10 +42,17 @@ import {
 } from "./utils";
 import { useBatchExecution } from "./hooks/use-batch-execution";
 import { useBatchExportActions } from "./hooks/use-batch-export-actions";
+import type { BatchConcurrencyPreference } from "../performance-preferences";
 import { isCommonImageFile, sanitizeFile } from "../../shared/image-file-utils";
 import { HeroProgressCard } from "../../shared/hero-progress-card";
 
-export function BatchProcessorWorkspace() {
+export interface BatchProcessorWorkspaceProps {
+  batchConcurrency?: BatchConcurrencyPreference;
+}
+
+export function BatchProcessorWorkspace({
+  batchConcurrency,
+}: BatchProcessorWorkspaceProps = {}) {
   const { t } = useTranslation(["processor", "common"]);
   const { config: batchConfig } = useProcessorContextConfig("batch");
   const {
@@ -138,6 +146,7 @@ export function BatchProcessorWorkspace() {
     queue,
     setQueue,
     config: effectiveConfig,
+    batchConcurrency,
     stripExif,
     fileNamePattern,
     watermark,
@@ -242,45 +251,61 @@ export function BatchProcessorWorkspace() {
         },
       );
 
-      const nextItems: BatchQueueItem[] = sanitizedFiles.map((file) => ({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        file,
-        status: file.size > MAX_FILE_SIZE_BYTES ? "error" : "queued",
-        percent: file.size > MAX_FILE_SIZE_BYTES ? 100 : 0,
-        message:
-          file.size > MAX_FILE_SIZE_BYTES
-            ? t("batchSkippedFileTooLarge", {
-                maxMb: Math.round(MAX_FILE_SIZE_BYTES / 1024 / 1024),
-              })
-            : undefined,
-      }));
+      const headerDims = await runWithConcurrency(
+        sanitizedFiles,
+        8,
+        async (file) => readImageDimensionsFromHeader(file),
+      );
+
+      const nextItems: BatchQueueItem[] = sanitizedFiles.map((file, index) => {
+        const dims = headerDims[index];
+        return {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          file,
+          sourceWidth: dims?.width,
+          sourceHeight: dims?.height,
+          status: file.size > MAX_FILE_SIZE_BYTES ? "error" : "queued",
+          percent: file.size > MAX_FILE_SIZE_BYTES ? 100 : 0,
+          message:
+            file.size > MAX_FILE_SIZE_BYTES
+              ? t("batchSkippedFileTooLarge", {
+                  maxMb: Math.round(MAX_FILE_SIZE_BYTES / 1024 / 1024),
+                })
+              : undefined,
+        };
+      });
 
       if (!nextItems.length) return;
       setQueue((current) => [...current, ...nextItems]);
 
       toast.success(t("batchImportedFiles", { count: nextItems.length }));
 
-      void runWithConcurrency(nextItems, 4, async (item) => ({
-        id: item.id,
-        dimensions: await readImageDimensions(item.file),
-      })).then((dimensionResults) => {
-        const dimensionMap = new Map(
-          dimensionResults.map((entry) => [entry.id, entry.dimensions]),
-        );
-        setQueue((currentQueue) =>
-          currentQueue.map((queueItem) => {
-            const matchedDims = dimensionMap.get(queueItem.id);
-            if (!matchedDims) {
-              return queueItem;
-            }
-            return {
-              ...queueItem,
-              sourceWidth: matchedDims.width,
-              sourceHeight: matchedDims.height,
-            };
-          }),
-        );
-      });
+      const unresolvedItems = nextItems.filter(
+        (item) => !item.sourceWidth || !item.sourceHeight,
+      );
+      if (unresolvedItems.length > 0) {
+        void runWithConcurrency(unresolvedItems, 4, async (item) => ({
+          id: item.id,
+          dimensions: await readImageDimensions(item.file),
+        })).then((dimensionResults) => {
+          const dimensionMap = new Map(
+            dimensionResults.map((entry) => [entry.id, entry.dimensions]),
+          );
+          setQueue((currentQueue) =>
+            currentQueue.map((queueItem) => {
+              const matchedDims = dimensionMap.get(queueItem.id);
+              if (!matchedDims) {
+                return queueItem;
+              }
+              return {
+                ...queueItem,
+                sourceWidth: matchedDims.width,
+                sourceHeight: matchedDims.height,
+              };
+            }),
+          );
+        });
+      }
     } finally {
       closeImportProgress();
     }

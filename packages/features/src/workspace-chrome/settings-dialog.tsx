@@ -45,8 +45,11 @@ import {
   type WorkspaceLayoutPreferences,
 } from "./layout-preferences";
 import {
+  BATCH_CONCURRENCY_OPTIONS,
+  normalizeBatchConcurrencyPreference,
   normalizePerformancePreferences,
   resolvePdfStudioLazyPagination,
+  type BatchConcurrencyPreference,
   type PerformancePreferences,
 } from "../processor/performance-preferences";
 import { DevModeExportDialog } from "../dev-mode/dev-mode-export-dialog";
@@ -236,6 +239,9 @@ export function WorkspaceSettingsDialog({
 
   const safePerformancePreferences = normalizePerformancePreferences(
     performancePreferences,
+  );
+  const selectedBatchConcurrency = normalizeBatchConcurrencyPreference(
+    safePerformancePreferences.batchConcurrency,
   );
 
   const updatePerformancePreferences = (next: PerformancePreferences) => {
@@ -596,6 +602,49 @@ export function WorkspaceSettingsDialog({
                         colorWhenEnabled="sky"
                       />
                     </div>
+                  </section>
+                  <section className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                    <SettingsItemHeader
+                      title={t(
+                        "performance.batchConcurrencyTitle",
+                        "BATCH CONCURRENCY",
+                      )}
+                      description={t(
+                        "performance.batchConcurrencyDesc",
+                        "Automatically scales parallel workers based on available RAM and CPU, or choose a fixed count (1–8).",
+                      )}
+                    />
+                    <SegmentedControl
+                      groupClassName="flex w-full"
+                      buttonClassName="flex-1 justify-center px-2"
+                      value={String(selectedBatchConcurrency)}
+                      onChange={(value) => {
+                        const nextValue: BatchConcurrencyPreference =
+                          value === "auto"
+                            ? "auto"
+                            : normalizeBatchConcurrencyPreference(Number(value));
+                        updatePerformancePreferences({
+                          ...safePerformancePreferences,
+                          batchConcurrency: nextValue,
+                        });
+                      }}
+                      options={BATCH_CONCURRENCY_OPTIONS.map((option) => ({
+                        value: String(option),
+                        label:
+                          option === "auto"
+                            ? t("performance.batchConcurrencyAuto", "Auto")
+                            : String(option),
+                      }))}
+                    />
+                    {selectedBatchConcurrency !== "auto" && (
+                      <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                        {t("performance.batchConcurrencyManualHint", {
+                          count: selectedBatchConcurrency,
+                          defaultValue:
+                            "Fixed at {{count}} worker(s). Manual mode bypasses automatic RAM safety limits.",
+                        })}
+                      </p>
+                    )}
                   </section>
                   {getPlatformCapabilities().supportsNativeEngine && (
                     <section className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">

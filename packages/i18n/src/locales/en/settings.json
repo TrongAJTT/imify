@@ -51,7 +51,11 @@
     "optimizationTitle": "MEMORY & DEVICE OPTIMIZATION",
     "optimizationDesc": "Options to reduce RAM memory footprint and optimize experience on large files or lower-end devices.",
     "pdfStudioLazyPagination": "Lazy Load Pages by Pagination (PDF Studio)",
-    "pdfStudioLazyPaginationDesc": "Only preload thumbnails for pages within the active pagination view to optimize RAM usage (recommended for mobile or large PDF documents)."
+    "pdfStudioLazyPaginationDesc": "Only preload thumbnails for pages within the active pagination view to optimize RAM usage (recommended for mobile or large PDF documents).",
+    "batchConcurrencyTitle": "BATCH CONCURRENCY",
+    "batchConcurrencyDesc": "Automatically scales parallel workers based on available RAM and CPU, or choose a fixed count (1–8).",
+    "batchConcurrencyAuto": "Auto",
+    "batchConcurrencyManualHint": "Fixed at {{count}} worker(s). Manual mode bypasses automatic RAM safety limits."
   },
   "warnings": {
     "sectionTitle": "Warnings",

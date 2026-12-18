@@ -567,7 +567,11 @@ export default function OptionsPage() {
         return (
           <ProcessorWorkspaceShell
             context="batch"
-            workspace={<BatchProcessorTab />}
+            workspace={
+              <BatchProcessorTab
+                batchConcurrency={safePerformancePreferences.batchConcurrency}
+              />
+            }
           />
         )
       case "splicing":

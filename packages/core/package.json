@@ -21,6 +21,7 @@
     "./error-utils": "./src/error-utils.ts",
     "./file-name-pattern": "./src/file-name-pattern.ts",
     "./format-config": "./src/format-config.ts",
+    "./image-dimensions": "./src/image-dimensions.ts",
     "./image-utils": "./src/image-utils.ts",
     "./indexed-db": "./src/indexed-db.ts",
     "./jxl-options": "./src/jxl-options.ts",

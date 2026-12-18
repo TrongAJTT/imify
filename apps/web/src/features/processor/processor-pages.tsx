@@ -396,5 +396,9 @@ export function ProcessorWorkPage({
     return <SingleProcessorWorkspace />;
   }
 
-  return <BatchProcessorWorkspace />;
+  return (
+    <BatchProcessorWorkspace
+      batchConcurrency={performancePreferences.batchConcurrency}
+    />
+  );
 }

@@ -1,15 +1,37 @@
 export const PERFORMANCE_PREFERENCES_KEY = "imify_performance_preferences"
 
 export type EngineExecutionMode = "auto" | "native" | "wasm"
+export type BatchConcurrencyPreference = "auto" | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+
+export const BATCH_CONCURRENCY_OPTIONS: readonly BatchConcurrencyPreference[] = [
+  "auto",
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8
+]
 
 export interface PerformancePreferences {
   pdfStudioLazyPagination?: boolean
   engineExecutionMode?: EngineExecutionMode
+  batchConcurrency?: BatchConcurrencyPreference
 }
 
 export const DEFAULT_PERFORMANCE_PREFERENCES: PerformancePreferences = {
   pdfStudioLazyPagination: undefined,
-  engineExecutionMode: "auto"
+  engineExecutionMode: "auto",
+  batchConcurrency: "auto"
+}
+
+export function normalizeBatchConcurrencyPreference(value: unknown): BatchConcurrencyPreference {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 8) {
+    return value as BatchConcurrencyPreference
+  }
+  return "auto"
 }
 
 export function normalizePerformancePreferences(value: unknown): PerformancePreferences {
@@ -29,7 +51,8 @@ export function normalizePerformancePreferences(value: unknown): PerformancePref
       typeof input.pdfStudioLazyPagination === "boolean"
         ? input.pdfStudioLazyPagination
         : undefined,
-    engineExecutionMode
+    engineExecutionMode,
+    batchConcurrency: normalizeBatchConcurrencyPreference(input.batchConcurrency)
   }
 }
 

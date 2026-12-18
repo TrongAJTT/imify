@@ -603,7 +603,11 @@ export function App() {
         return (
           <ProcessorWorkspaceShell
             context="batch"
-            workspace={<BatchProcessorWorkspace />}
+            workspace={
+              <BatchProcessorWorkspace
+                batchConcurrency={performancePreferences.batchConcurrency}
+              />
+            }
           />
         );
       case "splicing":

@@ -174,66 +174,136 @@ describe("adaptive-router", () => {
     ).toBe(true)
   })
 
-  it("caps batch concurrency based on WASM resampling memory footprint and device RAM", () => {
+  it("scales batch concurrency dynamically from RAM budget and per-worker memory cost", () => {
+    // Desktop 16 GB RAM (8 GB free), 12 threads: 12 MP & 16 MP Native Rust -> 7 workers
     expect(
       resolveSafeBatchConcurrency({
-        requestedConcurrency: 6,
-        prefersNative: false,
-        usesAdvancedWasmResampling: true,
-        usesWasmEncoder: true,
-        maxImagePixels: 12_000_000,
-        deviceMemoryGb: 16,
-        hardwareConcurrency: 12
-      })
-    ).toBe(2)
-
-    expect(
-      resolveSafeBatchConcurrency({
-        requestedConcurrency: 6,
-        prefersNative: false,
-        usesAdvancedWasmResampling: true,
-        usesWasmEncoder: true,
-        maxImagePixels: 24_000_000,
-        deviceMemoryGb: 16,
-        hardwareConcurrency: 12
-      })
-    ).toBe(1)
-
-    expect(
-      resolveSafeBatchConcurrency({
-        requestedConcurrency: 6,
-        prefersNative: false,
-        usesAdvancedWasmResampling: true,
-        usesWasmEncoder: true,
-        maxImagePixels: 4_000_000,
-        deviceMemoryGb: 4,
-        hardwareConcurrency: 8
-      })
-    ).toBe(1)
-
-    expect(
-      resolveSafeBatchConcurrency({
-        requestedConcurrency: 6,
-        prefersNative: false,
-        usesAdvancedWasmResampling: true,
-        usesWasmEncoder: false,
-        maxImagePixels: 2_000_000,
-        deviceMemoryGb: 16,
-        hardwareConcurrency: 12
-      })
-    ).toBe(3)
-
-    expect(
-      resolveSafeBatchConcurrency({
-        requestedConcurrency: 6,
         prefersNative: true,
         usesAdvancedWasmResampling: false,
         usesWasmEncoder: false,
         maxImagePixels: 12_000_000,
-        deviceMemoryGb: 16,
+        totalMemoryMb: 16_384,
+        availableMemoryMb: 8_192,
         hardwareConcurrency: 12
       })
-    ).toBe(4)
+    ).toBe(7)
+
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: true,
+        usesAdvancedWasmResampling: false,
+        usesWasmEncoder: false,
+        maxImagePixels: 16_000_000,
+        totalMemoryMb: 16_384,
+        availableMemoryMb: 8_192,
+        hardwareConcurrency: 12
+      })
+    ).toBe(7)
+
+    // Desktop 16 GB RAM (8 GB free), 12 threads: 16 MP heavy WASM encoder without squoosh_resize -> 6 workers
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: false,
+        usesAdvancedWasmResampling: false,
+        usesWasmEncoder: true,
+        wasmEncoderWeight: "heavy",
+        maxImagePixels: 16_000_000,
+        totalMemoryMb: 16_384,
+        availableMemoryMb: 8_192,
+        hardwareConcurrency: 12
+      })
+    ).toBe(6)
+
+    // Desktop 16 GB RAM (8 GB free), 12 threads: 16 MP heavy WASM encoder + squoosh_resize -> 3 workers
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        wasmEncoderWeight: "heavy",
+        maxImagePixels: 16_000_000,
+        totalMemoryMb: 16_384,
+        availableMemoryMb: 8_192,
+        hardwareConcurrency: 12
+      })
+    ).toBe(3)
+
+    // Desktop low available RAM (1.8 GB free) throttles Native Rust down to 1 worker to prevent swap
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: true,
+        usesAdvancedWasmResampling: false,
+        usesWasmEncoder: false,
+        maxImagePixels: 12_000_000,
+        totalMemoryMb: 16_384,
+        availableMemoryMb: 1_800,
+        hardwareConcurrency: 12
+      })
+    ).toBe(1)
+
+    // macOS (totalMemoryMb only, availableMemoryMb omitted): 16 GB Native Rust -> 7 workers
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: true,
+        usesAdvancedWasmResampling: false,
+        usesWasmEncoder: false,
+        maxImagePixels: 12_000_000,
+        totalMemoryMb: 16_384,
+        hardwareConcurrency: 12
+      })
+    ).toBe(7)
+
+    // Web Chrome 16 GB (deviceMemory capped at 8 GB), 12 threads: 12 MP WebP WASM + Lanczos3 -> 3 workers
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        wasmEncoderWeight: "standard",
+        maxImagePixels: 12_000_000,
+        deviceMemoryGb: 8,
+        hardwareConcurrency: 12
+      })
+    ).toBe(3)
+
+    // Web Firefox (deviceMemory undefined), 12 threads: 12 MP WebP WASM + Lanczos3 -> 2 workers
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        wasmEncoderWeight: "standard",
+        maxImagePixels: 12_000_000,
+        deviceMemoryGb: undefined,
+        hardwareConcurrency: 12
+      })
+    ).toBe(2)
+
+    // Web 4 GB RAM, 8 threads: 2 MP WebP WASM + Lanczos3 -> 3 workers
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        wasmEncoderWeight: "standard",
+        maxImagePixels: 2_000_000,
+        deviceMemoryGb: 4,
+        hardwareConcurrency: 8
+      })
+    ).toBe(3)
+
+    // Huge 24 MP image with Web 4 GB RAM + squoosh_resize -> 1 worker
+    expect(
+      resolveSafeBatchConcurrency({
+        prefersNative: false,
+        usesAdvancedWasmResampling: true,
+        usesWasmEncoder: true,
+        wasmEncoderWeight: "heavy",
+        maxImagePixels: 24_000_000,
+        deviceMemoryGb: 4,
+        hardwareConcurrency: 8
+      })
+    ).toBe(1)
   })
 
   it("routes lanczos3/catrom resize to native bridge and honors wasm preference override", async () => {

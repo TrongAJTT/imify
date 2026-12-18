@@ -1,7 +1,9 @@
-export interface ImageDimensions {
-  width: number
-  height: number
-}
+import {
+  readImageDimensionsFromHeader,
+  type ImageDimensions
+} from "./image-dimensions"
+
+export type { ImageDimensions }
 
 export interface SmartNameContext {
   pattern: string
@@ -84,6 +86,11 @@ export function reserveUniqueFileName(fileName: string, used: Set<string>): stri
 export async function readImageDimensions(sourceBlob: Blob): Promise<ImageDimensions | null> {
   if (!sourceBlob.type.startsWith("image/")) {
     return null
+  }
+
+  const headerDims = await readImageDimensionsFromHeader(sourceBlob)
+  if (headerDims) {
+    return headerDims
   }
 
   try {

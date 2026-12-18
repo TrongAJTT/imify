@@ -6,6 +6,8 @@ export type EngineBackendChoice = "native" | "wasm"
 export interface NativeEngineCapabilities {
   available: boolean
   cpuCores: number
+  totalMemoryMb?: number
+  availableMemoryMb?: number
   nativeCodecs: readonly string[]
   nativeResizers?: readonly string[]
   nativeAiAvailable: boolean
@@ -192,6 +194,19 @@ export async function getCachedNativeCapabilities(): Promise<NativeEngineCapabil
 }
 
 /**
+ * Fetches fresh native capabilities (including live availableMemoryMb) once per batch run
+ * and updates the shared cache for subsequent hot-path lookups.
+ */
+export async function getFreshNativeCapabilities(): Promise<NativeEngineCapabilities> {
+  if (!activeBridge) {
+    return DEFAULT_UNAVAILABLE_CAPABILITIES
+  }
+  const freshPromise = activeBridge.getCapabilities().catch(() => DEFAULT_UNAVAILABLE_CAPABILITIES)
+  cachedCapabilitiesPromise = freshPromise
+  return freshPromise
+}
+
+/**
  * Pure routing heuristic balancing interactive zero-IPC WebView speed against
  * high-throughput Go Native execution.
  */
@@ -234,19 +249,109 @@ export function decideRasterBackend(
   return "wasm"
 }
 
+export type WasmEncoderWeight = "standard" | "heavy"
+
 export interface BatchConcurrencyBudgetInput {
   requestedConcurrency?: number
   prefersNative: boolean
   usesAdvancedWasmResampling: boolean
   usesWasmEncoder: boolean
+  wasmEncoderWeight?: WasmEncoderWeight
   maxImagePixels?: number
+  totalMemoryMb?: number
+  availableMemoryMb?: number
   deviceMemoryGb?: number
   hardwareConcurrency?: number
 }
 
+const DEFAULT_UNKNOWN_IMAGE_PIXELS = 4_000_000
+const DESKTOP_OS_RESERVE_MB = 1024
+const DESKTOP_WEBVIEW_WASM_BUDGET_CAP_MB = 2048
+const WEB_RAM_BUDGET_CAP_MB = 1536
+
+export function estimateBatchRamBudgetMb(
+  input: Pick<
+    BatchConcurrencyBudgetInput,
+    | "prefersNative"
+    | "usesAdvancedWasmResampling"
+    | "usesWasmEncoder"
+    | "totalMemoryMb"
+    | "availableMemoryMb"
+    | "deviceMemoryGb"
+    | "hardwareConcurrency"
+  >
+): number {
+  const hardwareThreads =
+    input.hardwareConcurrency ??
+    (typeof navigator !== "undefined" && navigator.hardwareConcurrency
+      ? navigator.hardwareConcurrency
+      : 4)
+  const usesWasmMemory =
+    input.usesAdvancedWasmResampling || (input.usesWasmEncoder && !input.prefersNative)
+
+  if (typeof input.totalMemoryMb === "number" && input.totalMemoryMb > 0) {
+    let budgetMb: number
+    if (typeof input.availableMemoryMb === "number" && input.availableMemoryMb > 0) {
+      const usableAvailableMb = Math.max(256, (input.availableMemoryMb - DESKTOP_OS_RESERVE_MB) * 0.45)
+      budgetMb = Math.max(256, Math.min(input.totalMemoryMb * 0.28, usableAvailableMb))
+    } else {
+      budgetMb = Math.max(256, input.totalMemoryMb * 0.22)
+    }
+    return usesWasmMemory ? Math.min(budgetMb, DESKTOP_WEBVIEW_WASM_BUDGET_CAP_MB) : budgetMb
+  }
+
+  const deviceMemoryGb =
+    input.deviceMemoryGb ??
+    (typeof navigator !== "undefined"
+      ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+      : undefined)
+
+  if (typeof deviceMemoryGb === "number" && deviceMemoryGb > 0) {
+    return Math.min(WEB_RAM_BUDGET_CAP_MB, Math.max(384, Math.round(deviceMemoryGb * 192)))
+  }
+
+  if (hardwareThreads >= 8) {
+    return 1280
+  }
+  if (hardwareThreads >= 4) {
+    return 896
+  }
+  return 512
+}
+
+export function estimateWorkerMemoryCostMb(
+  input: Pick<
+    BatchConcurrencyBudgetInput,
+    "prefersNative" | "usesAdvancedWasmResampling" | "usesWasmEncoder" | "wasmEncoderWeight" | "maxImagePixels"
+  >
+): number {
+  const effectivePixels =
+    typeof input.maxImagePixels === "number" && input.maxImagePixels > 0
+      ? input.maxImagePixels
+      : DEFAULT_UNKNOWN_IMAGE_PIXELS
+  const mp = Math.max(0.5, effectivePixels / 1_000_000)
+  const isHeavyEncoder = input.wasmEncoderWeight === "heavy"
+
+  if (input.usesAdvancedWasmResampling) {
+    const encoderOverheadMb =
+      input.usesWasmEncoder && !input.prefersNative ? (isHeavyEncoder ? 130 : 100) : 24
+    return 64 + mp * 26 + encoderOverheadMb
+  }
+
+  if (input.prefersNative) {
+    return 48 + mp * 12
+  }
+
+  if (input.usesWasmEncoder) {
+    return isHeavyEncoder ? 135 + mp * 12 : 110 + mp * 10
+  }
+
+  return 32 + mp * 10
+}
+
 /**
- * Computes a memory-safe batch worker concurrency bounded by WASM linear heap
- * retention (~350MB per squoosh_resize worker on 12MP images) and device RAM.
+ * Computes a memory-safe batch worker concurrency dynamically from available RAM budget
+ * divided by estimated per-worker peak cost (Native Rust vs WASM encoder vs squoosh_resize).
  */
 export function resolveSafeBatchConcurrency(
   input: BatchConcurrencyBudgetInput
@@ -256,45 +361,23 @@ export function resolveSafeBatchConcurrency(
     (typeof navigator !== "undefined" && navigator.hardwareConcurrency
       ? navigator.hardwareConcurrency
       : 4)
-  const deviceMemoryGb =
-    input.deviceMemoryGb ??
-    (typeof navigator !== "undefined"
-      ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
-      : undefined)
-  const baseDefault = Math.max(1, Math.min(6, Math.floor(hardwareThreads / 2) || 2))
-  const requested =
+  const isPureNative = input.prefersNative && !input.usesAdvancedWasmResampling
+  const autoCpuCap = isPureNative
+    ? Math.max(1, Math.min(8, Math.floor(hardwareThreads * 0.65) || 2))
+    : Math.max(1, Math.min(6, Math.floor(hardwareThreads / 2) || 2))
+  const upperCap =
     typeof input.requestedConcurrency === "number" && Number.isFinite(input.requestedConcurrency)
       ? Math.max(1, Math.floor(input.requestedConcurrency))
-      : baseDefault
+      : autoCpuCap
 
-  const maxPixels = Math.max(0, input.maxImagePixels ?? 0)
-  const isLowMemory = typeof deviceMemoryGb === "number" && deviceMemoryGb > 0 && deviceMemoryGb <= 4
+  const ramBudgetMb = estimateBatchRamBudgetMb({
+    ...input,
+    hardwareConcurrency: hardwareThreads
+  })
+  const costPerWorkerMb = estimateWorkerMemoryCostMb(input)
+  const memoryBound = Math.max(1, Math.floor(ramBudgetMb / costPerWorkerMb))
 
-  if (input.usesAdvancedWasmResampling) {
-    if (maxPixels >= 20_000_000 || isLowMemory) {
-      return 1
-    }
-    if (maxPixels === 0 || maxPixels >= 6_000_000) {
-      return Math.min(requested, 2)
-    }
-    return Math.min(requested, 3)
-  }
-
-  if (input.usesWasmEncoder && !input.prefersNative) {
-    if (maxPixels >= 12_000_000 || isLowMemory) {
-      return Math.min(requested, 2)
-    }
-    return Math.min(requested, 4)
-  }
-
-  if (input.prefersNative) {
-    if (maxPixels >= 8_000_000) {
-      return Math.min(requested, 4)
-    }
-    return requested
-  }
-
-  return requested
+  return Math.max(1, Math.min(upperCap, memoryBound))
 }
 
 export async function shouldPreferNativeRasterEngine(

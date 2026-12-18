@@ -58,6 +58,13 @@ func TestNativeServerAuthAndEndpoints(t *testing.T) {
 	if healthRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on health, got %d", healthRec.Code)
 	}
+	var healthPayload NativeCapabilities
+	if err := json.Unmarshal(healthRec.Body.Bytes(), &healthPayload); err != nil {
+		t.Fatalf("failed to parse health payload: %v", err)
+	}
+	if healthPayload.TotalMemoryMb <= 0 {
+		t.Fatalf("expected totalMemoryMb > 0 in health payload, got %d", healthPayload.TotalMemoryMb)
+	}
 
 	// Returns 501 when no native codec backend is loaded
 	encodeReq := httptest.NewRequest(http.MethodPost, "/imify-native/encode?format=webp&width=2&height=2&quality=88", bytes.NewReader(make([]byte, 16)))

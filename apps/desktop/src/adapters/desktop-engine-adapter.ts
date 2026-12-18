@@ -99,6 +99,8 @@ export function bootstrapDesktopEngine(): void {
       return {
         available: Boolean(model.available),
         cpuCores: model.cpuCores || 4,
+        totalMemoryMb: model.totalMemoryMb > 0 ? model.totalMemoryMb : undefined,
+        availableMemoryMb: model.availableMemoryMb > 0 ? model.availableMemoryMb : undefined,
         nativeCodecs: Array.isArray(model.nativeCodecs) ? model.nativeCodecs : [],
         nativeResizers: Array.isArray(model.nativeResizers) ? model.nativeResizers : [],
         nativeAiAvailable: Boolean(model.nativeAiAvailable),

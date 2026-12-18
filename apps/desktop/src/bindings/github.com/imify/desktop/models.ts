@@ -38,6 +38,8 @@ export interface LocalAiModelInfo {
 export interface NativeCapabilities {
     "available": boolean;
     "cpuCores": number;
+    "totalMemoryMb": number;
+    "availableMemoryMb": number;
     "nativeCodecs": string[] | null;
     "nativeResizers": string[] | null;
     "nativeAiAvailable": boolean;

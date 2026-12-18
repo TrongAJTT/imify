@@ -51,7 +51,11 @@
     "optimizationTitle": "TỐI ƯU HÓA BỘ NHỚ & THIẾT BỊ",
     "optimizationDesc": "Các tùy chọn giúp giảm tải bộ nhớ RAM và tối ưu hóa trải nghiệm trên tệp dung lượng lớn hoặc thiết bị cấu hình yếu.",
     "pdfStudioLazyPagination": "Tải trang theo phân trang (PDF Studio)",
-    "pdfStudioLazyPaginationDesc": "Chỉ tải trước hình thu nhỏ cho các trang trong phân trang hiện tại để tối ưu hóa bộ nhớ RAM (được khuyến nghị cho thiết bị di động hoặc tệp PDF lớn)."
+    "pdfStudioLazyPaginationDesc": "Chỉ tải trước hình thu nhỏ cho các trang trong phân trang hiện tại để tối ưu hóa bộ nhớ RAM (được khuyến nghị cho thiết bị di động hoặc tệp PDF lớn).",
+    "batchConcurrencyTitle": "SỐ LUỒNG XỬ LÝ LÔ (BATCH)",
+    "batchConcurrencyDesc": "Tự động điều chỉnh số luồng song song theo RAM trống và CPU, hoặc chọn cố định từ 1–8 luồng.",
+    "batchConcurrencyAuto": "Tự động",
+    "batchConcurrencyManualHint": "Cố định {{count}} luồng. Chế độ thủ công sẽ bỏ qua giới hạn an toàn RAM tự động."
   },
   "warnings": {
     "sectionTitle": "Cảnh báo",

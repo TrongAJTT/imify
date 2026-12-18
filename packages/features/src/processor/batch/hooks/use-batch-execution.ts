@@ -4,7 +4,11 @@ import { pickSaveDirectory, saveBlobToDirectory } from "@imify/core/download-uti
 import { toUserFacingConversionError } from "@imify/core/error-utils"
 import type { FormatConfig } from "@imify/core/types"
 import { confirmOomWarning } from "@imify/stores"
-import { canUseNativeResizer } from "@imify/engine/adaptive-router"
+import {
+  estimatePixelsFromFileSize,
+  readImageDimensionsFromHeader
+} from "@imify/core/image-dimensions"
+import { canUseNativeResizer, getFreshNativeCapabilities } from "@imify/engine/adaptive-router"
 import {
   resolvePreferNativeConversion,
   shouldRunConversionInWorker
@@ -12,15 +16,16 @@ import {
 import { setConversionWorkerPoolSize, terminateConversionWorkerPool } from "@imify/engine/converter/conversion-worker-pool"
 import { shouldUseWebpWasm } from "@imify/engine/converter/webp-encoder"
 import type { BatchQueueItem, BatchRunMode, BatchSummary, BatchWatermarkConfig } from "../types"
-import { MAX_TOTAL_QUEUE_BYTES, sleep, toMb } from "../utils"
+import { MAX_TOTAL_QUEUE_BYTES, runWithConcurrency, sleep, toMb } from "../utils"
 import {
   executeProcessorItem,
   prepareWatermarkExecutionContext,
   type WatermarkExecutionContext
 } from "../../processor-pipeline"
 import {
-  detectOptimalConcurrency,
-  resolveSafeBatchConcurrency
+  normalizeBatchConcurrencyPreference,
+  resolveSafeBatchConcurrency,
+  type BatchConcurrencyPreference
 } from "../../performance-preferences"
 
 function hasHeavyWasmEncoderConfig(config: FormatConfig): boolean {
@@ -69,6 +74,7 @@ export function useBatchExecution({
   setQueue,
   config,
   concurrency,
+  batchConcurrency,
   stripExif,
   fileNamePattern,
   watermark,
@@ -78,13 +84,14 @@ export function useBatchExecution({
   setQueue: Dispatch<SetStateAction<BatchQueueItem[]>>
   config: FormatConfig
   concurrency?: number
+  batchConcurrency?: BatchConcurrencyPreference
   stripExif: boolean
   fileNamePattern: string
   watermark: BatchWatermarkConfig
   directToFolder?: BatchDirectToFolderOptions
 }) {
   const { t } = useTranslation("processor")
-  const effectiveConcurrency = concurrency ?? detectOptimalConcurrency()
+  const manualBatchConcurrency = normalizeBatchConcurrencyPreference(batchConcurrency)
   const [isRunning, setIsRunning] = useState(false)
   const [cancelRequested, setCancelRequested] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -263,37 +270,99 @@ export function useBatchExecution({
     setIsRunning(true)
 
     const startedAt = Date.now()
-    const firstItem = itemsToProcess[0]
+    const missingDimensionItems = itemsToProcess.filter(
+      (item) => !item.sourceWidth || !item.sourceHeight
+    )
+    let resolvedItems = itemsToProcess
+    if (missingDimensionItems.length > 0) {
+      const headerResults = await runWithConcurrency(
+        missingDimensionItems,
+        8,
+        async (item) => ({
+          id: item.id,
+          dimensions: await readImageDimensionsFromHeader(item.file)
+        })
+      )
+      const headerMap = new Map<string, { width: number; height: number }>()
+      for (const entry of headerResults) {
+        if (entry.dimensions) {
+          headerMap.set(entry.id, entry.dimensions)
+        }
+      }
+      if (headerMap.size > 0) {
+        resolvedItems = itemsToProcess.map((item) => {
+          const matched = headerMap.get(item.id)
+          if (!matched) {
+            return item
+          }
+          return {
+            ...item,
+            sourceWidth: matched.width,
+            sourceHeight: matched.height
+          }
+        })
+        setQueue((currentQueue) =>
+          currentQueue.map((queueItem) => {
+            const matched = headerMap.get(queueItem.id)
+            if (!matched || (queueItem.sourceWidth && queueItem.sourceHeight)) {
+              return queueItem
+            }
+            return {
+              ...queueItem,
+              sourceWidth: matched.width,
+              sourceHeight: matched.height
+            }
+          })
+        )
+      }
+    }
+
+    const firstItem = resolvedItems[0]
+    const nativeCaps = await getFreshNativeCapabilities()
     const prefersNative = await resolvePreferNativeConversion(config, {
       mode: "batch",
-      fileCount: itemsToProcess.length,
+      fileCount: resolvedItems.length,
       isLivePreview: false,
       widthHint: firstItem?.sourceWidth,
       heightHint: firstItem?.sourceHeight
     })
-    const maxImagePixels = itemsToProcess.reduce((max, item) => {
+    const maxImagePixels = resolvedItems.reduce((max, item) => {
       if (item.sourceWidth && item.sourceHeight) {
         return Math.max(max, item.sourceWidth * item.sourceHeight)
       }
-      return max
+      return Math.max(max, estimatePixelsFromFileSize(item.file.size, item.file.type))
     }, 0)
+    const usesConversionWorkerPool = !prefersNative && shouldRunConversionInWorker(config)
     const usesAdvancedResampling = Boolean(
       config.resize.resamplingAlgorithm &&
         config.resize.resamplingAlgorithm !== "browser-default" &&
         config.resize.mode !== "inherit" &&
         (config.resize.mode as string) !== "none"
     )
+    // Conversion workers do not have the native bridge registered, so they always fall back to WASM resampling.
     const usesNativeResizer =
       usesAdvancedResampling &&
+      !usesConversionWorkerPool &&
       (await canUseNativeResizer(config.resize.resamplingAlgorithm))
-    const runConcurrency = resolveSafeBatchConcurrency({
-      requestedConcurrency: effectiveConcurrency,
-      prefersNative,
-      usesAdvancedWasmResampling: usesAdvancedResampling && !usesNativeResizer,
-      usesWasmEncoder: hasHeavyWasmEncoderConfig(config),
-      maxImagePixels
-    })
-    const usesConversionWorkerPool = !prefersNative && shouldRunConversionInWorker(config)
+    const wasmEncoderWeight =
+      config.format === "avif" || config.format === "jxl" ? "heavy" : "standard"
+    const runConcurrency =
+      typeof manualBatchConcurrency === "number"
+        ? manualBatchConcurrency
+        : resolveSafeBatchConcurrency({
+            requestedConcurrency: concurrency,
+            prefersNative,
+            usesAdvancedWasmResampling: usesAdvancedResampling && !usesNativeResizer,
+            usesWasmEncoder: hasHeavyWasmEncoderConfig(config),
+            wasmEncoderWeight,
+            maxImagePixels,
+            totalMemoryMb: nativeCaps.totalMemoryMb,
+            availableMemoryMb: nativeCaps.availableMemoryMb,
+            hardwareConcurrency:
+              nativeCaps.available && nativeCaps.cpuCores > 0
+                ? nativeCaps.cpuCores
+                : undefined
+          })
     const workerPoolFormat =
       usesConversionWorkerPool && config.format !== "pdf" ? config.format : null
     if (workerPoolFormat) {
@@ -337,7 +406,7 @@ export function useBatchExecution({
           }
           const currentIndex = nextItemIndex
           nextItemIndex += 1
-          const currentItem = itemsToProcess[currentIndex]
+          const currentItem = resolvedItems[currentIndex]
           const stableQueueIndex = queueIndexById.get(currentItem.id) ?? currentIndex + 1
           const status = await processItem(
             currentItem,
