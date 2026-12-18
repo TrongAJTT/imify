@@ -9,7 +9,7 @@ import { createEngineWasmWorker } from "./runtime-adapter"
 
 import type { ImageFormat } from "@imify/core/types"
 
-type WasmWorkerFormat = Extract<ImageFormat, "avif" | "jxl">
+type WasmWorkerFormat = Extract<ImageFormat, "avif" | "jxl" | "webp"> | "mozjpeg"
 
 interface WorkerTask {
   id: number
@@ -270,11 +270,18 @@ function getPool(format: WasmWorkerFormat): WasmEncodeWorkerPool {
 }
 
 export function setWasmWorkerPoolSize(format: ImageFormat, size: number): void {
-  if (format !== "avif" && format !== "jxl") {
+  const targetFormat: WasmWorkerFormat | null =
+    format === "jpg"
+      ? "mozjpeg"
+      : format === "avif" || format === "jxl" || format === "webp"
+        ? format
+        : null
+
+  if (!targetFormat) {
     return
   }
 
-  const pool = getPool(format)
+  const pool = getPool(targetFormat)
   pool.resize(size)
 }
 

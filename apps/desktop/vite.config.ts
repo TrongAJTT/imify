@@ -19,6 +19,9 @@ const appVersionType = String(
 
 export default defineConfig({
   plugins: [react()],
+  worker: {
+    format: "es",
+  },
   clearScreen: false,
   define: {
     "process.env.IMIFY_PUBLIC_VERSION": JSON.stringify(appVersion),

@@ -82,4 +82,83 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     expect(saved.filename).toMatch(/^sample\./);
     expect(Buffer.from(saved.dataBase64, "base64").length).toBeGreaterThan(0);
   });
+
+  test("encodes default WebP via libwebp WASM SIMD worker instead of canvas.toBlob", async ({
+    page,
+  }) => {
+    const wasmRequests: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes(".wasm")) {
+        wasmRequests.push(req.url());
+      }
+    });
+
+    const recorder = await installWailsMock(page);
+    await page.goto("/");
+
+    // Create a 256x256 textured gradient PNG + measure raw canvas.toBlob WebP size at 88%
+    const { pngBase64, canvasWebpSize } = await page.evaluate(async () => {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d")!;
+      const imgData = ctx.createImageData(256, 256);
+      for (let y = 0; y < 256; y += 1) {
+        for (let x = 0; x < 256; x += 1) {
+          const i = (y * 256 + x) * 4;
+          const ripple = Math.floor(Math.sin(x * 0.21) * Math.cos(y * 0.17) * 40 + 40);
+          imgData.data[i] = (x + ripple) & 255;
+          imgData.data[i + 1] = (y + ripple * 2) & 255;
+          imgData.data[i + 2] = ((x ^ y) + ripple) & 255;
+          imgData.data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      const canvasBlob = await new Promise<Blob>((resolve) => {
+        c.toBlob((blob) => resolve(blob!), "image/webp", 0.88);
+      });
+      const pngDataUrl = c.toDataURL("image/png");
+      return {
+        pngBase64: pngDataUrl.split(",")[1] || "",
+        canvasWebpSize: canvasBlob.size,
+      };
+    });
+
+    // Switch target format to WebP in sidebar before uploading
+    const targetFormatSelect = page.locator("aside select").first();
+    await targetFormatSelect.selectOption("webp");
+
+    // Set Quality to 88
+    const qualitySlider = page.locator('aside input[type="range"]').first();
+    await qualitySlider.fill("88");
+    await qualitySlider.dispatchEvent("change");
+
+    const fileInput = page.locator('main input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: "textured-photo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(pngBase64, "base64"),
+    });
+
+    const downloadBtn = page
+      .locator("main button", { hasText: /Download|Tải xuống/i })
+      .first();
+    await expect(downloadBtn).toBeEnabled({ timeout: 15_000 });
+    await downloadBtn.click();
+
+    await expect
+      .poll(() => recorder.saveCalls.length, { timeout: 10_000 })
+      .toBeGreaterThanOrEqual(1);
+
+    const saved = recorder.saveCalls[0];
+    expect(saved.filename).toMatch(/^textured-photo.*\.webp$/);
+    const outBuf = Buffer.from(saved.dataBase64, "base64");
+    expect(outBuf.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    expect(outBuf.subarray(8, 12).toString("ascii")).toBe("WEBP");
+    expect(
+      wasmRequests.some((url) => url.includes("webp_enc_simd.wasm")),
+    ).toBe(true);
+    expect(outBuf.length).toBeLessThanOrEqual(canvasWebpSize);
+  });
 });

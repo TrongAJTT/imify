@@ -1,23 +1,34 @@
 import { clampQuality } from "@imify/core/image-utils"
 import type { WebpCodecOptions } from "@imify/core/types"
-import {
-  resolveEngineWasmFactoryModule,
-  resolveEngineWasmUrl,
-  unwrapEngineWasmFactoryModule
-} from "./runtime-adapter"
-
-interface WebpWasmModule {
-  encode: (
-    data: Uint8Array,
-    width: number,
-    height: number,
-    options: Record<string, unknown>
-  ) => Uint8Array | null
-}
+import { encodeWebpDirect } from "./wasm-direct-encoder"
+import { shouldUseEngineWasmWorkers } from "./runtime-adapter"
+import { encodeWithWasmWorker } from "./wasm-worker-pool"
 
 export interface WebpEncodeOptions {
   quality?: number
   webp?: WebpCodecOptions
+  /** Optional override for callers that explicitly want browser Canvas encoding. */
+  preferCanvas?: boolean
+}
+
+interface WebpEffortProfile {
+  method: number
+  pass: number
+  autofilter: number
+  preprocessing: number
+}
+
+// Tuned libwebp compression presets mapped from UI effort scale (1-9).
+const WEBP_EFFORT_PROFILES: Record<number, WebpEffortProfile> = {
+  1: { method: 0, pass: 1, autofilter: 0, preprocessing: 0 },
+  2: { method: 1, pass: 1, autofilter: 0, preprocessing: 0 },
+  3: { method: 2, pass: 1, autofilter: 0, preprocessing: 0 },
+  4: { method: 3, pass: 1, autofilter: 1, preprocessing: 0 },
+  5: { method: 4, pass: 2, autofilter: 1, preprocessing: 0 },
+  6: { method: 5, pass: 3, autofilter: 1, preprocessing: 0 },
+  7: { method: 5, pass: 4, autofilter: 1, preprocessing: 0 },
+  8: { method: 6, pass: 5, autofilter: 1, preprocessing: 0 },
+  9: { method: 6, pass: 6, autofilter: 1, preprocessing: 2 }
 }
 
 const WEBP_DEFAULT_OPTIONS = {
@@ -31,10 +42,10 @@ const WEBP_DEFAULT_OPTIONS = {
   filter_type: 1,
   partitions: 0,
   segments: 4,
-  pass: 1,
+  pass: 2,
   show_compressed: 0,
   preprocessing: 0,
-  autofilter: 0,
+  autofilter: 1,
   partition_limit: 0,
   alpha_compression: 1,
   alpha_filtering: 1,
@@ -48,35 +59,6 @@ const WEBP_DEFAULT_OPTIONS = {
   near_lossless: 100,
   use_delta_palette: 0,
   use_sharp_yuv: 0
-}
-
-let webpModulePromise: Promise<WebpWasmModule> | null = null
-
-function resolveWasmUrl(fileName: string): string {
-  return resolveEngineWasmUrl(fileName)
-}
-
-async function getWebpModule(): Promise<WebpWasmModule> {
-  if (!webpModulePromise) {
-    const wasmUrl = resolveWasmUrl("webp_enc.wasm")
-    const runtimeModule = resolveEngineWasmFactoryModule("webp_enc.js")
-    const module =
-      runtimeModule ??
-      (await import(/* webpackIgnore: true */ /* @vite-ignore */ resolveWasmUrl("webp_enc.js")))
-    const initWebpFactory = unwrapEngineWasmFactoryModule<WebpWasmModule>(module, "webp_enc.js")
-
-    webpModulePromise = initWebpFactory({
-      locateFile: (path: string) => {
-        if (path.endsWith(".wasm")) {
-          return wasmUrl
-        }
-
-        return path
-      }
-    }) as Promise<WebpWasmModule>
-  }
-
-  return webpModulePromise
 }
 
 function toBinaryFlag(value: boolean): number {
@@ -99,44 +81,49 @@ function clampWebpEffort(value?: number): number {
   return Math.max(1, Math.min(9, Math.round(value)))
 }
 
-function mapEffortToMethod(effort: number): number {
-  // Map UI effort scale (1-9) to libwebp method scale (0-6).
-  const normalized = Math.max(1, Math.min(9, effort))
-  return Math.round(((normalized - 1) / 8) * 6)
-}
-
-export function shouldUseWebpWasm(options?: WebpEncodeOptions): boolean {
-  const webp = options?.webp
-
-  if (!webp) {
-    return false
+function isImageDataFullyOpaque(imageData: ImageData): boolean {
+  const { data } = imageData
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] !== 255) {
+      return false
+    }
   }
-
-  const effort = clampWebpEffort(webp.effort)
-  const nearLossless = clampNearLossless(webp.nearLossless)
-
-  return Boolean(
-    webp.lossless ||
-      effort !== 5 ||
-      webp.sharpYuv ||
-      webp.preserveExactAlpha ||
-      (webp.lossless && nearLossless !== 100)
-  )
+  return true
 }
 
-function buildWebpEncodeOptions(options?: WebpEncodeOptions): Record<string, unknown> {
+/**
+ * WebP encoding defaults to libwebp WASM (SIMD when supported) across all platforms
+ * so output compression ratio is deterministic and significantly tighter than browser canvas.toBlob().
+ */
+export function shouldUseWebpWasm(options?: WebpEncodeOptions): boolean {
+  return !options?.preferCanvas
+}
+
+export function buildWebpEncodeOptions(
+  imageData: ImageData,
+  options?: WebpEncodeOptions
+): Record<string, unknown> {
   const webpOptions = options?.webp
   const lossless = Boolean(webpOptions?.lossless)
   const nearLossless = clampNearLossless(webpOptions?.nearLossless)
   const effort = clampWebpEffort(webpOptions?.effort)
+  const profile = WEBP_EFFORT_PROFILES[effort] ?? WEBP_EFFORT_PROFILES[5]
+  const preserveExactAlpha = Boolean(webpOptions?.preserveExactAlpha)
+  const hasTransparency = preserveExactAlpha || !isImageDataFullyOpaque(imageData)
 
   return {
     ...WEBP_DEFAULT_OPTIONS,
     quality: clampQuality(options?.quality),
-    method: mapEffortToMethod(effort),
+    method: profile.method,
+    pass: profile.pass,
+    autofilter: profile.autofilter,
+    preprocessing: profile.preprocessing,
+    alpha_compression: hasTransparency ? 1 : 0,
+    alpha_filtering: hasTransparency ? 1 : 0,
+    alpha_quality: hasTransparency ? 100 : 0,
     lossless: toBinaryFlag(lossless),
     near_lossless: lossless ? nearLossless : 100,
-    exact: toBinaryFlag(Boolean(webpOptions?.preserveExactAlpha)),
+    exact: toBinaryFlag(preserveExactAlpha),
     use_sharp_yuv: toBinaryFlag(Boolean(webpOptions?.sharpYuv))
   }
 }
@@ -145,13 +132,11 @@ export async function encodeWebp(
   imageData: ImageData,
   options?: WebpEncodeOptions
 ): Promise<Blob> {
-  const module = await getWebpModule()
-  const encoded = module.encode(
-    imageData.data as unknown as Uint8Array,
-    imageData.width,
-    imageData.height,
-    buildWebpEncodeOptions(options)
-  )
+  const encodeOptions = buildWebpEncodeOptions(imageData, options)
+  const encoded =
+    typeof Worker === "function" && shouldUseEngineWasmWorkers()
+      ? await encodeWithWasmWorker("webp", imageData, encodeOptions)
+      : await encodeWebpDirect(imageData, encodeOptions)
 
   if (!encoded || encoded.byteLength === 0) {
     throw new Error("WebP encoding failed in the WASM encoder")

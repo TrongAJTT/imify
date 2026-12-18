@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -38,6 +39,16 @@ func resolvePortableWindowsWebviewPath() string {
 	return webviewDir
 }
 
+// withCrossOriginIsolation attaches COOP/COEP headers so WebViews expose SharedArrayBuffer
+// for multi-threaded WASM codecs (AVIF/JXL MT) and multi-threaded ONNX Runtime inference.
+func withCrossOriginIsolation(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+		w.Header().Set("Cross-Origin-Embedder-Policy", "credentialless")
+		next.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	bridge := &BridgeService{}
 
@@ -48,7 +59,8 @@ func main() {
 			application.NewService(bridge),
 		},
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler:    application.AssetFileServerFS(assets),
+			Middleware: withCrossOriginIsolation,
 		},
 		Windows: application.WindowsOptions{
 			WebviewUserDataPath: resolvePortableWindowsWebviewPath(),

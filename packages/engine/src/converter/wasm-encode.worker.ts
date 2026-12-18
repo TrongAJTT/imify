@@ -1,19 +1,6 @@
-import {
-  resolveEngineWasmFactoryModule,
-  resolveEngineWasmUrl,
-  unwrapEngineWasmFactoryModule
-} from "./runtime-adapter"
+import { ENGINE_WASM_VARIANTS, getCachedWasmEncoderModule } from "./wasm-module-loader"
 
-interface WasmModule {
-  encode: (
-    data: Uint8Array,
-    width: number,
-    height: number,
-    options: Record<string, unknown>
-  ) => Uint8Array | null
-}
-
-type WorkerFormat = "avif" | "jxl"
+type WorkerFormat = "avif" | "jxl" | "webp" | "mozjpeg"
 
 interface EncodeRequestMessage {
   id: number
@@ -45,69 +32,6 @@ const workerPostMessage = globalThis as unknown as {
   postMessage: (message: EncodeResponseMessage, transfer?: Transferable[]) => void
 }
 
-let avifModulePromise: Promise<WasmModule> | null = null
-let jxlModulePromise: Promise<WasmModule> | null = null
-
-function resolveWasmUrl(fileName: string): string {
-  return resolveEngineWasmUrl(fileName)
-}
-
-async function loadWasmFactory(fileName: "avif_enc.js" | "jxl_enc.js"): Promise<(options: Record<string, unknown>) => Promise<WasmModule>> {
-  const runtimeModule = resolveEngineWasmFactoryModule(fileName)
-  if (runtimeModule) {
-    return unwrapEngineWasmFactoryModule<WasmModule>(runtimeModule, fileName)
-  }
-
-  const module = await import(/* webpackIgnore: true */ /* @vite-ignore */ resolveWasmUrl(fileName))
-  return unwrapEngineWasmFactoryModule<WasmModule>(module, fileName)
-}
-
-async function getAvifModule(): Promise<WasmModule> {
-  if (!avifModulePromise) {
-    const wasmUrl = resolveWasmUrl("avif_enc.wasm")
-    const initAvifFactory = await loadWasmFactory("avif_enc.js")
-
-    avifModulePromise = initAvifFactory({
-      locateFile: (path: string) => {
-        if (path.endsWith(".wasm")) {
-          return wasmUrl
-        }
-
-        return path
-      }
-    }) as Promise<WasmModule>
-  }
-
-  return avifModulePromise
-}
-
-async function getJxlModule(): Promise<WasmModule> {
-  if (!jxlModulePromise) {
-    const wasmUrl = resolveWasmUrl("jxl_enc.wasm")
-    const initJxlFactory = await loadWasmFactory("jxl_enc.js")
-
-    jxlModulePromise = initJxlFactory({
-      locateFile: (path: string) => {
-        if (path.endsWith(".wasm")) {
-          return wasmUrl
-        }
-
-        return path
-      }
-    }) as Promise<WasmModule>
-  }
-
-  return jxlModulePromise
-}
-
-async function getModuleByFormat(format: WorkerFormat): Promise<WasmModule> {
-  if (format === "avif") {
-    return getAvifModule()
-  }
-
-  return getJxlModule()
-}
-
 self.onmessage = async (event: MessageEvent<EncodeRequestMessage>) => {
   const message = event.data
 
@@ -116,7 +40,12 @@ self.onmessage = async (event: MessageEvent<EncodeRequestMessage>) => {
   }
 
   try {
-    const encoderModule = await getModuleByFormat(message.format)
+    const selectVariant = ENGINE_WASM_VARIANTS[message.format]
+    if (!selectVariant) {
+      throw new Error(`Unsupported WASM worker format: ${message.format}`)
+    }
+
+    const encoderModule = await getCachedWasmEncoderModule(message.format, selectVariant)
     const rgbaBytes = new Uint8Array(message.rgbaBuffer)
 
     const encoded = encoderModule.encode(

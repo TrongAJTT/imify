@@ -14,20 +14,7 @@ import {
 } from "./raster-processing-pipeline"
 import { encodeImageDataToTiff } from "./tiff-encoder"
 import { encodeWebp } from "./webp-encoder"
-import {
-  resolveEngineWasmFactoryModule,
-  resolveEngineWasmUrl,
-  unwrapEngineWasmFactoryModule
-} from "./runtime-adapter"
-
-interface WasmModule {
-  encode: (
-    data: Uint8Array,
-    width: number,
-    height: number,
-    options: Record<string, unknown>
-  ) => Uint8Array | null
-}
+import { ENGINE_WASM_VARIANTS, getCachedWasmEncoderModule } from "./wasm-module-loader"
 
 interface ConvertRequestMessage {
   id: number
@@ -78,61 +65,6 @@ const workerPostMessage = globalThis as unknown as {
   postMessage: (message: ConvertResponseMessage, transfer?: Transferable[]) => void
 }
 
-let avifModulePromise: Promise<WasmModule> | null = null
-let jxlModulePromise: Promise<WasmModule> | null = null
-
-function resolveWasmUrl(fileName: string): string {
-  return resolveEngineWasmUrl(fileName)
-}
-
-async function loadWasmFactory(fileName: "avif_enc.js" | "jxl_enc.js"): Promise<(options: Record<string, unknown>) => Promise<WasmModule>> {
-  const runtimeModule = resolveEngineWasmFactoryModule(fileName)
-  if (runtimeModule) {
-    return unwrapEngineWasmFactoryModule<WasmModule>(runtimeModule, fileName)
-  }
-
-  const module = await import(/* webpackIgnore: true */ /* @vite-ignore */ resolveWasmUrl(fileName))
-  return unwrapEngineWasmFactoryModule<WasmModule>(module, fileName)
-}
-
-async function getAvifModule(): Promise<WasmModule> {
-  if (!avifModulePromise) {
-    const wasmUrl = resolveWasmUrl("avif_enc.wasm")
-    const initAvifFactory = await loadWasmFactory("avif_enc.js")
-
-    avifModulePromise = initAvifFactory({
-      locateFile: (path: string) => {
-        if (path.endsWith(".wasm")) {
-          return wasmUrl
-        }
-
-        return path
-      }
-    }) as Promise<WasmModule>
-  }
-
-  return avifModulePromise
-}
-
-async function getJxlModule(): Promise<WasmModule> {
-  if (!jxlModulePromise) {
-    const wasmUrl = resolveWasmUrl("jxl_enc.wasm")
-    const initJxlFactory = await loadWasmFactory("jxl_enc.js")
-
-    jxlModulePromise = initJxlFactory({
-      locateFile: (path: string) => {
-        if (path.endsWith(".wasm")) {
-          return wasmUrl
-        }
-
-        return path
-      }
-    }) as Promise<WasmModule>
-  }
-
-  return jxlModulePromise
-}
-
 async function encodeAvifInWorker(
   imageData: ImageData,
   options?: {
@@ -140,7 +72,7 @@ async function encodeAvifInWorker(
     avif?: AvifCodecOptions
   }
 ): Promise<Blob> {
-  const avifModule = await getAvifModule()
+  const avifModule = await getCachedWasmEncoderModule("avif", ENGINE_WASM_VARIANTS.avif)
   const normalized = buildNormalizedAvifOptions(options ?? {})
   const encoded = avifModule.encode(
     imageData.data as unknown as Uint8Array,
@@ -174,7 +106,7 @@ async function encodeJxlInWorker(
   const encodeOptions = buildNormalizedJxlWasmOptions(
     buildJxlEncodeOptions(options?.quality, options?.jxl)
   )
-  const jxlModule = await getJxlModule()
+  const jxlModule = await getCachedWasmEncoderModule("jxl", ENGINE_WASM_VARIANTS.jxl)
   const encoded = jxlModule.encode(
     imageData.data as unknown as Uint8Array,
     imageData.width,

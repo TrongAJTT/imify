@@ -12,6 +12,7 @@ import avifFactoryModule from "../../assets/wasm/avif_enc.js"
 import jxlFactoryModule from "../../assets/wasm/jxl_enc.js"
 import mozjpegFactoryModule from "../../assets/wasm/mozjpeg_enc.js"
 import webpFactoryModule from "../../assets/wasm/webp_enc.js"
+import webpSimdFactoryModule from "../../assets/wasm/webp_enc_simd.js"
 import * as oxipngModule from "../../assets/wasm/oxipng.js"
 import * as resizeModule from "../../assets/wasm/squoosh_resize.js"
 import * as hqxModule from "../../assets/wasm/squooshhqx.js"
@@ -109,7 +110,8 @@ const extensionWasmFactoryMap: Record<string, unknown> = {
   "avif_enc.js": avifFactoryModule,
   "jxl_enc.js": jxlFactoryModule,
   "mozjpeg_enc.js": mozjpegFactoryModule,
-  "webp_enc.js": webpFactoryModule
+  "webp_enc.js": webpFactoryModule,
+  "webp_enc_simd.js": webpSimdFactoryModule
 }
 
 const extensionWasmModuleMap: Record<string, unknown> = {
