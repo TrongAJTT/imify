@@ -23,7 +23,12 @@ import { useSplicingPresetStore } from "@imify/stores/stores/splicing-preset-sto
 import { useSplitterPresetStore } from "@imify/stores/stores/splitter-preset-store";
 import { useWorkspaceHeaderStore } from "@imify/stores/stores/workspace-header-store";
 import { useTranslation } from "@imify/i18n";
-import { Button, SegmentedControl } from "@imify/ui";
+import {
+  Button,
+  EmptyDropCard,
+  EmptyStateCard,
+  SegmentedControl,
+} from "@imify/ui";
 import { isCommonImageFile } from "../shared/image-file-utils";
 import {
   FEATURE_MEDIA_ASSET_PATHS,
@@ -194,7 +199,6 @@ export function StudioHomeDashboard({
 }: StudioHomeDashboardProps) {
   const { t } = useTranslation("workspace");
   const appVersion = useMemo(() => getAppMetadata().version, []);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const query = useHomeSearchStore((s) => s.query);
   const clearQuery = useHomeSearchStore((s) => s.clearQuery);
@@ -204,7 +208,6 @@ export function StudioHomeDashboard({
 
   const [dropTargetTool, setDropTargetTool] =
     useState<FileHandoffTargetToolId>("single-processor");
-  const [isDragOver, setIsDragOver] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
   const [capabilities, setCapabilities] =
     useState<NativeEngineCapabilities | null>(null);
@@ -479,39 +482,23 @@ export function StudioHomeDashboard({
   return (
     <div className="flex w-full flex-col gap-5">
       {/* Studio Top Band: Command Stack (Left) + Feature Spotlight Carousel (Right) */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        {/* Left Column: Quick Drop + Recent Tools (max 3 list) + Recent Presets */}
-        <div className="flex flex-col gap-3 lg:col-span-5">
-          {/* Quick Drop Card */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragOver(true);
-            }}
-            onDragLeave={() => setIsDragOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragOver(false);
-              if (e.dataTransfer.files?.length) {
-                handleSelectedFiles(e.dataTransfer.files);
-              }
-            }}
-            className={`flex flex-col justify-between gap-3 rounded-xl border border-dashed p-3.5 transition-colors ${
-              isDragOver
-                ? "border-sky-500 bg-sky-50/70 dark:border-sky-400 dark:bg-sky-500/10"
-                : "border-slate-300 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/40"
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  <ImagePlus className="h-4 w-4" />
-                </div>
-                <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                  {t("dashboard.quickDropTitle", { defaultValue: "Quick Drop" })}
-                </span>
-              </div>
-
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
+        {/* Left Column: Expandable EmptyDropCard (Top) -> Recent Tools (Middle) -> Recent Presets (Bottom) */}
+        <div className="flex flex-col gap-3.5 lg:col-span-5">
+          <EmptyDropCard
+            className="flex-1"
+            dropzoneClassName="min-h-[156px] px-5 pb-5 pt-14"
+            icon={<ImagePlus className="h-5 w-5 text-sky-500" />}
+            iconWrapperClassName="mb-2.5 border-transparent bg-sky-100 p-3 shadow-none dark:bg-sky-900/30"
+            title={t("dashboard.quickDropTitle", { defaultValue: "Quick Drop" })}
+            titleClassName="text-sm font-semibold"
+            subtitle={t("dashboard.quickDropHint", {
+              defaultValue:
+                "Drop, paste (Ctrl+V), or browse an image to open directly.",
+            })}
+            subtitleClassName="mt-1 max-w-xs text-xs"
+            errorMessage={dropError}
+            topRightSlot={
               <SegmentedControl<FileHandoffTargetToolId>
                 value={dropTargetTool}
                 onChange={setDropTargetTool}
@@ -530,73 +517,57 @@ export function StudioHomeDashboard({
                   },
                 ]}
               />
-            </div>
+            }
+            fileInput={{
+              accept: "image/*",
+              multiple: false,
+              onInputFiles: (files) => {
+                if (files?.length) {
+                  handleSelectedFiles(files);
+                }
+              },
+            }}
+            onDropFiles={(files) => {
+              if (files?.length) {
+                handleSelectedFiles(files);
+              }
+            }}
+            onPasteFiles={(files) => {
+              if (files.length) {
+                handleSelectedFiles(files);
+              }
+            }}
+            onPasteError={(msg) => setDropError(msg)}
+          />
 
-            <div className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center">
-              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                {t("dashboard.quickDropHint", {
-                  defaultValue:
-                    "Drop, paste (Ctrl+V), or browse an image to open directly.",
-                })}
-              </p>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                className="h-8 shrink-0 px-3 text-xs"
-              >
-                {t("dashboard.quickDropBrowse", {
-                  defaultValue: "Choose image",
-                })}
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files?.length) {
-                    handleSelectedFiles(e.target.files);
-                  }
-                  e.currentTarget.value = "";
-                }}
-              />
-            </div>
-
-            {dropError ? (
-              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                {dropError}
-              </p>
-            ) : null}
-          </div>
-
-          {/* Recent Tools Card (max 3, list view with access time) */}
-          <div className="rounded-lg border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-            <div className="mb-2 flex items-center gap-1.5">
+          {/* Recent Tools (Middle): cardless header + divided list view or EmptyStateCard */}
+          <section className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-500">
                 {t("dashboard.recentToolsTitle", {
                   defaultValue: "Recent Tools",
                 })}
-              </span>
+              </h2>
             </div>
 
             {recentToolItems.length === 0 ? (
-              <p className="py-1.5 text-xs text-slate-500 dark:text-slate-400">
-                {t("dashboard.recentToolsEmpty", {
+              <EmptyStateCard
+                size="sm"
+                icon={<Clock className="h-3.5 w-3.5" />}
+                title={t("dashboard.recentToolsEmpty", {
                   defaultValue:
                     "No recent tools yet. Pick a tool below to get started.",
                 })}
-              </p>
+              />
             ) : (
-              <div className="flex flex-col gap-1">
+              <div className="divide-y divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50">
                 {recentToolItems.map((tool) => (
                   <button
                     key={tool.id}
                     type="button"
                     onClick={() => handleOpenToolWithRecent(tool.id, tool.href)}
-                    className="group flex h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="group flex h-9 w-full items-center justify-between gap-2 px-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/70"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-400 transition-colors group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400">
@@ -613,28 +584,30 @@ export function StudioHomeDashboard({
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Recent Presets Card */}
-          <div className="flex flex-1 flex-col rounded-lg border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-            <div className="mb-2 flex items-center gap-1.5">
+          {/* Recent Presets (Bottom): cardless header + divided list view or EmptyStateCard */}
+          <section className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
               <Bookmark className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 dark:text-slate-500">
                 {t("dashboard.recentPresetsTitle", {
                   defaultValue: "Recent Presets",
                 })}
-              </span>
+              </h2>
             </div>
 
             {recentPresetRows.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center py-4 text-center text-xs text-slate-500 dark:text-slate-400">
-                {t("dashboard.recentPresetsEmpty", {
+              <EmptyStateCard
+                size="sm"
+                icon={<Bookmark className="h-3.5 w-3.5" />}
+                title={t("dashboard.recentPresetsEmpty", {
                   defaultValue:
                     "No saved presets yet. Open a tool to create one.",
                 })}
-              </div>
+              />
             ) : (
-              <div className="flex flex-col gap-1">
+              <div className="divide-y divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50">
                 {recentPresetRows.map((row) => (
                   <button
                     key={row.key}
@@ -643,7 +616,7 @@ export function StudioHomeDashboard({
                       recordRecentTool(row.toolId);
                       onOpenPreset(row.module, row.id, row.context);
                     }}
-                    className="group flex h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="group flex h-9 w-full items-center justify-between gap-2 px-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/70"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-400 transition-colors group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400">
@@ -663,7 +636,7 @@ export function StudioHomeDashboard({
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </div>
 
         {/* Right Column: Tall Feature Spotlight Carousel (no thumbnail strip) */}
@@ -671,7 +644,7 @@ export function StudioHomeDashboard({
           <div
             onMouseEnter={() => setIsCarouselPaused(true)}
             onMouseLeave={() => setIsCarouselPaused(false)}
-            className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50 lg:col-span-7"
+            className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50 lg:col-span-7 lg:self-start"
           >
             {/* Fixed 16:9 Preview Stage */}
             <div className="relative aspect-video w-full overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
@@ -764,12 +737,13 @@ export function StudioHomeDashboard({
 
       {/* Categorized Tool Launcher Grid */}
       {filteredGroups.length === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-slate-50/50 py-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/30 dark:text-slate-400">
-          {t("dashboard.noToolsMatch", {
+        <EmptyStateCard
+          icon={<Search className="h-4 w-4" />}
+          title={t("dashboard.noToolsMatch", {
             query,
             defaultValue: `No tools match "${query}".`,
           })}
-        </div>
+        />
       ) : (
         <div className="flex flex-col gap-5">
           {filteredGroups.map((group) => (
