@@ -479,7 +479,7 @@ export function StudioHomeDashboard({
   return (
     <div className="flex w-full flex-col gap-5">
       {/* Studio Top Band: Command Stack (Left) + Feature Spotlight Carousel (Right) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         {/* Left Column: Quick Drop + Recent Tools (max 3 list) + Recent Presets */}
         <div className="flex flex-col gap-3 lg:col-span-5">
           {/* Quick Drop Card */}
@@ -673,8 +673,8 @@ export function StudioHomeDashboard({
             onMouseLeave={() => setIsCarouselPaused(false)}
             className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50 lg:col-span-7"
           >
-            {/* Tall Preview Stage */}
-            <div className="relative min-h-[260px] w-full flex-1 overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 lg:min-h-[340px]">
+            {/* Fixed 16:9 Preview Stage */}
+            <div className="relative aspect-video w-full overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
               <img
                 key={activeSpotlight.id}
                 src={resolveFeatureMediaAssetUrl(activeSpotlight.previewPath)}
@@ -815,7 +815,7 @@ export function StudioHomeDashboard({
                           />
 
                           {description ? (
-                            <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-slate-950/85 px-3 py-2 text-[11px] leading-relaxed text-slate-100 opacity-0 backdrop-blur-sm transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full border-t border-slate-200/80 bg-white/95 px-3 py-2 text-[11px] leading-relaxed text-slate-700 opacity-0 backdrop-blur-sm transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 dark:border-slate-800/80 dark:bg-slate-950/90 dark:text-slate-100">
                               <p className="line-clamp-3">{description}</p>
                             </div>
                           ) : null}
