@@ -41,7 +41,11 @@ import {
   type ExportStats,
 } from "../shared/hero-progress-card";
 import { PaginationBar } from "../shared/pagination-bar";
-import { confirmBatchDownload, promptRenameInput, toast } from "@imify/stores";
+import { promptRenameInput, toast } from "@imify/stores";
+import {
+  createMultiFileExportSink,
+  type MultiFileExportSink,
+} from "../shared/multi-file-export-sink";
 import { generateExportFileName } from "@imify/core";
 import { downloadWithFilename, sleep } from "../processor/batch/utils";
 import {
@@ -352,6 +356,7 @@ export function PdfToImagesWorkspace({
   const executeExport = async (
     mode: "zip" | "one_by_one",
     customInput?: string,
+    multiFileSink?: MultiFileExportSink | null,
   ) => {
     const pagesToExport = Array.from(selectedPages).sort((a, b) => a - b);
     if (pagesToExport.length === 0 || isExporting) return;
@@ -492,8 +497,12 @@ export function PdfToImagesWorkspace({
             ? smartName
             : `${smartName}.${ext}`;
 
-          await downloadWithFilename(blob, finalFileName);
-          await sleep(100);
+          if (multiFileSink) {
+            await multiFileSink.saveFile(blob, finalFileName);
+          } else {
+            await downloadWithFilename(blob, finalFileName);
+            await sleep(100);
+          }
         }
         notifyCompleted();
         return;
@@ -613,9 +622,12 @@ export function PdfToImagesWorkspace({
     }
 
     if (exportMode === "one_by_one" && pagesToExport.length > 1) {
-      const confirmed = await confirmBatchDownload(pagesToExport.length);
-      if (!confirmed) return;
-      await executeExport("one_by_one", customInput);
+      const sink = await createMultiFileExportSink({
+        estimatedCount: pagesToExport.length,
+        downloadDelayMs: 100,
+      });
+      if (!sink) return;
+      await executeExport("one_by_one", customInput, sink);
       return;
     }
 

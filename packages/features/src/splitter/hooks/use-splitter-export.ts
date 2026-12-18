@@ -7,23 +7,15 @@ import type {
   SplitterSplitSettings,
 } from "@imify/core/splitter";
 import type { ImageFormat } from "@imify/core/types";
-import {
-  exportSplitBatch,
-  isSplitterAbortError,
-  type SplitterExportDownloadMode,
-} from "@imify/engine/splitter";
-import { confirmBatchDownload, promptRenameInput, toast } from "@imify/stores";
+import { exportSplitBatch, isSplitterAbortError, type SplitterExportDownloadMode } from "@imify/engine/splitter";
+import { promptRenameInput, toast } from "@imify/stores";
 import type { BatchConcurrencyPreference } from "../../processor/performance-preferences";
 import type { ExportSplitMode } from "../../shared/export-split-button";
+import {
+  createMultiFileExportSink,
+  type MultiFileExportSink,
+} from "../../shared/multi-file-export-sink";
 import type { SplitterImageItem } from "./use-splitter-queue";
-
-const ONE_BY_ONE_DOWNLOAD_DELAY_MS = 80;
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 
 export function useSplitterExport(args: {
   images: SplitterImageItem[];
@@ -67,9 +59,12 @@ export function useSplitterExport(args: {
         return;
       }
 
+      let multiFileSink: MultiFileExportSink | null = null;
       if (downloadMode === "one_by_one" || downloadMode === "individual_pdf") {
-        const confirmed = await confirmBatchDownload(estimatedExportFileCount);
-        if (!confirmed) {
+        multiFileSink = await createMultiFileExportSink({
+          estimatedCount: estimatedExportFileCount,
+        });
+        if (!multiFileSink) {
           return;
         }
       }
@@ -126,13 +121,11 @@ export function useSplitterExport(args: {
               message,
             });
           },
-          onSliceReady:
-            downloadMode === "one_by_one" || downloadMode === "individual_pdf"
-              ? async (sliceFile) => {
-                  await saveBlobFile(sliceFile.blob, sliceFile.name);
-                  await delay(ONE_BY_ONE_DOWNLOAD_DELAY_MS);
-                }
-              : undefined,
+          onSliceReady: multiFileSink
+            ? async (sliceFile) => {
+                await multiFileSink.saveFile(sliceFile.blob, sliceFile.name);
+              }
+            : undefined,
         });
 
         if (downloadMode === "zip" && result.zipBlob) {

@@ -2,7 +2,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react"
 import { useCallback } from "react"
 import { zip } from "fflate"
 import { useTranslation } from "@imify/i18n"
-import { confirmBatchDownload, toast } from "@imify/stores"
+import { toast } from "@imify/stores"
 import { StreamingPdfWriter } from "@imify/engine"
 
 import { APP_CONFIG } from "@imify/core/config"
@@ -15,6 +15,10 @@ import { calculateLayout, calculateProcessedSize } from "./layout-engine"
 import type { SplicingExportConfig, SplicingImageItem } from "./types"
 import { buildSmartOutputFileName, reserveUniqueFileName } from "@imify/core/file-name-pattern"
 import type { ExportSplitMode } from "../shared/export-split-button"
+import {
+  createMultiFileExportSink,
+  type MultiFileExportSink,
+} from "../shared/multi-file-export-sink"
 import { useSplicingStore, resolveCanvasStyle, resolveImageStyle, resolveLayoutConfig } from "@imify/stores/stores/splicing-store"
 
 export type SplicingExportMode = ExportSplitMode
@@ -59,9 +63,13 @@ export function useSplicingExport({
     async (downloadMode: SplicingExportMode, inputValue?: string) => {
       if (images.length === 0 || isExporting) return
 
+      let multiFileSink: MultiFileExportSink | null = null
       if (downloadMode === "one_by_one" || downloadMode === "individual_pdf") {
-        const confirmed = await confirmBatchDownload(exportTargetCount)
-        if (!confirmed) return
+        multiFileSink = await createMultiFileExportSink({
+          estimatedCount: exportTargetCount,
+          downloadDelayMs: 120,
+        })
+        if (!multiFileSink) return
       }
 
       setIsExporting(true)
@@ -189,9 +197,9 @@ export function useSplicingExport({
         // Note: merged PDF filename is always `imify-splicing-<timestamp>.pdf`
         // (as required by current UX), so we don't apply the pattern to the merged PDF filename.
 
-        if (downloadMode === "one_by_one") {
+        if (downloadMode === "one_by_one" && multiFileSink) {
           for (let i = 0; i < blobs.length; i++) {
-            downloadBlob(blobs[i], buildImageFileName(i))
+            await multiFileSink.saveFile(blobs[i], buildImageFileName(i))
             const percent = 78 + Math.round(((i + 1) / Math.max(1, blobs.length)) * 20)
             toast.progress({
               id: toastId,
@@ -201,7 +209,6 @@ export function useSplicingExport({
               percent: Math.min(98, percent),
               message: t("toasts.exportDownloaded", { completed: i + 1, total: blobs.length })
             })
-            await new Promise((r) => setTimeout(r, 120))
           }
           toast.progress({
             id: toastId,
@@ -244,12 +251,12 @@ export function useSplicingExport({
             message: t("toasts.exportZipSuccess")
           })
         } else if (downloadMode === "pdf" || downloadMode === "individual_pdf") {
-          if (downloadMode === "individual_pdf") {
+          if (downloadMode === "individual_pdf" && multiFileSink) {
             for (let i = 0; i < blobs.length; i++) {
               const writer = new StreamingPdfWriter()
               await writer.addPage({ imageBlob: blobs[i] })
               const pdfBlob = await writer.finalize()
-              downloadBlob(pdfBlob, buildPdfFileName(i))
+              await multiFileSink.saveFile(pdfBlob, buildPdfFileName(i))
               const percent = 78 + Math.round(((i + 1) / Math.max(1, blobs.length)) * 20)
               toast.progress({
                 id: toastId,
