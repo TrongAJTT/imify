@@ -209,4 +209,40 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     expect(grownMetrics!.mainScrollOverflow).toBeLessThanOrEqual(2);
     expect(Math.abs(grownMetrics!.bottomGap)).toBeLessThanOrEqual(4);
   });
+
+  test("renders direct-blob comparison previews without false-positive fallback warning", async ({
+    page,
+  }) => {
+    await installWailsMock(page);
+    await page.goto("/");
+
+    const targetFormatSelect = page.locator("aside select").first();
+    await targetFormatSelect.selectOption("webp");
+
+    const pngBuffer = createMinimalPng(32, 32);
+    const fileInput = page.locator('main input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: "faithful-preview.png",
+      mimeType: "image/png",
+      buffer: pngBuffer,
+    });
+
+    const downloadBtn = page
+      .locator("main button", { hasText: /Download|Tải xuống/i })
+      .first();
+    await expect(downloadBtn).toBeEnabled({ timeout: 15_000 });
+
+    const previewStats = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      const imgs = Array.from(main?.querySelectorAll("img") ?? []);
+      const loadedImgs = imgs.filter(
+        (img) => img.complete && img.naturalWidth > 0 && img.src.startsWith("blob:"),
+      );
+      const roseWarnings = main?.querySelectorAll(".text-rose-500").length ?? 0;
+      return { loadedCount: loadedImgs.length, roseWarnings };
+    });
+
+    expect(previewStats.loadedCount).toBeGreaterThanOrEqual(2);
+    expect(previewStats.roseWarnings).toBe(0);
+  });
 });

@@ -16,8 +16,8 @@ export interface RenderImageDataPreviewResult {
 }
 
 const DEFAULT_MAX_DIMENSION = 3072
-const DEFAULT_QUALITY = 0.82
-const DEFAULT_FALLBACK_MIME_TYPES = ["image/webp", "image/png", "image/jpeg"]
+const DEFAULT_QUALITY = 1
+const DEFAULT_FALLBACK_MIME_TYPES = ["image/png", "image/webp", "image/jpeg"]
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
