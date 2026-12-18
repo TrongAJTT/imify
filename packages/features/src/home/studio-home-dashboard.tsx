@@ -23,6 +23,10 @@ import { useTranslation } from "@imify/i18n";
 import { Button, SegmentedControl } from "@imify/ui";
 import { isCommonImageFile } from "../shared/image-file-utils";
 import {
+  FEATURE_MEDIA_ASSET_PATHS,
+  resolveFeatureMediaAssetUrl,
+} from "../shared/media-assets";
+import {
   useUnifiedPresets,
   type PresetModuleType,
 } from "../shared/unified-preset-manager";
@@ -87,6 +91,23 @@ const TOOL_DESCRIPTION_KEY_MAP: Record<string, string> = {
   upscaler: "dashboard.tools.upscalerDesc",
   "qr-generator": "dashboard.tools.qrGeneratorDesc",
   "qr-reader": "dashboard.tools.qrReaderDesc",
+};
+
+const TOOL_PREVIEW_ASSET_MAP: Record<string, string> = {
+  "single-processor": FEATURE_MEDIA_ASSET_PATHS.processor.previewSingleWebp,
+  "batch-processor": FEATURE_MEDIA_ASSET_PATHS.processor.previewBatchWebp,
+  splicing: FEATURE_MEDIA_ASSET_PATHS.splicing.previewWebp,
+  splitter: FEATURE_MEDIA_ASSET_PATHS.splitter.preview1Webp,
+  filling: FEATURE_MEDIA_ASSET_PATHS.filling.previewImageWebp,
+  "collage-maker": FEATURE_MEDIA_ASSET_PATHS.collageMaker.previewWebp,
+  "pattern-generator": FEATURE_MEDIA_ASSET_PATHS.pattern.previewWebp,
+  diffchecker: FEATURE_MEDIA_ASSET_PATHS.diffchecker.previewWebp,
+  inspector: FEATURE_MEDIA_ASSET_PATHS.inspector.previewWebp,
+  "pdf-studio": FEATURE_MEDIA_ASSET_PATHS.pdfStudio.previewWebp,
+  "background-remover": FEATURE_MEDIA_ASSET_PATHS.remover.preview1Webp,
+  upscaler: FEATURE_MEDIA_ASSET_PATHS.upscaler.previewWebp,
+  "qr-generator": FEATURE_MEDIA_ASSET_PATHS.illustrations.qrGeneratorSvg,
+  "qr-reader": FEATURE_MEDIA_ASSET_PATHS.illustrations.qrReaderSvg,
 };
 
 /**
@@ -510,37 +531,56 @@ export function StudioHomeDashboard({
                 {group.title}
               </h2>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {group.items.map((tool) => {
                   const descKey = TOOL_DESCRIPTION_KEY_MAP[tool.id];
                   const description =
                     tool.description ??
                     (descKey ? t(descKey, { defaultValue: "" }) : "");
+                  const previewPath = TOOL_PREVIEW_ASSET_MAP[tool.id];
+                  const isSvgIllustration = previewPath?.endsWith(".svg");
 
                   return (
                     <button
                       key={tool.id}
                       type="button"
                       onClick={() => onOpenTool(tool.id, tool.href)}
-                      className="group flex flex-col items-start gap-1.5 rounded-lg border border-slate-200 bg-white p-3.5 text-left transition-colors hover:border-sky-400/70 hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-sky-500/60 dark:hover:bg-slate-900"
+                      className="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition-colors hover:border-sky-400/70 hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-sky-500/60 dark:hover:bg-slate-900"
                     >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500 transition-colors group-hover:bg-sky-50 group-hover:text-sky-600 dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-sky-500/15 dark:group-hover:text-sky-400">
-                            {renderWorkspaceToolIcon(tool.id, 15)}
-                          </span>
-                          <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                            {tool.label}
-                          </span>
+                      {previewPath ? (
+                        <div className="relative h-28 w-full overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
+                          <img
+                            src={resolveFeatureMediaAssetUrl(previewPath)}
+                            alt={tool.label}
+                            loading="lazy"
+                            className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.03] ${
+                              isSvgIllustration
+                                ? "object-contain p-3 bg-slate-50 dark:bg-slate-900"
+                                : "object-cover object-top"
+                            }`}
+                          />
                         </div>
-                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:text-sky-500 group-hover:opacity-100 dark:text-slate-500" />
-                      </div>
-
-                      {description ? (
-                        <p className="line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                          {description}
-                        </p>
                       ) : null}
+
+                      <div className="flex w-full flex-1 flex-col gap-1.5 p-3">
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500 transition-colors group-hover:bg-sky-50 group-hover:text-sky-600 dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-sky-500/15 dark:group-hover:text-sky-400">
+                              {renderWorkspaceToolIcon(tool.id, 15)}
+                            </span>
+                            <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                              {tool.label}
+                            </span>
+                          </div>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:text-sky-500 group-hover:opacity-100 dark:text-slate-500" />
+                        </div>
+
+                        {description ? (
+                          <p className="line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                            {description}
+                          </p>
+                        ) : null}
+                      </div>
                     </button>
                   );
                 })}
