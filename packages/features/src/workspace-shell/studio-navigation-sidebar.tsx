@@ -75,6 +75,7 @@ export function StudioNavButton({
 
 export interface StudioNavigationSidebarProps {
   headerLabel?: string;
+  topItems?: StudioNavItem[];
   groups: StudioNavGroup[];
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -87,6 +88,7 @@ export interface StudioNavigationSidebarProps {
 
 export function StudioNavigationSidebar({
   headerLabel = "Imify",
+  topItems,
   groups,
   collapsed,
   onToggleCollapse,
@@ -202,6 +204,27 @@ export function StudioNavigationSidebar({
             </button>
           </Tooltip>
         </div>
+
+        {topItems && topItems.length > 0 ? (
+          <div className="mb-1 space-y-0.5 border-b border-slate-200 pb-2 dark:border-slate-800">
+            {topItems.map((item) => (
+              <StudioNavButton
+                key={item.id}
+                active={item.active}
+                label={item.label}
+                icon={item.icon}
+                onClick={() => {
+                  if (isOverlayActive) {
+                    clearTimers();
+                    setIsHoverExpanded(false);
+                  }
+                  item.onClick();
+                }}
+                collapsed={!showExpandedLabels}
+              />
+            ))}
+          </div>
+        ) : null}
 
         {groups.map((group) => (
           <div key={group.title} className="space-y-0.5">

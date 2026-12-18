@@ -23,6 +23,7 @@ import { decodeFileToImageData } from "@imify/engine/image-pipeline/decode-image
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { useWatermarkStore } from "@imify/stores/stores/watermark-store";
 import { useTranslation } from "@imify/i18n";
+import { consumePendingToolFile } from "../shared/workspace-file-handoff";
 import {
   Button,
   EmptyDropCard,
@@ -346,7 +347,9 @@ export function SingleProcessorWorkspace({
   }, [isEditingMode, sourceFile, sourceImageData]);
 
   useEffect(() => {
-    const file = consumePendingOptimizeFile?.();
+    const file =
+      consumePendingOptimizeFile?.() ??
+      consumePendingToolFile("single-processor");
     if (file) void attachSingleFile(file);
   }, [consumePendingOptimizeFile]);
 

@@ -74,5 +74,7 @@ export * from "./qr-reader"
 export * from "./shared/feature-markdown"
 export * from "./shared/workspace-loading-state"
 export * from "./shared/global-modals-host"
+export * from "./shared/workspace-file-handoff"
+export * from "./home"
 export * from "./collage-maker/collage-layout-preview"
 

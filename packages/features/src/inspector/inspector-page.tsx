@@ -14,6 +14,7 @@ import { useInspectorStore } from "@imify/stores/stores/inspector-store";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { Button, MutedText } from "@imify/ui";
 import { useClipboardImageIntake } from "../shared/use-clipboard-image-intake";
+import { consumePendingToolFile } from "../shared/workspace-file-handoff";
 import { useTranslation } from "@imify/i18n";
 import {
   sanitizeFile,
@@ -120,6 +121,15 @@ export function SharedInspectorPage({
     },
     [],
   );
+
+  useEffect(() => {
+    const pending = consumePendingToolFile("inspector");
+    if (pending) {
+      void handleLoadFile(pending);
+    }
+    // Run once on mount to consume any queued handoff image.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useClipboardImageIntake({
     mode: "single",
