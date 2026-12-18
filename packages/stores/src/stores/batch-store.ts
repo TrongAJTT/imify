@@ -100,6 +100,8 @@ interface BatchStoreState
   resizeSyncVersion: number
   resizeQuickStats: ResizeQuickStats
   isRunning: boolean
+  batchDirectToFolder: boolean
+  batchOutputDir: string | null
   presets: SavedSetupPreset[]
   recentPresetIds: Partial<Record<SetupContext, string>>
   schemaVersion: number
@@ -129,6 +131,8 @@ export const useBatchStore = create<BatchStoreState>()(
         longest: null
       },
       isRunning: false,
+      batchDirectToFolder: false,
+      batchOutputDir: null,
       presets: [],
       recentPresetIds: {},
       presetViewByContext: createDefaultPresetViewByContext(),
@@ -225,6 +229,8 @@ export const useBatchStore = create<BatchStoreState>()(
         // Only persist the non-runtime state
         const {
           isRunning,
+          batchDirectToFolder: _batchDirectToFolder,
+          batchOutputDir: _batchOutputDir,
           isTargetFormatQualityOpen,
           isResizeOpen,
           resizeQuickStats: _resizeQuickStats,

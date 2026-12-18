@@ -1,5 +1,5 @@
 import React from "react";
-import { FileEdit, Lock, Stamp } from "lucide-react";
+import { FileEdit, FolderOutput, Lock, Stamp } from "lucide-react";
 import { CheckboxCard, SidebarCard, AccordionCard } from "@imify/ui";
 import { useTranslation } from "@imify/i18n";
 import { buildWatermarkSummary } from "./watermark-config";
@@ -27,6 +27,16 @@ interface BatchExportPanelProps {
   onStripExifChange: (enabled: boolean) => void;
   /** Callback when watermarking dialog is opened */
   onWatermarkingClick: () => void;
+  /** Whether direct-to-folder streaming toggle should be rendered (Batch + supported runtime) */
+  showDirectToFolder?: boolean;
+  /** Whether direct-to-folder streaming is active */
+  directToFolderEnabled?: boolean;
+  /** Short folder display label when selected */
+  outputDirectoryLabel?: string | null;
+  /** Callback when direct-to-folder toggle changes */
+  onDirectToFolderChange?: (enabled: boolean) => void;
+  /** Callback to pick/change output directory */
+  onPickOutputDirectory?: () => void;
   /** Whether inputs are disabled */
   disabled?: boolean;
   /** Whether batch processor is currently running */
@@ -34,8 +44,8 @@ interface BatchExportPanelProps {
 }
 
 /**
- * Export accordion for Batch Processing, combining export controls with privacy and watermarking options.
- * Renders as a collapsible AccordionCard with export settings inside.
+ * Export accordion for Single & Batch Processor, combining export controls with privacy,
+ * watermarking, and optional Desktop direct-to-folder streaming.
  */
 export function BatchExportPanel({
   fileNamePattern,
@@ -46,6 +56,11 @@ export function BatchExportPanel({
   onFileRenamingClick,
   onStripExifChange,
   onWatermarkingClick,
+  showDirectToFolder = false,
+  directToFolderEnabled = false,
+  outputDirectoryLabel,
+  onDirectToFolderChange,
+  onPickOutputDirectory,
   disabled = false,
   isRunning = false,
 }: BatchExportPanelProps) {
@@ -60,7 +75,6 @@ export function BatchExportPanel({
       icon={<Stamp size={16} />}
       label={t("exportSettings")}
       sublabel={t("performancePrivacyWatermarking")}
-      colorTheme="amber"
       defaultOpen={true}
       alwaysOpen={isRunning}
     >
@@ -86,7 +100,6 @@ export function BatchExportPanel({
             disabled={disabled || !supportsExif}
             tooltipContent={t("tooltipPrivacyMode")}
             className={!supportsExif ? "opacity-70" : ""}
-            colorTheme="amber"
           />
         )}
 
@@ -96,7 +109,6 @@ export function BatchExportPanel({
           sublabel={watermarkSummary}
           onClick={onWatermarkingClick}
           disabled={disabled}
-          colorTheme="amber"
         />
 
         <SidebarCard
@@ -105,8 +117,29 @@ export function BatchExportPanel({
           sublabel={fileNamePattern}
           onClick={onFileRenamingClick}
           disabled={disabled}
-          colorTheme="amber"
         />
+
+        {showDirectToFolder && onDirectToFolderChange ? (
+          <div className="space-y-2">
+            <CheckboxCard
+              icon={<FolderOutput size={16} />}
+              title={t("directToFolder.title")}
+              subtitle={t("directToFolder.subtitle")}
+              checked={directToFolderEnabled}
+              onChange={onDirectToFolderChange}
+              disabled={disabled}
+            />
+            {directToFolderEnabled && onPickOutputDirectory ? (
+              <SidebarCard
+                icon={<FolderOutput size={14} />}
+                label={t("directToFolder.destination")}
+                sublabel={outputDirectoryLabel || t("directToFolder.chooseFolder")}
+                onClick={onPickOutputDirectory}
+                disabled={disabled}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </AccordionCard>
   );

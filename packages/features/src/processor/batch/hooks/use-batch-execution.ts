@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
+import { pickSaveDirectory, saveBlobToDirectory } from "@imify/core/download-utils"
 import { toUserFacingConversionError } from "@imify/core/error-utils"
 import type { FormatConfig } from "@imify/core/types"
 import { confirmOomWarning } from "@imify/stores"
-import { shouldRunConversionInWorker } from "@imify/engine/converter"
+import {
+  resolvePreferNativeConversion,
+  shouldRunConversionInWorker
+} from "@imify/engine/converter"
 import { setConversionWorkerPoolSize, terminateConversionWorkerPool } from "@imify/engine/converter/conversion-worker-pool"
 import type { BatchQueueItem, BatchRunMode, BatchSummary, BatchWatermarkConfig } from "../types"
 import { MAX_TOTAL_QUEUE_BYTES, sleep, toMb } from "../utils"
@@ -26,6 +30,12 @@ export interface BatchExecutionProgress {
   concurrency: number
 }
 
+export interface BatchDirectToFolderOptions {
+  enabled: boolean
+  outputDir: string | null
+  onDirectorySelected?: (dirPath: string) => void
+}
+
 export function useBatchExecution({
   queue,
   setQueue,
@@ -33,7 +43,8 @@ export function useBatchExecution({
   concurrency,
   stripExif,
   fileNamePattern,
-  watermark
+  watermark,
+  directToFolder
 }: {
   queue: BatchQueueItem[]
   setQueue: Dispatch<SetStateAction<BatchQueueItem[]>>
@@ -42,6 +53,7 @@ export function useBatchExecution({
   stripExif: boolean
   fileNamePattern: string
   watermark: BatchWatermarkConfig
+  directToFolder?: BatchDirectToFolderOptions
 }) {
   const effectiveConcurrency = concurrency ?? detectOptimalConcurrency()
   const [isRunning, setIsRunning] = useState(false)
@@ -66,7 +78,9 @@ export function useBatchExecution({
 
   const setItemState = (
     id: string,
-    partial: Partial<Pick<BatchQueueItem, "status" | "percent" | "message" | "outputBlob" | "outputFileName">>
+    partial: Partial<
+      Pick<BatchQueueItem, "status" | "percent" | "message" | "outputBlob" | "outputBytes" | "savedPath" | "outputFileName">
+    >
   ) => {
     setQueue((current) => {
       let changed = false
@@ -80,6 +94,8 @@ export function useBatchExecution({
           merged.percent === item.percent &&
           merged.message === item.message &&
           merged.outputBlob === item.outputBlob &&
+          merged.outputBytes === item.outputBytes &&
+          merged.savedPath === item.savedPath &&
           merged.outputFileName === item.outputFileName
         if (isSame) {
           return item
@@ -95,8 +111,10 @@ export function useBatchExecution({
     item: BatchQueueItem,
     itemIndex: number,
     totalQueueCount: number,
+    totalRunCount: number,
     watermarkContext: WatermarkExecutionContext,
     signal: AbortSignal,
+    outputDirectoryPath: string | null,
     inputValue?: string
   ): Promise<"success" | "error" | "canceled"> => {
     if (signal.aborted || cancelRef.current) {
@@ -108,6 +126,8 @@ export function useBatchExecution({
       percent: 12,
       message: undefined,
       outputBlob: undefined,
+      outputBytes: undefined,
+      savedPath: undefined,
       outputFileName: undefined
     })
 
@@ -122,6 +142,13 @@ export function useBatchExecution({
         itemIndex,
         totalFiles: totalQueueCount,
         inputValue,
+        executionContext: {
+          mode: "batch",
+          fileCount: totalRunCount,
+          isLivePreview: false,
+          widthHint: item.sourceWidth,
+          heightHint: item.sourceHeight
+        },
         signal,
         onStage: (_stage, percent) => {
           if (!signal.aborted && !cancelRef.current) {
@@ -135,10 +162,29 @@ export function useBatchExecution({
         return "canceled"
       }
 
+      if (outputDirectoryPath) {
+        const written = await saveBlobToDirectory(
+          outputDirectoryPath,
+          result.outputFileName,
+          result.outputBlob
+        )
+        setItemState(item.id, {
+          status: "success",
+          percent: 100,
+          outputBlob: undefined,
+          outputBytes: result.outputBlob.size,
+          savedPath: written.path,
+          outputFileName: written.fileName
+        })
+        return "success"
+      }
+
       setItemState(item.id, {
         status: "success",
         percent: 100,
         outputBlob: result.outputBlob,
+        outputBytes: result.outputBlob.size,
+        savedPath: undefined,
         outputFileName: result.outputFileName
       })
       return "success"
@@ -149,6 +195,8 @@ export function useBatchExecution({
           percent: 0,
           message: undefined,
           outputBlob: undefined,
+          outputBytes: undefined,
+          savedPath: undefined,
           outputFileName: undefined
         })
         return "canceled"
@@ -160,6 +208,8 @@ export function useBatchExecution({
         percent: 100,
         message,
         outputBlob: undefined,
+        outputBytes: undefined,
+        savedPath: undefined,
         outputFileName: undefined
       })
       return "error"
@@ -170,6 +220,7 @@ export function useBatchExecution({
     itemsToProcess: BatchQueueItem[],
     mode: BatchRunMode,
     queueOrderSource: BatchQueueItem[],
+    outputDirectoryPath: string | null,
     inputValue?: string
   ): Promise<void> => {
     if (!itemsToProcess.length) return
@@ -183,8 +234,14 @@ export function useBatchExecution({
     setIsRunning(true)
 
     const startedAt = Date.now()
-    const usesConversionWorkerPool = shouldRunConversionInWorker(config)
-    const workerPoolFormat = usesConversionWorkerPool && config.format !== "pdf" ? config.format : null
+    const prefersNative = await resolvePreferNativeConversion(config, {
+      mode: "batch",
+      fileCount: itemsToProcess.length,
+      isLivePreview: false
+    })
+    const usesConversionWorkerPool = !prefersNative && shouldRunConversionInWorker(config)
+    const workerPoolFormat =
+      usesConversionWorkerPool && config.format !== "pdf" ? config.format : null
     if (workerPoolFormat) {
       setConversionWorkerPoolSize(workerPoolFormat, effectiveConcurrency)
     }
@@ -232,8 +289,10 @@ export function useBatchExecution({
             currentItem,
             stableQueueIndex,
             totalQueueCount,
+            totalItems,
             watermarkContext,
             abortController.signal,
+            outputDirectoryPath,
             inputValue
           )
           if (status === "success") {
@@ -285,6 +344,8 @@ export function useBatchExecution({
         percent: 0,
         message: undefined,
         outputBlob: undefined,
+        outputBytes: undefined,
+        savedPath: undefined,
         outputFileName: undefined
       }))
       setQueue(resetItems)
@@ -295,12 +356,25 @@ export function useBatchExecution({
     }
 
     if (!itemsToProcess.length) return
-    const selectedBytes = itemsToProcess.reduce((sum, item) => sum + item.file.size, 0)
-    if (selectedBytes > MAX_TOTAL_QUEUE_BYTES) {
-      const confirmed = await confirmOomWarning(toMb(selectedBytes), String(toMb(MAX_TOTAL_QUEUE_BYTES)))
-      if (!confirmed) return
+
+    let outputDirectoryPath: string | null = null
+    if (directToFolder?.enabled) {
+      outputDirectoryPath = directToFolder.outputDir || (await pickSaveDirectory())
+      if (!outputDirectoryPath) {
+        return
+      }
+      directToFolder.onDirectorySelected?.(outputDirectoryPath)
     }
-    await startBatchExecution(itemsToProcess, mode, queueOrderSource, inputValue)
+
+    if (!outputDirectoryPath) {
+      const selectedBytes = itemsToProcess.reduce((sum, item) => sum + item.file.size, 0)
+      if (selectedBytes > MAX_TOTAL_QUEUE_BYTES) {
+        const confirmed = await confirmOomWarning(toMb(selectedBytes), String(toMb(MAX_TOTAL_QUEUE_BYTES)))
+        if (!confirmed) return
+      }
+    }
+
+    await startBatchExecution(itemsToProcess, mode, queueOrderSource, outputDirectoryPath, inputValue)
   }
 
   const requestCancel = () => {

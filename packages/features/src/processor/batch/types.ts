@@ -5,7 +5,12 @@ import type { BatchFormatOptions, BatchResizeMode, BatchWatermarkConfig } from "
 
 export type BatchItemStatus = "queued" | "processing" | "success" | "error"
 export type BatchRunMode = "all" | "failed" | "all_retry"
-export type BatchExportAction = "zip" | "one_by_one" | "merge_pdf" | "individual_pdf"
+export type BatchExportAction =
+  | "zip"
+  | "one_by_one"
+  | "merge_pdf"
+  | "individual_pdf"
+  | "folder"
 export type BatchTargetFormat = Exclude<ImageFormat, "pdf"> | "mozjpeg"
 
 export const TARGET_FORMAT_OPTIONS: Array<{ value: BatchTargetFormat; label: string }> =
@@ -25,6 +30,8 @@ export interface BatchQueueItem {
   percent: number
   message?: string
   outputBlob?: Blob
+  outputBytes?: number
+  savedPath?: string
   outputFileName?: string
 }
 

@@ -29,6 +29,7 @@ import { WorkspaceSettingsDialog } from "@imify/features/workspace-chrome/settin
 import { GlobalModalsHost } from "@imify/features/shared/global-modals-host";
 import { WorkspaceLoadingState } from "@imify/features/shared/workspace-loading-state";
 import { BatchSetupSidebarPanel } from "@imify/features/processor/setup-sidebar-panel";
+import { SingleProcessorSidebarPanel } from "@imify/features/processor/single-processor-sidebar-panel";
 import { ProcessorWorkspaceShell } from "@imify/features/processor/processor-workspace-shell";
 import { EditorProvider } from "@imify/features/filling/editor-context";
 import { ProcessorSidebarShell as SharedProcessorSidebarShell } from "@imify/features/processor/processor-sidebar-shell";
@@ -667,14 +668,25 @@ export function App() {
   const configurationSidebar = useMemo(() => {
     switch (activeTool) {
       case "single-processor":
+        return (
+          <SharedProcessorSidebarShell
+            context="single"
+            workspaceSidebar={
+              <SingleProcessorSidebarPanel
+                performancePreferences={performancePreferences}
+                onOpenSettings={openPerformanceSettings}
+                enableWideSidebarGrid={enableWideSidebarGrid}
+              />
+            }
+          />
+        );
       case "batch-processor":
         return (
           <SharedProcessorSidebarShell
-            context={
-              activeTool === "single-processor" ? "single" : "batch"
-            }
+            context="batch"
             workspaceSidebar={
               <BatchSetupSidebarPanel
+                context="batch"
                 performancePreferences={performancePreferences}
                 onOpenSettings={openPerformanceSettings}
                 enableWideSidebarGrid={enableWideSidebarGrid}

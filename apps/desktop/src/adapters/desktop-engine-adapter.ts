@@ -103,6 +103,7 @@ export function bootstrapDesktopEngine(): void {
           "Content-Type": "application/octet-stream",
         },
         body: bodyCopy.buffer,
+        signal: request.signal,
       });
 
       if (!response.ok) {

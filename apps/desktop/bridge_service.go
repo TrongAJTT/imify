@@ -122,6 +122,33 @@ func (s *BridgeService) SaveFileBase64(defaultName string, dataBase64 string) (s
 	return selectedPath, nil
 }
 
+// SelectDirectory prompts the user with a native OS folder picker and authorizes it for direct batch output writes.
+// Returns an empty string without error when the user cancels the dialog.
+func (s *BridgeService) SelectDirectory() (string, error) {
+	if s.app == nil {
+		return "", errors.New("desktop application is not initialized")
+	}
+
+	dialog := s.app.Dialog.OpenFile().
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		CanCreateDirectories(true)
+
+	selectedDir, err := dialog.PromptForSingleSelection()
+	if err != nil {
+		return "", err
+	}
+	if selectedDir == "" {
+		return "", nil
+	}
+
+	cleaned := filepath.Clean(selectedDir)
+	if s.nativeServer != nil {
+		s.nativeServer.AllowOutputDirectory(cleaned)
+	}
+	return cleaned, nil
+}
+
 // OpenExternalURL opens an external link in the user's default OS browser/handler.
 func (s *BridgeService) OpenExternalURL(rawURL string) error {
 	if s.app == nil {

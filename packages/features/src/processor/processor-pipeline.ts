@@ -1,5 +1,6 @@
 import { buildSmartOutputFileName, readImageDimensions } from "@imify/core/file-name-pattern"
 import type { FormatConfig, ImageFormat, RasterWatermarkConfig } from "@imify/core/types"
+import type { EngineExecutionContext } from "@imify/engine/adaptive-router"
 import { convertImage } from "@imify/engine/converter"
 import { applyExifPolicy } from "@imify/engine/converter/exif"
 import { hasActiveWatermark, resolveWatermarkLogoBlob } from "@imify/engine/converter/watermark-renderer"
@@ -32,6 +33,7 @@ export interface ExecuteProcessorItemParams {
     present: QuickEditSnapshot
     sourceMeta: { width: number; height: number } | null
   }
+  executionContext?: EngineExecutionContext
   signal?: AbortSignal
   onStage?: (stage: ProcessorExecutionStage, percent: number) => void
 }
@@ -183,6 +185,7 @@ export async function executeProcessorItem(
     inputValue,
     requireDimensions = false,
     quickEdit,
+    executionContext,
     signal,
     onStage
   } = params
@@ -216,6 +219,7 @@ export async function executeProcessorItem(
     config,
     watermark: effectiveWatermark,
     watermarkLogoBitmap: watermarkContext?.logoBitmap ?? null,
+    executionContext,
     signal
   })
 

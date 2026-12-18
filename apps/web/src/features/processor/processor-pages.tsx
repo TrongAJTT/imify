@@ -9,6 +9,7 @@ import { BatchProcessorWorkspace } from "@imify/features/processor/batch";
 import { ProcessorPresetSelectView } from "@imify/features/processor/processor-preset-select-view";
 import { ProcessorSidebarShell } from "@imify/features/processor/processor-sidebar-shell";
 import { BatchSetupSidebarPanel } from "@imify/features/processor/setup-sidebar-panel";
+import { SingleProcessorSidebarPanel } from "@imify/features/processor/single-processor-sidebar-panel";
 import {
   useBatchStore,
   type SetupContext,
@@ -177,12 +178,22 @@ export function ProcessorWorkPage({
       <ProcessorSidebarShell
         context={context}
         workspaceSidebar={
-          <BatchSetupSidebarPanel
-            performancePreferences={performancePreferences}
-            onOpenSettings={() => openSettingsDialog("performance")}
-            enableWideSidebarGrid={enableWideSidebarGrid}
-            autoWideSidebarGridMinWidthPx={440}
-          />
+          context === "single" ? (
+            <SingleProcessorSidebarPanel
+              performancePreferences={performancePreferences}
+              onOpenSettings={() => openSettingsDialog("performance")}
+              enableWideSidebarGrid={enableWideSidebarGrid}
+              autoWideSidebarGridMinWidthPx={440}
+            />
+          ) : (
+            <BatchSetupSidebarPanel
+              context="batch"
+              performancePreferences={performancePreferences}
+              onOpenSettings={() => openSettingsDialog("performance")}
+              enableWideSidebarGrid={enableWideSidebarGrid}
+              autoWideSidebarGridMinWidthPx={440}
+            />
+          )
         }
       />
     ),

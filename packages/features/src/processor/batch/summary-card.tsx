@@ -5,16 +5,19 @@ import {
   ChevronDown,
   Download,
   FileText,
+  FolderOutput,
   Save,
   ChevronsRight,
 } from "lucide-react";
-import { Button, Subheading, MutedText, Heading, Kicker } from "@imify/ui";
+import { Button, MutedText, Heading, Kicker } from "@imify/ui";
 import { useTranslation } from "@imify/i18n";
 import type { BatchExportAction, BatchSummary } from "./types";
 
 interface BatchSummaryCardProps {
   summary: BatchSummary;
   successfulCount: number;
+  savedToFolderCount?: number;
+  canSaveToFolder?: boolean;
   targetFormat: string;
   reductionPercent: number;
   sourceTotalAfterRun: number;
@@ -25,6 +28,7 @@ interface BatchSummaryCardProps {
   isPdfSplitOpen: boolean;
   pdfSplitRef: RefObject<HTMLDivElement>;
   onDownloadAsZip: () => void;
+  onSaveToFolder?: () => void;
   onDownloadIndividually: () => void;
   onMergeIntoPdf: () => void;
   onTogglePdfSplit: () => void;
@@ -36,6 +40,8 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
   const {
     summary,
     successfulCount,
+    savedToFolderCount = 0,
+    canSaveToFolder = false,
     targetFormat,
     reductionPercent,
     sourceTotalAfterRun,
@@ -46,6 +52,7 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
     isPdfSplitOpen,
     pdfSplitRef,
     onDownloadAsZip,
+    onSaveToFolder,
     onDownloadIndividually,
     onMergeIntoPdf,
     onTogglePdfSplit,
@@ -57,6 +64,7 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
   );
 
   const isSaved = reductionPercent >= 0;
+  const totalCompletedCount = successfulCount + savedToFolderCount;
 
   return (
     <div
@@ -84,7 +92,7 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
           </MutedText>
         </div>
       </div>
-      {successfulCount > 0 ? (
+      {totalCompletedCount > 0 ? (
         <>
           <div
             className={`my-4 border-t ${
@@ -125,64 +133,89 @@ export function BatchSummaryCard(props: BatchSummaryCardProps) {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="primary"
-                disabled={isExporting}
-                onClick={onDownloadAsZip}
-              >
-                <Download size={16} className="mr-2" />
-                {activeExportAction === "zip"
-                  ? t("summaryCard.preparingZip")
-                  : t("summaryCard.downloadZip", { count: successfulCount })}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={isExporting}
-                onClick={onDownloadIndividually}
-              >
-                <Save size={16} className="mr-2" />
-                {activeExportAction === "one_by_one"
-                  ? t("summaryCard.exportingFiles")
-                  : t("summaryCard.oneByOne")}
-              </Button>
-              {supportsPdfExport ? (
-                <div className="relative" ref={pdfSplitRef}>
-                  <div className="inline-flex shadow-sm">
+              {successfulCount > 0 ? (
+                <>
+                  <Button
+                    variant="primary"
+                    disabled={isExporting}
+                    onClick={onDownloadAsZip}
+                  >
+                    <Download size={16} className="mr-2" />
+                    {activeExportAction === "zip"
+                      ? t("summaryCard.preparingZip")
+                      : t("summaryCard.downloadZip", { count: successfulCount })}
+                  </Button>
+                  {canSaveToFolder && onSaveToFolder ? (
                     <Button
                       variant="secondary"
-                      className="rounded-r-none border-r-0"
                       disabled={isExporting}
-                      onClick={onMergeIntoPdf}
+                      onClick={onSaveToFolder}
                     >
-                      <FileText size={16} className="text-red-500 mr-2" />
-                      {activeExportAction === "merge_pdf"
-                        ? t("summaryCard.mergingPdf")
-                        : t("summaryCard.mergeSinglePdf")}
+                      <FolderOutput size={16} className="mr-2" />
+                      {activeExportAction === "folder"
+                        ? t("summaryCard.savingToFolder")
+                        : t("summaryCard.saveToFolder")}
                     </Button>
-                    <Button
-                      variant="secondary"
-                      className="rounded-l-none px-2.5"
-                      aria-label={t("summaryCard.openPdfOptions")}
-                      disabled={isExporting}
-                      onClick={onTogglePdfSplit}
-                    >
-                      <ChevronDown size={16} />
-                    </Button>
-                  </div>
-                  {isPdfSplitOpen ? (
-                    <div className="absolute right-0 z-10 mt-2 min-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-1.5 flex flex-col">
-                      <Button
-                        variant="ghost"
-                        className="w-full justify-start font-normal"
-                        disabled={isExporting}
-                        onClick={onDownloadIndividualPdfs}
-                      >
-                        {activeExportAction === "individual_pdf"
-                          ? t("summaryCard.preparingIndividualPdfs")
-                          : t("summaryCard.individualPdf", { count: successfulCount })}
-                      </Button>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    disabled={isExporting}
+                    onClick={onDownloadIndividually}
+                  >
+                    <Save size={16} className="mr-2" />
+                    {activeExportAction === "one_by_one"
+                      ? t("summaryCard.exportingFiles")
+                      : t("summaryCard.oneByOne")}
+                  </Button>
+                  {supportsPdfExport ? (
+                    <div className="relative" ref={pdfSplitRef}>
+                      <div className="inline-flex shadow-sm">
+                        <Button
+                          variant="secondary"
+                          className="rounded-r-none border-r-0"
+                          disabled={isExporting}
+                          onClick={onMergeIntoPdf}
+                        >
+                          <FileText size={16} className="text-red-500 mr-2" />
+                          {activeExportAction === "merge_pdf"
+                            ? t("summaryCard.mergingPdf")
+                            : t("summaryCard.mergeSinglePdf")}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className="rounded-l-none px-2.5"
+                          aria-label={t("summaryCard.openPdfOptions")}
+                          disabled={isExporting}
+                          onClick={onTogglePdfSplit}
+                        >
+                          <ChevronDown size={16} />
+                        </Button>
+                      </div>
+                      {isPdfSplitOpen ? (
+                        <div className="absolute right-0 z-10 mt-2 min-w-[220px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-1.5 flex flex-col">
+                          <Button
+                            variant="ghost"
+                            className="w-full justify-start font-normal"
+                            disabled={isExporting}
+                            onClick={onDownloadIndividualPdfs}
+                          >
+                            {activeExportAction === "individual_pdf"
+                              ? t("summaryCard.preparingIndividualPdfs")
+                              : t("summaryCard.individualPdf", { count: successfulCount })}
+                          </Button>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
+                </>
+              ) : savedToFolderCount > 0 ? (
+                <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white/80 px-3 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-800/60 dark:bg-slate-900/60 dark:text-emerald-300">
+                  <FolderOutput size={15} />
+                  <span>
+                    {t("summaryCard.savedToFolderCount", {
+                      count: savedToFolderCount,
+                    })}
+                  </span>
                 </div>
               ) : null}
             </div>

@@ -18,18 +18,20 @@ import {
   closeImportProgress,
 } from "@imify/stores";
 import { useTranslation } from "@imify/i18n";
+import { canSaveToDirectory } from "@imify/core/download-utils";
+import { readImageDimensions } from "@imify/core/file-name-pattern";
 import { buildResizeQuickStatsFromDimensions } from "@imify/core/resize-quick-stats";
 import { fetchRemoteImagesFromUrls } from "@imify/engine/converter/remote-image-import";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { useWatermarkStore } from "@imify/stores/stores/watermark-store";
 import { useClipboardImageIntake } from "../../shared/use-clipboard-image-intake";
 import { buildEffectiveProcessorConfig } from "../processor-pipeline";
+import { useProcessorContextConfig } from "../use-processor-context-config";
 import { BatchActionBar } from "./action-bar";
 import { BatchQueueGrid } from "./queue-grid";
 import { BatchSummaryCard } from "./summary-card";
 import { BatchUploadDropzone } from "./upload-dropzone";
 import type { BatchQueueItem } from "./types";
-import { readImageDimensions } from "@imify/core/file-name-pattern";
 import {
   MAX_FILE_SIZE_BYTES,
   MAX_TOTAL_QUEUE_BYTES,
@@ -44,29 +46,32 @@ import { HeroProgressCard } from "../../shared/hero-progress-card";
 
 export function BatchProcessorWorkspace() {
   const { t } = useTranslation(["batch", "common"]);
-  const targetFormat = useBatchStore((s) => s.targetFormat);
-  const quality = useBatchStore((s) => s.quality);
-  const formatOptions = useBatchStore((s) => s.formatOptions);
-  const resizeMode = useBatchStore((s) => s.resizeMode);
-  const resizeValue = useBatchStore((s) => s.resizeValue);
-  const resizeApplyTo = useBatchStore((s) => s.resizeApplyTo);
-  const resizeWidth = useBatchStore((s) => s.resizeWidth);
-  const resizeHeight = useBatchStore((s) => s.resizeHeight);
-  const resizeAspectMode = useBatchStore((s) => s.resizeAspectMode);
-  const resizeAspectRatio = useBatchStore((s) => s.resizeAspectRatio);
-  const resizeAnchor = useBatchStore((s) => s.resizeAnchor);
-  const resizeFitMode = useBatchStore((s) => s.resizeFitMode);
-  const resizeContainBackground = useBatchStore(
-    (s) => s.resizeContainBackground,
-  );
-  const resizeResamplingAlgorithm = useBatchStore(
-    (s) => s.resizeResamplingAlgorithm,
-  );
-  const paperSize = useBatchStore((s) => s.paperSize);
-  const dpi = useBatchStore((s) => s.dpi);
-  const stripExif = useBatchStore((s) => s.stripExif);
-  const fileNamePattern = useBatchStore((s) => s.fileNamePattern);
+  const { config: batchConfig } = useProcessorContextConfig("batch");
+  const {
+    targetFormat,
+    quality,
+    formatOptions,
+    resizeMode,
+    resizeValue,
+    resizeApplyTo,
+    resizeWidth,
+    resizeHeight,
+    resizeAspectMode,
+    resizeAspectRatio,
+    resizeAnchor,
+    resizeFitMode,
+    resizeContainBackground,
+    resizeResamplingAlgorithm,
+    paperSize,
+    dpi,
+    stripExif,
+    fileNamePattern,
+  } = batchConfig;
+
   const watermark = useWatermarkStore((s) => s.contextWatermarks.batch);
+  const batchDirectToFolder = useBatchStore((s) => s.batchDirectToFolder);
+  const batchOutputDir = useBatchStore((s) => s.batchOutputDir);
+  const setBatchOutputDir = useBatchStore((s) => s.setBatchOutputDir);
   const setBatchIsRunning = useBatchStore((s) => s.setIsRunning);
   const syncResizeToSource = useBatchStore((s) => s.syncResizeToSource);
   const setResizeQuickStats = useBatchStore((s) => s.setResizeQuickStats);
@@ -136,11 +141,17 @@ export function BatchProcessorWorkspace() {
     stripExif,
     fileNamePattern,
     watermark,
+    directToFolder: {
+      enabled: batchDirectToFolder && canSaveToDirectory(),
+      outputDir: batchOutputDir,
+      onDirectorySelected: setBatchOutputDir,
+    },
   });
   const {
     isExporting,
     activeExportAction,
     downloadIndividually,
+    saveToFolder,
     downloadAsZip,
     mergeIntoPdf,
     downloadIndividualPdfs,
@@ -311,7 +322,8 @@ export function BatchProcessorWorkspace() {
     () => queue.reduce((sum, item) => sum + item.file.size, 0),
     [queue],
   );
-  const queueTooLarge = totalQueueBytes > MAX_TOTAL_QUEUE_BYTES;
+  const queueTooLarge =
+    !batchDirectToFolder && totalQueueBytes > MAX_TOTAL_QUEUE_BYTES;
   const queueStats = useMemo(
     () =>
       queue.reduce(
@@ -323,25 +335,37 @@ export function BatchProcessorWorkspace() {
       ),
     [queue],
   );
-  const successfulOutputs = useMemo(
+  const successfulItems = useMemo(
     () =>
       queue.filter(
         (item) =>
-          item.status === "success" && item.outputBlob && item.outputFileName,
+          item.status === "success" &&
+          item.outputFileName &&
+          (item.outputBlob || item.savedPath),
       ),
     [queue],
   );
+  const successfulBlobOutputs = useMemo(
+    () => successfulItems.filter((item) => Boolean(item.outputBlob)),
+    [successfulItems],
+  );
+  const savedToFolderCount = useMemo(
+    () =>
+      successfulItems.filter((item) => !item.outputBlob && Boolean(item.savedPath))
+        .length,
+    [successfulItems],
+  );
   const sourceTotalAfterRun = useMemo(
-    () => successfulOutputs.reduce((sum, item) => sum + item.file.size, 0),
-    [successfulOutputs],
+    () => successfulItems.reduce((sum, item) => sum + item.file.size, 0),
+    [successfulItems],
   );
   const outputTotalAfterRun = useMemo(
     () =>
-      successfulOutputs.reduce(
-        (sum, item) => sum + (item.outputBlob as Blob).size,
+      successfulItems.reduce(
+        (sum, item) => sum + (item.outputBytes ?? item.outputBlob?.size ?? 0),
         0,
       ),
-    [successfulOutputs],
+    [successfulItems],
   );
   const reductionPercent = useMemo(() => {
     if (!sourceTotalAfterRun) return 0;
@@ -423,6 +447,7 @@ export function BatchProcessorWorkspace() {
       ) : summary && !isRunning && queue.length > 0 ? (
         <BatchSummaryCard
           activeExportAction={activeExportAction}
+          canSaveToFolder={canSaveToDirectory()}
           formatBytes={formatBytes}
           isExporting={isExporting}
           isPdfSplitOpen={isPdfSplitOpen}
@@ -438,12 +463,16 @@ export function BatchProcessorWorkspace() {
           onMergeIntoPdf={() => {
             void mergeIntoPdf();
           }}
+          onSaveToFolder={() => {
+            void saveToFolder();
+          }}
           onTogglePdfSplit={() => setIsPdfSplitOpen((current) => !current)}
           outputTotalAfterRun={outputTotalAfterRun}
           pdfSplitRef={pdfSplitRef}
           reductionPercent={reductionPercent}
+          savedToFolderCount={savedToFolderCount}
           sourceTotalAfterRun={sourceTotalAfterRun}
-          successfulCount={successfulOutputs.length}
+          successfulCount={successfulBlobOutputs.length}
           summary={summary}
           targetFormat={effectiveConfig?.format || "jpg"}
         />

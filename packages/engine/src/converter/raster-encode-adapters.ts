@@ -7,7 +7,10 @@ import type {
   TiffCodecOptions,
   WebpCodecOptions
 } from "@imify/core/types"
-import { tryEncodeWithAdaptiveNativeBridge } from "../adaptive-router"
+import {
+  tryEncodeWithAdaptiveNativeBridge,
+  type EngineExecutionContext
+} from "../adaptive-router"
 import type {
   CanvasConvertibleFormat,
   RasterPipelineFormat
@@ -28,6 +31,8 @@ export interface RasterEncodeInput {
     webp?: WebpCodecOptions
   }
   tiffTargetDpi?: number
+  executionContext?: EngineExecutionContext
+  signal?: AbortSignal
 }
 
 export interface RasterEncodeResult {
@@ -300,7 +305,12 @@ export async function encodeRasterWithAdapters(
     progressive: input.formatOptions?.mozjpeg?.progressive ?? input.formatOptions?.jxl?.progressive,
     chromaSubsampling: input.formatOptions?.mozjpeg?.chromaSubsampling,
     oxipngCompression: input.formatOptions?.png?.oxipngCompression,
-    targetDpi: input.tiffTargetDpi
+    targetDpi: input.tiffTargetDpi,
+    fileCount:
+      input.executionContext?.fileCount ??
+      (input.executionContext?.mode === "batch" ? 2 : 1),
+    isLivePreview: input.executionContext?.isLivePreview,
+    signal: input.signal
   })
 
   if (nativeBlob) {

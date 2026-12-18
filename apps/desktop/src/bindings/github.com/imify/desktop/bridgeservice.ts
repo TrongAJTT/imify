@@ -64,3 +64,11 @@ export function RegisterLocalAiModel(sourcePath: string): $CancellablePromise<$m
 export function SaveFileBase64(defaultName: string, dataBase64: string): $CancellablePromise<string> {
     return $Call.ByID(3224826372, defaultName, dataBase64);
 }
+
+/**
+ * SelectDirectory prompts the user with a native OS folder picker and authorizes it for direct batch output writes.
+ * Returns an empty string without error when the user cancels the dialog.
+ */
+export function SelectDirectory(): $CancellablePromise<string> {
+    return $Call.ByID(3028608083);
+}

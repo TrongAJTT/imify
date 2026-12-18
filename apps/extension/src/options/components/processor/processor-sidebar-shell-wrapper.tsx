@@ -3,6 +3,7 @@ import type { SetupContext } from "@imify/stores/stores/batch-store"
 import type { PerformancePreferences } from "@/options/shared/performance-preferences"
 import { ProcessorSidebarShell as SharedProcessorSidebarShell } from "@imify/features/processor/processor-sidebar-shell"
 import { BatchSetupSidebarPanel } from "@imify/features/processor/setup-sidebar-panel"
+import { SingleProcessorSidebarPanel } from "@imify/features/processor/single-processor-sidebar-panel"
 
 interface ProcessorSidebarShellWrapperProps {
   context: SetupContext
@@ -21,11 +22,20 @@ export function ProcessorSidebarShellWrapper({
     <SharedProcessorSidebarShell
       context={context}
       workspaceSidebar={
-        <BatchSetupSidebarPanel
-          performancePreferences={performancePreferences}
-          onOpenSettings={onOpenSettings}
-          enableWideSidebarGrid={enableWideSidebarGrid}
-        />
+        context === "single" ? (
+          <SingleProcessorSidebarPanel
+            performancePreferences={performancePreferences}
+            onOpenSettings={onOpenSettings}
+            enableWideSidebarGrid={enableWideSidebarGrid}
+          />
+        ) : (
+          <BatchSetupSidebarPanel
+            context="batch"
+            performancePreferences={performancePreferences}
+            onOpenSettings={onOpenSettings}
+            enableWideSidebarGrid={enableWideSidebarGrid}
+          />
+        )
       }
     />
   )

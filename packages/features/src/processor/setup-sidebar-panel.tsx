@@ -1,8 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { SlidersHorizontal, Wand2 } from "lucide-react";
-
+import React, { useCallback, useMemo, useState } from "react";
+import { canSaveToDirectory, pickSaveDirectory } from "@imify/core/download-utils";
 import {
-  SegmentedControl,
   WorkspaceConfigSidebarPanel,
   type WorkspaceConfigSidebarItem,
 } from "@imify/ui";
@@ -13,6 +11,7 @@ import {
   type BatchWatermarkConfig,
   type BatchResizeMode,
   type BatchTargetFormat,
+  type SetupContext,
 } from "@imify/stores/stores/batch-types";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { useWatermarkStore } from "@imify/stores/stores/watermark-store";
@@ -28,71 +27,81 @@ import {
   supportsTargetFormatQuality,
   supportsTargetFormatTinyMode,
 } from "./target-format-state";
-import { QuickEditSidebar } from "./quick-edit/quick-edit-sidebar";
-import {
-  hasAnyQuickEdits,
-  useSingleQuickEditStore,
-} from "./quick-edit/quick-edit-store";
+import { useProcessorContextConfig } from "./use-processor-context-config";
 
-interface BatchSetupSidebarPanelProps {
-  performancePreferences: PerformancePreferences;
-  onOpenSettings: () => void;
+export interface BatchSetupSidebarPanelProps {
+  context?: SetupContext;
+  performancePreferences?: PerformancePreferences;
+  onOpenSettings?: () => void;
   enableWideSidebarGrid?: boolean;
   autoWideSidebarGridMinWidthPx?: number | null;
 }
 
+function toShortFolderLabel(dirPath: string | null): string | null {
+  if (!dirPath) return null;
+  const normalized = dirPath.replace(/\\/g, "/").replace(/\/+$/, "");
+  const parts = normalized.split("/").filter(Boolean);
+  return parts[parts.length - 1] || normalized;
+}
+
 export function BatchSetupSidebarPanel({
-  performancePreferences,
-  onOpenSettings,
+  context,
   enableWideSidebarGrid = false,
   autoWideSidebarGridMinWidthPx = null,
 }: BatchSetupSidebarPanelProps) {
   const { t } = useTranslation("processor");
-  const setupContext = useBatchStore((state) => state.setupContext);
+  const storeContext = useBatchStore((state) => state.setupContext);
+  const resolvedContext = context ?? storeContext;
   const isRunning = useBatchStore((state) => state.isRunning);
-  const isTargetFormatQualityOpen = useBatchStore(
-    (state) => state.isTargetFormatQualityOpen,
+  const batchDirectToFolder = useBatchStore((state) => state.batchDirectToFolder);
+  const batchOutputDir = useBatchStore((state) => state.batchOutputDir);
+  const setBatchDirectToFolder = useBatchStore(
+    (state) => state.setBatchDirectToFolder,
   );
-  const isResizeOpen = useBatchStore((state) => state.isResizeOpen);
+  const setBatchOutputDir = useBatchStore((state) => state.setBatchOutputDir);
+
+  const { config, uiState, sourceState } =
+    useProcessorContextConfig(resolvedContext);
+  const {
+    targetFormat,
+    quality,
+    formatOptions,
+    resizeMode,
+    resizeValue,
+    resizeApplyTo,
+    resizeWidth,
+    resizeHeight,
+    resizeAspectMode,
+    resizeAspectRatio,
+    resizeFitMode,
+    resizeContainBackground,
+    resizeResamplingAlgorithm,
+    paperSize,
+    dpi,
+    stripExif,
+    fileNamePattern,
+  } = config;
+  const { isTargetFormatQualityOpen, isResizeOpen } = uiState;
+  const {
+    width: resizeSourceWidth,
+    height: resizeSourceHeight,
+    syncVersion: resizeSyncVersion,
+  } = sourceState;
+
+  const resizeQuickStats = useBatchStore((state) => state.resizeQuickStats);
   const setIsTargetFormatQualityOpen = useBatchStore(
     (state) => state.setIsTargetFormatQualityOpen,
   );
   const setIsResizeOpen = useBatchStore((state) => state.setIsResizeOpen);
-  const targetFormat = useBatchStore((state) => state.targetFormat);
-  const quality = useBatchStore((state) => state.quality);
-  const formatOptions = useBatchStore((state) => state.formatOptions);
-  const resizeMode = useBatchStore((state) => state.resizeMode);
-  const resizeValue = useBatchStore((state) => state.resizeValue);
-  const resizeApplyTo = useBatchStore((state) => state.resizeApplyTo);
-  const resizeWidth = useBatchStore((state) => state.resizeWidth);
-  const resizeHeight = useBatchStore((state) => state.resizeHeight);
-  const resizeAspectMode = useBatchStore((state) => state.resizeAspectMode);
-  const resizeAspectRatio = useBatchStore((state) => state.resizeAspectRatio);
-  const resizeAnchor = useBatchStore((state) => state.resizeAnchor);
-  const resizeFitMode = useBatchStore((state) => state.resizeFitMode);
-  const resizeContainBackground = useBatchStore(
-    (state) => state.resizeContainBackground,
-  );
-  const resizeResamplingAlgorithm = useBatchStore(
-    (state) => state.resizeResamplingAlgorithm,
-  );
-  const resizeSourceWidth = useBatchStore((state) => state.resizeSourceWidth);
-  const resizeSourceHeight = useBatchStore((state) => state.resizeSourceHeight);
-  const resizeSyncVersion = useBatchStore((state) => state.resizeSyncVersion);
-  const resizeQuickStats = useBatchStore((state) => state.resizeQuickStats);
-  const paperSize = useBatchStore((state) => state.paperSize);
-  const dpi = useBatchStore((state) => state.dpi);
-  const stripExif = useBatchStore((state) => state.stripExif);
-  const fileNamePattern = useBatchStore((state) => state.fileNamePattern);
+
   const watermark = useWatermarkStore(
-    (state) => state.contextWatermarks[setupContext],
+    (state) => state.contextWatermarks[resolvedContext],
   );
   const watermarkSavedId = useWatermarkStore(
-    (state) => state.contextSavedIds[setupContext] ?? null,
+    (state) => state.contextSavedIds[resolvedContext] ?? null,
   );
 
   const onTargetFormatChange = useBatchStore((state) => state.setTargetFormat);
-  const onConcurrencyChange = useBatchStore((state) => state.setConcurrency);
   const onQualityChange = useBatchStore((state) => state.setQuality);
   const onJxlEffortChange = useBatchStore((state) => state.setJxlEffort);
   const onJxlLosslessChange = useBatchStore((state) => state.setJxlLossless);
@@ -147,7 +156,6 @@ export function BatchSetupSidebarPanel({
   const onResizeAspectRatioChange = useBatchStore(
     (state) => state.setResizeAspectRatio,
   );
-  const onResizeAnchorChange = useBatchStore((state) => state.setResizeAnchor);
   const onResizeFitModeChange = useBatchStore(
     (state) => state.setResizeFitMode,
   );
@@ -193,35 +201,41 @@ export function BatchSetupSidebarPanel({
   );
   const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
   const [isWatermarkDialogOpen, setIsWatermarkDialogOpen] = useState(false);
-  const [singleInspectorTab, setSingleInspectorTab] = useState<
-    "export" | "quick_edit"
-  >("export");
-  const quickEditWorkspaceMode = useSingleQuickEditStore(
-    (state) => state.workspaceMode,
-  );
-  const quickEditPresent = useSingleQuickEditStore((state) => state.present);
-  const hasQuickEdits = hasAnyQuickEdits(quickEditPresent);
   const watermarkIsSaved = Boolean(watermarkSavedId);
-
-  useEffect(() => {
-    if (setupContext !== "single") return;
-    if (
-      quickEditWorkspaceMode === "crop" ||
-      quickEditWorkspaceMode === "paint" ||
-      quickEditWorkspaceMode === "blur"
-    ) {
-      setSingleInspectorTab("quick_edit");
-    } else {
-      setSingleInspectorTab("export");
-    }
-  }, [quickEditWorkspaceMode, setupContext]);
 
   const onWatermarkChange = useCallback(
     (value: BatchWatermarkConfig) => {
-      setContextWatermark(setupContext, value);
+      setContextWatermark(resolvedContext, value);
     },
-    [setContextWatermark, setupContext],
+    [resolvedContext, setContextWatermark],
   );
+
+  const handlePickOutputDirectory = useCallback(async () => {
+    const selected = await pickSaveDirectory();
+    if (selected) {
+      setBatchOutputDir(selected);
+    }
+    return selected;
+  }, [setBatchOutputDir]);
+
+  const handleDirectToFolderChange = useCallback(
+    async (enabled: boolean) => {
+      if (!enabled) {
+        setBatchDirectToFolder(false);
+        return;
+      }
+      if (!batchOutputDir) {
+        const picked = await handlePickOutputDirectory();
+        if (!picked) {
+          setBatchDirectToFolder(false);
+          return;
+        }
+      }
+      setBatchDirectToFolder(true);
+    },
+    [batchOutputDir, handlePickOutputDirectory, setBatchDirectToFolder],
+  );
+
   const supportsQuality = supportsTargetFormatQuality(targetFormat);
   const supportsTinyMode = supportsTargetFormatTinyMode(targetFormat);
   const supportsExif = ["jpg", "webp", "avif", "mozjpeg"].includes(
@@ -232,6 +246,9 @@ export function BatchSetupSidebarPanel({
     () => getFormatAdvancedLabel(targetFormat, t),
     [targetFormat, t],
   );
+  const showDirectToFolder =
+    resolvedContext === "batch" && canSaveToDirectory();
+  const controlsDisabled = resolvedContext === "batch" && isRunning;
 
   const sidebarItems: WorkspaceConfigSidebarItem[] = [
     {
@@ -266,7 +283,7 @@ export function BatchSetupSidebarPanel({
           onBmpColorDepthChange={onBmpColorDepthChange}
           onBmpDitheringLevelChange={onBmpDitheringLevelChange}
           onTiffColorModeChange={onTiffColorModeChange}
-          disabled={isRunning}
+          disabled={controlsDisabled}
           isOpen={isTargetFormatQualityOpen}
           onOpenChange={setIsTargetFormatQualityOpen}
         />
@@ -278,7 +295,7 @@ export function BatchSetupSidebarPanel({
       content: (
         <FormatAdvancedSettingsCard
           targetFormat={targetFormat}
-          disabled={isRunning}
+          disabled={controlsDisabled}
           avif={{
             qualityAlpha: formatOptions.avif.qualityAlpha,
             lossless: formatOptions.avif.lossless,
@@ -370,7 +387,7 @@ export function BatchSetupSidebarPanel({
           onResamplingAlgorithmChange={onResizeResamplingAlgorithmChange}
           onPaperSizeChange={(size) => onPaperSizeChange(size as any)}
           onDpiChange={(d) => onDpiChange(d as any)}
-          disabled={isRunning || isIcoTarget}
+          disabled={controlsDisabled || isIcoTarget}
           isOpen={isResizeOpen}
           onOpenChange={setIsResizeOpen}
         />
@@ -391,8 +408,17 @@ export function BatchSetupSidebarPanel({
           onFileRenamingClick={() => setIsRenameDialogOpen(true)}
           onStripExifChange={onStripExifChange}
           onWatermarkingClick={() => setIsWatermarkDialogOpen(true)}
-          disabled={isRunning}
-          isRunning={isRunning}
+          showDirectToFolder={showDirectToFolder}
+          directToFolderEnabled={batchDirectToFolder}
+          outputDirectoryLabel={toShortFolderLabel(batchOutputDir)}
+          onDirectToFolderChange={(enabled) => {
+            void handleDirectToFolderChange(enabled);
+          }}
+          onPickOutputDirectory={() => {
+            void handlePickOutputDirectory();
+          }}
+          disabled={controlsDisabled}
+          isRunning={controlsDisabled}
         />
       ),
     },
@@ -400,53 +426,11 @@ export function BatchSetupSidebarPanel({
 
   return (
     <>
-      {setupContext === "single" ? (
-        <div className="space-y-0">
-          <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
-            <SegmentedControl
-              value={singleInspectorTab}
-              onChange={(tab) => setSingleInspectorTab(tab)}
-              options={[
-                {
-                  value: "export",
-                  label: t("quickEdit.tabExport"),
-                  icon: <SlidersHorizontal size={12} />,
-                },
-                {
-                  value: "quick_edit",
-                  label: t("quickEdit.tabQuickEdit"),
-                  icon: (
-                    <span className="relative inline-flex items-center">
-                      <Wand2 size={12} />
-                      {hasQuickEdits ? (
-                        <span className=" -right-1 -top-1 absolute h-1.5 w-1.5 rounded-full bg-sky-500" />
-                      ) : null}
-                    </span>
-                  ),
-                },
-              ]}
-              wrapperClassName="w-full"
-              groupClassName="w-full grid grid-cols-2"
-              buttonClassName="justify-center"
-            />
-          </div>
-          {singleInspectorTab === "quick_edit" ? (
-            <QuickEditSidebar disabled={isRunning} />
-          ) : (
-            <WorkspaceConfigSidebarPanel
-              items={sidebarItems}
-              twoColumn={enableWideSidebarGrid}
-              autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
-            />
-          )}
-        </div>
-      ) : (
-        <WorkspaceConfigSidebarPanel
-          items={sidebarItems}
-          twoColumn={enableWideSidebarGrid}
-          autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
-        />
-      )}
+      <WorkspaceConfigSidebarPanel
+        items={sidebarItems}
+        twoColumn={enableWideSidebarGrid}
+        autoTwoColumnMinWidthPx={autoWideSidebarGridMinWidthPx}
+      />
 
       <SharedRenamePatternDialog
         isOpen={isRenameDialogOpen}
@@ -458,7 +442,7 @@ export function BatchSetupSidebarPanel({
 
       <BatchWatermarkDialog
         isOpen={isWatermarkDialogOpen}
-        setupContext={setupContext}
+        setupContext={resolvedContext}
         onClose={() => setIsWatermarkDialogOpen(false)}
         onSave={onWatermarkChange}
         initialConfig={watermark}

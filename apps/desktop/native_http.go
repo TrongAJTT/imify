@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -84,10 +85,12 @@ type NativeServer struct {
 	portableRoot string
 
 	mu           sync.RWMutex
+	writeMu      sync.Mutex
 	codecBackend NativeCodecBackend
 	aiProviders  []string
 	previews     map[string]previewCacheEntry
 	previewOrder []string
+	allowedDirs  map[string]struct{}
 }
 
 func generateNativeSessionToken() string {
@@ -111,7 +114,29 @@ func NewNativeServer() *NativeServer {
 		authToken:    generateNativeSessionToken(),
 		portableRoot: resolvePortableRootDir(),
 		previews:     make(map[string]previewCacheEntry),
+		allowedDirs:  make(map[string]struct{}),
 	}
+}
+
+func (s *NativeServer) AllowOutputDirectory(dir string) {
+	cleaned := filepath.Clean(strings.TrimSpace(dir))
+	if cleaned == "" || cleaned == "." {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.allowedDirs == nil {
+		s.allowedDirs = make(map[string]struct{})
+	}
+	s.allowedDirs[cleaned] = struct{}{}
+}
+
+func (s *NativeServer) IsAllowedOutputDirectory(dir string) bool {
+	cleaned := filepath.Clean(strings.TrimSpace(dir))
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, ok := s.allowedDirs[cleaned]
+	return ok
 }
 
 func (s *NativeServer) SetCodecBackend(backend NativeCodecBackend) {
@@ -191,6 +216,8 @@ func (s *NativeServer) Middleware(next http.Handler) http.Handler {
 			s.handleGetPreview(w, id)
 		case subPath == "/batch" && r.Method == http.MethodPost:
 			s.handleBatch(w, r)
+		case subPath == "/write-file" && r.Method == http.MethodPost:
+			s.handleWriteFile(w, r)
 		default:
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown native endpoint"})
 		}
@@ -350,6 +377,97 @@ func (s *NativeServer) handleBatch(w http.ResponseWriter, r *http.Request) {
 	wg.Wait()
 
 	writeJSON(w, http.StatusOK, results)
+}
+
+func sanitizeOutputLeafName(rawName string) (string, bool) {
+	trimmed := strings.TrimSpace(rawName)
+	if trimmed == "" || trimmed == "." || trimmed == ".." {
+		return "", false
+	}
+	if strings.ContainsAny(trimmed, "/\\") {
+		return "", false
+	}
+	cleaned := filepath.Base(trimmed)
+	if cleaned == "" || cleaned == "." || cleaned == ".." {
+		return "", false
+	}
+	return cleaned, true
+}
+
+func (s *NativeServer) openUniqueOutputFile(dir string, leafName string) (*os.File, string, error) {
+	ext := filepath.Ext(leafName)
+	stem := strings.TrimSuffix(leafName, ext)
+	if stem == "" {
+		stem = "output"
+	}
+
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	for suffix := 1; suffix < 10000; suffix++ {
+		candidate := leafName
+		if suffix > 1 {
+			candidate = fmt.Sprintf("%s_%d%s", stem, suffix, ext)
+		}
+		fullPath := filepath.Join(dir, candidate)
+		f, err := os.OpenFile(fullPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			return f, fullPath, nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return nil, "", err
+		}
+	}
+
+	return nil, "", errors.New("unable to allocate unique output filename")
+}
+
+func (s *NativeServer) handleWriteFile(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	dir := filepath.Clean(strings.TrimSpace(q.Get("dir")))
+	if dir == "" || dir == "." || !s.IsAllowedOutputDirectory(dir) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "output directory is not authorized"})
+		return
+	}
+
+	leafName, ok := sanitizeOutputLeafName(q.Get("name"))
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid output file name"})
+		return
+	}
+
+	limited := io.LimitReader(r.Body, maxNativeRawUploadSize+1)
+	payload, err := io.ReadAll(limited)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if int64(len(payload)) > maxNativeRawUploadSize {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload exceeds 256 MiB"})
+		return
+	}
+
+	f, fullPath, err := s.openUniqueOutputFile(dir, leafName)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if _, writeErr := f.Write(payload); writeErr != nil {
+		_ = f.Close()
+		_ = os.Remove(fullPath)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": writeErr.Error()})
+		return
+	}
+	if closeErr := f.Close(); closeErr != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": closeErr.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"path":         fullPath,
+		"fileName":     filepath.Base(fullPath),
+		"bytesWritten": len(payload),
+	})
 }
 
 var ErrNativeCodecUnsupported = errors.New("unsupported native codec format")

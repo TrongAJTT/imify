@@ -9,6 +9,14 @@ export interface NativeEngineCapabilities {
   nativeAiProviders: readonly string[]
 }
 
+export interface EngineExecutionContext {
+  mode?: "single" | "batch"
+  fileCount?: number
+  isLivePreview?: boolean
+  widthHint?: number
+  heightHint?: number
+}
+
 export interface NativeEncodeRequest {
   rgba: Uint8ClampedArray
   width: number
@@ -23,6 +31,7 @@ export interface NativeEncodeRequest {
   chromaSubsampling?: number
   oxipngCompression?: boolean
   targetDpi?: number
+  signal?: AbortSignal
 }
 
 export interface NativeBatchItemResult {
@@ -150,12 +159,27 @@ export function decideRasterBackend(
   return "wasm"
 }
 
+export async function shouldPreferNativeRasterEngine(
+  input: AdaptiveRoutingInput
+): Promise<boolean> {
+  if (!activeBridge?.encodeRaw) {
+    return false
+  }
+  const capabilities = await getCachedNativeCapabilities()
+  return decideRasterBackend(currentPreference, capabilities, input) === "native"
+}
+
 export async function tryEncodeWithAdaptiveNativeBridge(
   request: NativeEncodeRequest & { fileCount?: number; isLivePreview?: boolean }
 ): Promise<Blob | null> {
   const bridge = activeBridge
   if (!bridge?.encodeRaw) {
     return null
+  }
+  if (request.signal?.aborted) {
+    const abortError = new Error("Native encoding aborted")
+    abortError.name = "AbortError"
+    throw abortError
   }
 
   const capabilities = await getCachedNativeCapabilities()
@@ -175,7 +199,10 @@ export async function tryEncodeWithAdaptiveNativeBridge(
   try {
     const blob = await bridge.encodeRaw(request)
     return blob.size > 0 ? blob : null
-  } catch {
+  } catch (error) {
+    if ((error as { name?: string })?.name === "AbortError" || request.signal?.aborted) {
+      throw error
+    }
     return null
   }
 }

@@ -46,6 +46,7 @@ import {
   executeProcessorItem,
   prepareWatermarkExecutionContext,
 } from "./processor-pipeline";
+import { useProcessorContextConfig } from "./use-processor-context-config";
 import { QuickEditCanvas } from "./quick-edit/quick-edit-canvas";
 import {
   hasCropOrTransformEdits,
@@ -116,28 +117,27 @@ export function SingleProcessorWorkspace({
   consumePendingImportUrl?: () => string | null;
 } = {}) {
   const { t } = useTranslation("processor");
-  const targetFormat = useBatchStore((state) => state.targetFormat);
-  const quality = useBatchStore((state) => state.quality);
-  const formatOptions = useBatchStore((state) => state.formatOptions);
-  const resizeMode = useBatchStore((state) => state.resizeMode);
-  const resizeValue = useBatchStore((state) => state.resizeValue);
-  const resizeApplyTo = useBatchStore((state) => state.resizeApplyTo);
-  const resizeWidth = useBatchStore((state) => state.resizeWidth);
-  const resizeHeight = useBatchStore((state) => state.resizeHeight);
-  const resizeAspectMode = useBatchStore((state) => state.resizeAspectMode);
-  const resizeAspectRatio = useBatchStore((state) => state.resizeAspectRatio);
-  const resizeAnchor = useBatchStore((state) => state.resizeAnchor);
-  const resizeFitMode = useBatchStore((state) => state.resizeFitMode);
-  const resizeContainBackground = useBatchStore(
-    (state) => state.resizeContainBackground,
-  );
-  const resizeResamplingAlgorithm = useBatchStore(
-    (state) => state.resizeResamplingAlgorithm,
-  );
-  const paperSize = useBatchStore((state) => state.paperSize);
-  const dpi = useBatchStore((state) => state.dpi);
-  const stripExif = useBatchStore((state) => state.stripExif);
-  const fileNamePattern = useBatchStore((state) => state.fileNamePattern);
+  const { config: singleConfig } = useProcessorContextConfig("single");
+  const {
+    targetFormat,
+    quality,
+    formatOptions,
+    resizeMode,
+    resizeValue,
+    resizeApplyTo,
+    resizeWidth,
+    resizeHeight,
+    resizeAspectMode,
+    resizeAspectRatio,
+    resizeAnchor,
+    resizeFitMode,
+    resizeContainBackground,
+    resizeResamplingAlgorithm,
+    paperSize,
+    dpi,
+    stripExif,
+    fileNamePattern,
+  } = singleConfig;
   const watermark = useWatermarkStore(
     (state) => state.contextWatermarks.single,
   );
@@ -421,6 +421,13 @@ export function SingleProcessorWorkspace({
               present: quickEditPresent,
               sourceMeta,
             },
+            executionContext: {
+              mode: "single",
+              fileCount: 1,
+              isLivePreview: true,
+              widthHint: sourceMeta?.width,
+              heightHint: sourceMeta?.height,
+            },
             signal: abortController.signal,
           });
           if (requestSequenceRef.current !== currentSequence) return;
@@ -631,6 +638,13 @@ export function SingleProcessorWorkspace({
                             quickEdit: {
                               present: quickEditPresent,
                               sourceMeta,
+                            },
+                            executionContext: {
+                              mode: "single",
+                              fileCount: 1,
+                              isLivePreview: false,
+                              widthHint: sourceMeta?.width,
+                              heightHint: sourceMeta?.height,
                             },
                           });
                           blobToSave = processed.outputBlob;

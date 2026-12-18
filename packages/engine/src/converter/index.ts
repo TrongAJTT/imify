@@ -1,4 +1,8 @@
 import type { FormatConfig, ImageFormat, RasterWatermarkConfig } from "@imify/core/types"
+import {
+  shouldPreferNativeRasterEngine,
+  type EngineExecutionContext
+} from "../adaptive-router"
 import { convertRasterImage } from "./canvas-engine"
 import { convertSourceToIcoOutput } from "./ico-encoder"
 import { convertImageToPdf } from "./pdf-engine"
@@ -15,6 +19,7 @@ export interface ConvertImageParams {
   preferNative?: boolean
   watermark?: RasterWatermarkConfig | null
   watermarkLogoBitmap?: ImageBitmap | null
+  executionContext?: EngineExecutionContext
   signal?: AbortSignal
 }
 
@@ -104,10 +109,39 @@ export function shouldRunConversionInWorker(config: FormatConfig): boolean {
   return false
 }
 
+/**
+ * Checks whether the current runtime has an active Native Go/Rust backend that
+ * should handle this conversion instead of spawning Web Workers.
+ */
+export async function resolvePreferNativeConversion(
+  config: FormatConfig,
+  executionContext?: EngineExecutionContext
+): Promise<boolean> {
+  if (config.format === "pdf" || config.format === "ico") {
+    return false
+  }
+  return shouldPreferNativeRasterEngine({
+    format: config.format,
+    width: executionContext?.widthHint ?? 2000,
+    height: executionContext?.heightHint ?? 2000,
+    fileCount:
+      executionContext?.fileCount ?? (executionContext?.mode === "batch" ? 2 : 1),
+    isLivePreview: executionContext?.isLivePreview,
+    effort: config.formatOptions?.webp?.effort ?? config.formatOptions?.jxl?.effort
+  })
+}
+
 export async function convertImage(
   params: ConvertImageParams
 ): Promise<ConvertImageResult> {
-  const { sourceBlob, config, watermark, watermarkLogoBitmap, signal } = params
+  const {
+    sourceBlob,
+    config,
+    watermark,
+    watermarkLogoBitmap,
+    executionContext,
+    signal
+  } = params
   throwIfAborted(signal)
 
   if (config.format === "pdf") {
@@ -160,7 +194,10 @@ export async function convertImage(
     }
   }
 
-  if (!shouldRunConversionInWorker(config)) {
+  const preferNative = await resolvePreferNativeConversion(config, executionContext)
+  throwIfAborted(signal)
+
+  if (preferNative || !shouldRunConversionInWorker(config)) {
     const raster = await convertRasterImage({
       sourceBlob,
       targetFormat: config.format,
@@ -168,7 +205,9 @@ export async function convertImage(
       quality: config.quality,
       formatOptions: config.formatOptions,
       watermark,
-      watermarkLogoBitmap
+      watermarkLogoBitmap,
+      executionContext,
+      signal
     })
 
     return {
@@ -192,6 +231,8 @@ export async function convertImage(
       quality: config.quality,
       watermark,
       watermarkLogoBitmap,
+      executionContext,
+      signal,
       formatOptions: {
         avif: config.formatOptions?.avif,
         bmp: config.formatOptions?.bmp,

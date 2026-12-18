@@ -6,6 +6,7 @@ const SAVE_FILE_BASE64_METHOD_ID = 3224826372;
 const OPEN_EXTERNAL_URL_METHOD_ID = 1598529888;
 const READ_FILES_BASE64_METHOD_ID = 588154716;
 const GET_NATIVE_CAPABILITIES_METHOD_ID = 2572861573;
+const SELECT_DIRECTORY_METHOD_ID = 3028608083;
 
 export interface SaveFileCall {
   filename: string;
@@ -99,6 +100,15 @@ export async function installWailsMock(page: Page): Promise<WailsMockRecorder> {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify(payloads),
+      });
+      return;
+    }
+
+    if (methodID === SELECT_DIRECTORY_METHOD_ID) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify("/tmp/mock-output-dir"),
       });
       return;
     }

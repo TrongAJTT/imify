@@ -3,9 +3,11 @@ import {
   decideRasterBackend,
   registerNativeEngineBridge,
   setEngineExecutionPreference,
+  shouldPreferNativeRasterEngine,
   tryEncodeWithAdaptiveNativeBridge,
   type NativeEngineCapabilities
 } from "../adaptive-router"
+import { resolvePreferNativeConversion } from "../converter"
 
 const FULL_NATIVE_CAPS: NativeEngineCapabilities = {
   available: true,
@@ -79,5 +81,33 @@ describe("adaptive-router", () => {
 
     expect(encodeRaw).toHaveBeenCalledTimes(1)
     expect(out).toBeNull()
+  })
+
+  it("prefers native backend for batch runs when native codec is supported", async () => {
+    registerNativeEngineBridge({
+      getCapabilities: async () => FULL_NATIVE_CAPS,
+      encodeRaw: async () => new Blob([new Uint8Array([1, 2, 3])], { type: "image/webp" })
+    })
+
+    const batchResult = await resolvePreferNativeConversion(
+      {
+        id: "batch_webp",
+        name: "Batch WEBP",
+        format: "webp",
+        enabled: true,
+        quality: 88,
+        resize: { mode: "inherit" }
+      },
+      { mode: "batch", fileCount: 10, isLivePreview: false }
+    )
+    expect(batchResult).toBe(true)
+
+    const previewResult = await shouldPreferNativeRasterEngine({
+      format: "webp",
+      width: 800,
+      height: 600,
+      isLivePreview: true
+    })
+    expect(previewResult).toBe(false)
   })
 })

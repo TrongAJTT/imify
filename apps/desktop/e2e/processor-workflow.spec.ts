@@ -347,4 +347,59 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     });
     await expect(page.locator("main")).toContainText("18 × 22 px");
   });
+
+  test("Batch Processor converts multiple files in Worker Pool and exports ZIP via PackagerWorker", async ({
+    page,
+  }) => {
+    const recorder = await installWailsMock(page);
+    await page.goto("/");
+
+    await page
+      .locator("nav button")
+      .filter({ hasText: /Batch Processor/i })
+      .first()
+      .click();
+    await expect(page.locator("aside select").first()).toBeVisible({
+      timeout: 10_000,
+    });
+
+    const targetFormatSelect = page.locator("aside select").first();
+    await targetFormatSelect.selectOption("webp");
+    const effortSelect = page.locator("aside select").nth(1);
+    await effortSelect.selectOption("6");
+
+    const pngA = createMinimalPng(20, 20);
+    const pngB = createMinimalPng(24, 16);
+    const fileInput = page.locator('main input[type="file"]').first();
+    await fileInput.setInputFiles([
+      { name: "alpha.png", mimeType: "image/png", buffer: pngA },
+      { name: "beta.png", mimeType: "image/png", buffer: pngB },
+    ]);
+
+    const startBtn = page
+      .locator("main button", { hasText: /Start Batch|Bắt đầu xử lý/i })
+      .first();
+    await expect(startBtn).toBeEnabled({ timeout: 10_000 });
+    await startBtn.click();
+
+    await expect(page.locator("main")).toContainText(
+      /Batch Completed|Hoàn thành xử lý hàng loạt/i,
+      { timeout: 15_000 },
+    );
+
+    const downloadZipBtn = page
+      .locator("main button", { hasText: /Download ZIP|Tải tệp ZIP/i })
+      .first();
+    await expect(downloadZipBtn).toBeEnabled();
+    await downloadZipBtn.click();
+
+    await expect
+      .poll(() => recorder.saveCalls.length, { timeout: 10_000 })
+      .toBeGreaterThanOrEqual(1);
+
+    const savedZip = recorder.saveCalls[0];
+    expect(savedZip.filename).toMatch(/^imify_batch_.*\.zip$/);
+    const zipBytes = Buffer.from(savedZip.dataBase64, "base64");
+    expect(zipBytes.subarray(0, 2).toString("ascii")).toBe("PK");
+  });
 });

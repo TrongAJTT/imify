@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"testing"
 )
 
@@ -86,5 +88,71 @@ func TestNativeServerAuthAndEndpoints(t *testing.T) {
 	handler.ServeHTTP(prevGetRec, prevGet)
 	if prevGetRec.Code != http.StatusOK || prevGetRec.Body.String() != "PNGDATA" {
 		t.Fatalf("preview roundtrip failed: code=%d body=%q", prevGetRec.Code, prevGetRec.Body.String())
+	}
+
+	// Directory write protection & deduplication
+	outDir := t.TempDir()
+	forbiddenWrite := httptest.NewRequest(
+		http.MethodPost,
+		"/imify-native/write-file?dir="+url.QueryEscape(outDir)+"&name=shot.webp",
+		bytes.NewReader([]byte("WEBPDATA")),
+	)
+	forbiddenWrite.Header.Set(nativeAuthHeader, srv.authToken)
+	forbiddenRec := httptest.NewRecorder()
+	handler.ServeHTTP(forbiddenRec, forbiddenWrite)
+	if forbiddenRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for unauthorized directory, got %d", forbiddenRec.Code)
+	}
+
+	srv.AllowOutputDirectory(outDir)
+
+	traversalWrite := httptest.NewRequest(
+		http.MethodPost,
+		"/imify-native/write-file?dir="+url.QueryEscape(outDir)+"&name="+url.QueryEscape("../escape.webp"),
+		bytes.NewReader([]byte("BAD")),
+	)
+	traversalWrite.Header.Set(nativeAuthHeader, srv.authToken)
+	traversalRec := httptest.NewRecorder()
+	handler.ServeHTTP(traversalRec, traversalWrite)
+	if traversalRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for traversal filename, got %d", traversalRec.Code)
+	}
+
+	writeFirst := httptest.NewRequest(
+		http.MethodPost,
+		"/imify-native/write-file?dir="+url.QueryEscape(outDir)+"&name=shot.webp",
+		bytes.NewReader([]byte("FIRST")),
+	)
+	writeFirst.Header.Set(nativeAuthHeader, srv.authToken)
+	recFirst := httptest.NewRecorder()
+	handler.ServeHTTP(recFirst, writeFirst)
+	if recFirst.Code != http.StatusOK {
+		t.Fatalf("expected 200 on first authorized write, got %d: %s", recFirst.Code, recFirst.Body.String())
+	}
+
+	writeSecond := httptest.NewRequest(
+		http.MethodPost,
+		"/imify-native/write-file?dir="+url.QueryEscape(outDir)+"&name=shot.webp",
+		bytes.NewReader([]byte("SECOND")),
+	)
+	writeSecond.Header.Set(nativeAuthHeader, srv.authToken)
+	recSecond := httptest.NewRecorder()
+	handler.ServeHTTP(recSecond, writeSecond)
+	if recSecond.Code != http.StatusOK {
+		t.Fatalf("expected 200 on duplicate write, got %d", recSecond.Code)
+	}
+	var secondPayload struct {
+		Path     string `json:"path"`
+		FileName string `json:"fileName"`
+	}
+	if err := json.Unmarshal(recSecond.Body.Bytes(), &secondPayload); err != nil {
+		t.Fatalf("failed to parse write-file response: %v", err)
+	}
+	if secondPayload.FileName != "shot_2.webp" {
+		t.Fatalf("expected deduplicated filename shot_2.webp, got %q", secondPayload.FileName)
+	}
+	writtenBytes, err := os.ReadFile(secondPayload.Path)
+	if err != nil || string(writtenBytes) != "SECOND" {
+		t.Fatalf("deduplicated file mismatch: bytes=%q err=%v", writtenBytes, err)
 	}
 }

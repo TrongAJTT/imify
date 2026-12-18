@@ -2,6 +2,8 @@ import { buildBatchContextUIPatch, type BatchContextStoreBase } from "./context-
 
 export interface BatchUISliceState extends BatchContextStoreBase {
   isRunning: boolean
+  batchDirectToFolder: boolean
+  batchOutputDir: string | null
   skipDownloadConfirm: boolean
   skipOomWarning: boolean
   /** If true, do not show Image Splicing “high preview quality” warning */
@@ -14,6 +16,8 @@ export interface BatchUISliceState extends BatchContextStoreBase {
 
 export interface BatchUISliceActions {
   setIsRunning: (value: boolean) => void
+  setBatchDirectToFolder: (value: boolean) => void
+  setBatchOutputDir: (value: string | null) => void
   setSkipDownloadConfirm: (value: boolean) => void
   setSkipOomWarning: (value: boolean) => void
   setSkipSplicingHeavyPreviewQualityWarning: (value: boolean) => void
@@ -28,6 +32,10 @@ export function createBatchUISlice<TState extends BatchUISlice>(
 ): BatchUISliceActions {
   return {
     setIsRunning: (value) => set(() => ({ isRunning: value } as unknown as Partial<TState>)),
+    setBatchDirectToFolder: (value) =>
+      set(() => ({ batchDirectToFolder: value } as unknown as Partial<TState>)),
+    setBatchOutputDir: (value) =>
+      set(() => ({ batchOutputDir: value } as unknown as Partial<TState>)),
     setSkipDownloadConfirm: (value) => set(() => ({ skipDownloadConfirm: value } as unknown as Partial<TState>)),
     setSkipOomWarning: (value) => set(() => ({ skipOomWarning: value } as unknown as Partial<TState>)),
     setSkipSplicingHeavyPreviewQualityWarning: (value) =>

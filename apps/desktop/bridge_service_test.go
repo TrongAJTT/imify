@@ -104,6 +104,9 @@ func TestBridgeServiceRequiresInitializedApp(t *testing.T) {
 	if _, err := svc.SaveFileBase64("out.png", ""); err == nil {
 		t.Fatal("SaveFileBase64 with nil app expected error, got nil")
 	}
+	if _, err := svc.SelectDirectory(); err == nil {
+		t.Fatal("SelectDirectory with nil app expected error, got nil")
+	}
 	if err := svc.OpenExternalURL("https://example.com"); err == nil {
 		t.Fatal("OpenExternalURL with nil app expected error, got nil")
 	}

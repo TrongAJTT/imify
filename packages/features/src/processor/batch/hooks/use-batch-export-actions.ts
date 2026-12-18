@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { confirmBatchDownload, toast } from "@imify/stores";
+import {
+  pickSaveDirectory,
+  saveBlobToDirectory,
+} from "@imify/core/download-utils";
 import { toUserFacingConversionError } from "@imify/core/error-utils";
 import type { FormatConfig, ImageFormat } from "@imify/core/types";
 import type { StreamingZipLevel } from "@imify/engine/converter/streaming-zip";
 import type { BatchExportAction, BatchQueueItem } from "../types";
-import { downloadWithFilename, sleep } from "../utils";
+import { downloadWithFilename, runWithConcurrency, sleep } from "../utils";
 import { PackagerWorkerClient } from "../workers";
 import type { PackagerInputEntry, PackagerJobMode } from "../workers";
 
@@ -81,6 +85,38 @@ export function useBatchExportActions({
     } catch (error) {
       toast.error(
         toUserFacingConversionError(error, "Unable to export individual files"),
+      );
+    } finally {
+      setIsExporting(false);
+      setActiveExportAction(null);
+    }
+  };
+
+  const saveToFolder = async () => {
+    const successful = getSuccessfulOutputs();
+    if (!successful.length || isExporting) {
+      return;
+    }
+
+    const dirPath = await pickSaveDirectory();
+    if (!dirPath) {
+      return;
+    }
+
+    setIsExporting(true);
+    setActiveExportAction("folder");
+    try {
+      await runWithConcurrency(successful, 4, async (item) => {
+        await saveBlobToDirectory(
+          dirPath,
+          item.outputFileName as string,
+          item.outputBlob as Blob,
+        );
+      });
+      toast.success(`Saved ${successful.length} files to folder`);
+    } catch (error) {
+      toast.error(
+        toUserFacingConversionError(error, "Unable to save files to folder"),
       );
     } finally {
       setIsExporting(false);
@@ -184,6 +220,7 @@ export function useBatchExportActions({
     isExporting,
     activeExportAction,
     downloadIndividually,
+    saveToFolder,
     downloadAsZip,
     mergeIntoPdf,
     downloadIndividualPdfs,

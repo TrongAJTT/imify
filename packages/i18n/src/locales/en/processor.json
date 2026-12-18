@@ -474,7 +474,16 @@
     "mergeSinglePdf": "Merge into single PDF",
     "openPdfOptions": "Open PDF export options",
     "preparingIndividualPdfs": "Preparing Individual PDFs...",
-    "individualPdf": "Individual PDF ({{count}})"
+    "individualPdf": "Individual PDF ({{count}})",
+    "saveToFolder": "Save to Folder",
+    "savingToFolder": "Saving to folder...",
+    "savedToFolderCount": "Saved {{count}} files to folder"
+  },
+  "directToFolder": {
+    "title": "Save directly to folder",
+    "subtitle": "Write each output straight to disk to save RAM on large batches",
+    "destination": "Output folder",
+    "chooseFolder": "Choose destination folder..."
   },
   "quickResizePresets": "Quick Resize",
   "swapDimensions": "Swap width and height",

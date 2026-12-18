@@ -1,4 +1,5 @@
 import type { FormatCodecOptions, RasterWatermarkConfig, ResizeConfig } from "@imify/core/types"
+import type { EngineExecutionContext } from "../adaptive-router"
 import {
   encodeRasterWithAdapters,
   type RasterAdapterRegistry,
@@ -20,6 +21,8 @@ export interface RasterConversionParams {
   formatOptions?: Pick<FormatCodecOptions, "avif" | "bmp" | "jxl" | "mozjpeg" | "png" | "tiff" | "webp">
   watermark?: RasterWatermarkConfig | null
   watermarkLogoBitmap?: ImageBitmap | null
+  executionContext?: EngineExecutionContext
+  signal?: AbortSignal
 }
 
 export interface RasterConversionResult {
@@ -75,7 +78,9 @@ export function createRasterConversionFacade(
           quality: params.quality,
           formatOptions: params.formatOptions,
           tiffTargetDpi:
-            typeof params.resize.dpi === "number" ? params.resize.dpi : undefined
+            typeof params.resize.dpi === "number" ? params.resize.dpi : undefined,
+          executionContext: params.executionContext,
+          signal: params.signal
         },
         dependencies.adapterDependencies,
         dependencies.adapterRegistry

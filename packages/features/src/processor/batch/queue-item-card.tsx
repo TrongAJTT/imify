@@ -51,6 +51,8 @@ export const QueueItemCard = React.memo(function QueueItemCard({
         ? "bg-red-500"
         : "bg-sky-500";
 
+  const outputSize = item.outputBytes ?? item.outputBlob?.size;
+
   return (
     <article
       ref={cardRef}
@@ -97,11 +99,11 @@ export const QueueItemCard = React.memo(function QueueItemCard({
           </div>
         </div>
         <div className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-          {item.outputBlob ? (
+          {typeof outputSize === "number" ? (
             <div className="flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-1.5 py-0.5 rounded w-fit">
               {formatBytes(item.file.size)}{" "}
               <ArrowRight size={12} className="inline" />{" "}
-              {formatBytes(item.outputBlob.size)}
+              {formatBytes(outputSize)}
             </div>
           ) : (
             <span className="px-1.5 py-0.5 bg-slate-50 dark:bg-slate-900/40 rounded border border-transparent">

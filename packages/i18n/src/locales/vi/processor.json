@@ -495,7 +495,16 @@
     "mergeSinglePdf": "Gộp thành một tệp PDF",
     "openPdfOptions": "Mở tùy chọn xuất PDF",
     "preparingIndividualPdfs": "Đang chuẩn bị các tệp PDF riêng lẻ...",
-    "individualPdf": "Tải PDF riêng lẻ ({{count}})"
+    "individualPdf": "Tải PDF riêng lẻ ({{count}})",
+    "saveToFolder": "Lưu vào thư mục",
+    "savingToFolder": "Đang lưu vào thư mục...",
+    "savedToFolderCount": "Đã lưu {{count}} tệp vào thư mục"
+  },
+  "directToFolder": {
+    "title": "Lưu thẳng vào thư mục",
+    "subtitle": "Ghi từng ảnh ra ổ đĩa ngay khi xử lý xong để tiết kiệm RAM",
+    "destination": "Thư mục đích",
+    "chooseFolder": "Chọn thư mục lưu..."
   },
   "quickResizePresets": "Đổi kích thước nhanh",
   "swapDimensions": "Đảo chiều rộng và chiều cao",
