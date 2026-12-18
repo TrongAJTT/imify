@@ -154,4 +154,59 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
       wasmRequests.some((url) => url.includes("webp_enc_simd.wasm")),
     ).toBe(true);
   });
+
+  test("flex-fills remaining center-panel height without manual ns-resize handle", async ({
+    page,
+  }) => {
+    await installWailsMock(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+
+    const pngBuffer = createMinimalPng(24, 32);
+    const fileInput = page.locator('main input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: "portrait.png",
+      mimeType: "image/png",
+      buffer: pngBuffer,
+    });
+
+    const downloadBtn = page
+      .locator("main button", { hasText: /Download|Tải xuống/i })
+      .first();
+    await expect(downloadBtn).toBeEnabled({ timeout: 15_000 });
+
+    const measureCanvasFill = async () =>
+      page.evaluate(() => {
+        const main = document.querySelector("main");
+        const canvasShell = main?.querySelector('[class*="[--ck-a:"]');
+        if (!main || !canvasShell) return null;
+        const mainRect = main.getBoundingClientRect();
+        const canvasRect = canvasShell.getBoundingClientRect();
+        const paddingBottom = parseFloat(
+          getComputedStyle(main).paddingBottom || "0",
+        );
+        return {
+          canvasHeight: canvasRect.height,
+          bottomGap: mainRect.bottom - paddingBottom - canvasRect.bottom,
+          mainScrollOverflow: main.scrollHeight - main.clientHeight,
+          nsResizeHandles: main.querySelectorAll('[style*="ns-resize"]').length,
+        };
+      });
+
+    const initialMetrics = await measureCanvasFill();
+    expect(initialMetrics).not.toBeNull();
+    expect(initialMetrics!.nsResizeHandles).toBe(0);
+    expect(initialMetrics!.mainScrollOverflow).toBeLessThanOrEqual(2);
+    expect(Math.abs(initialMetrics!.bottomGap)).toBeLessThanOrEqual(4);
+
+    // Resize viewport taller and confirm canvas expands automatically
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect
+      .poll(async () => (await measureCanvasFill())?.canvasHeight ?? 0)
+      .toBeGreaterThan(initialMetrics!.canvasHeight + 150);
+
+    const grownMetrics = await measureCanvasFill();
+    expect(grownMetrics!.mainScrollOverflow).toBeLessThanOrEqual(2);
+    expect(Math.abs(grownMetrics!.bottomGap)).toBeLessThanOrEqual(4);
+  });
 });

@@ -57,7 +57,6 @@ interface PixelCompareWorkspaceProps {
   multiImageLayout2?: MultiImageLayout2;
   multiImageLayout3?: MultiImageLayout3;
   multiImageLayout4?: MultiImageLayout4;
-  fillContainer?: boolean;
 }
 
 function PreviewLoadingOverlay() {
@@ -125,7 +124,6 @@ export function PixelCompareWorkspace({
   multiImageLayout2,
   multiImageLayout3,
   multiImageLayout4,
-  fillContainer = true,
 }: PixelCompareWorkspaceProps) {
   const [previewA, setPreviewA] = useState<RenderImageDataPreviewResult | null>(
     null,
@@ -250,7 +248,6 @@ export function PixelCompareWorkspace({
   return (
     <ViewerShell
       className={className}
-      fillContainer={fillContainer}
       zoom={zoom}
       panX={panX}
       panY={panY}

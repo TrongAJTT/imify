@@ -11,7 +11,6 @@ import {
   useCanvasViewport,
   type CanvasViewportOptions,
 } from "./use-canvas-viewport";
-import { useCanvasResizer } from "./use-canvas-resizer";
 
 export interface CanvasViewportShellProps {
   children: ReactNode;
@@ -20,9 +19,6 @@ export interface CanvasViewportShellProps {
   panY: number;
   onZoomChange: (zoom: number) => void;
   onPanChange: (x: number, y: number) => void;
-  containerHeight?: number;
-  onHeightChange?: (height: number) => void;
-  fillContainer?: boolean;
   minHeight?: number;
   interactionMode?: PreviewInteractionMode;
   minZoom?: number;
@@ -30,7 +26,6 @@ export interface CanvasViewportShellProps {
   zoomFactor?: number;
   resetPanThreshold?: number;
   enableFullscreen?: boolean;
-  enableResizer?: boolean;
   className?: string;
   wrapperClassName?: string;
   /** Optional container ref to attach to the outer shell div */
@@ -48,9 +43,6 @@ export function CanvasViewportShell({
   panY,
   onZoomChange,
   onPanChange,
-  containerHeight = 480,
-  onHeightChange,
-  fillContainer = true,
   minHeight = 200,
   interactionMode = "zoom",
   minZoom = 10,
@@ -58,7 +50,6 @@ export function CanvasViewportShell({
   zoomFactor = 0.15,
   resetPanThreshold = 150,
   enableFullscreen = true,
-  enableResizer = true,
   className = "",
   wrapperClassName = "",
   containerRef,
@@ -68,12 +59,6 @@ export function CanvasViewportShell({
   const activeContainerRef = (containerRef ||
     internalRef) as React.RefObject<HTMLDivElement>;
   const [isFullscreen, setIsFullscreen] = useState(false);
-
-  const { isResizing, handleResizeStart } = useCanvasResizer({
-    containerRef: activeContainerRef,
-    onHeightChange: onHeightChange || (() => {}),
-    minHeight,
-  });
 
   const {
     isPanning,
@@ -143,13 +128,10 @@ export function CanvasViewportShell({
           ).current = node;
         }
       }}
-      className={`relative rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-100/50 dark:bg-slate-800/30 p-2 overflow-hidden select-none touch-none ${fillContainer ? "flex-1 h-full min-h-0 w-full" : ""} ${cursorClass} ${className}`}
+      className={`relative rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-100/50 dark:bg-slate-800/30 p-2 overflow-hidden select-none touch-none flex-1 h-full min-h-0 w-full ${cursorClass} ${className}`}
       style={{
-        height: isFullscreen
-          ? "100vh"
-          : fillContainer
-            ? undefined
-            : `${containerHeight}px`,
+        height: isFullscreen ? "100vh" : undefined,
+        minHeight: isFullscreen ? undefined : `${minHeight}px`,
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -199,23 +181,6 @@ export function CanvasViewportShell({
           </div>
         )}
       </div>
-
-      {/* Resize Bottom Handle */}
-      {!fillContainer && enableResizer && !isFullscreen && onHeightChange && (
-        <div
-          onPointerDown={handleResizeStart}
-          className={`absolute bottom-0 left-0 right-0 h-1 bg-slate-300 dark:bg-slate-600 hover:bg-sky-400 dark:hover:bg-sky-500 transition-colors z-20 pointer-events-auto ${
-            isResizing ? "bg-sky-400 dark:bg-sky-500" : ""
-          }`}
-          style={{ cursor: "ns-resize", touchAction: "none" }}
-        >
-          <div
-            className={`absolute inset-x-0 bottom-0 h-1 transition-colors ${
-              isResizing ? "bg-sky-500" : ""
-            }`}
-          />
-        </div>
-      )}
     </div>
   );
 }

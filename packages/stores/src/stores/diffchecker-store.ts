@@ -1,7 +1,6 @@
 import { create } from "zustand"
 import { persist, createJSONStorage } from "zustand/middleware"
 import { deferredStorage } from "@imify/core/storage-adapter"
-import { getInitialCanvasHeightPx } from "@imify/core"
 import type {
   DiffAlgorithm,
   DiffAlignAnchor,
@@ -20,8 +19,6 @@ interface DiffcheckerState {
   overlayOpacity: number
   splitPosition: number
   diffThreshold: number
-  /** Viewer container height in px (Difference Checker tab). */
-  containerHeight: number
   hasImage: boolean
   imageCount: number
   multiImageLayout2: MultiImageLayout2
@@ -35,15 +32,12 @@ interface DiffcheckerState {
   setOverlayOpacity: (opacity: number) => void
   setSplitPosition: (position: number) => void
   setDiffThreshold: (threshold: number) => void
-  setContainerHeight: (height: number) => void
   setHasImage: (hasImage: boolean) => void
   setImageCount: (count: number) => void
   setMultiImageLayout2: (layout: MultiImageLayout2) => void
   setMultiImageLayout3: (layout: MultiImageLayout3) => void
   setMultiImageLayout4: (layout: MultiImageLayout4) => void
 }
-
-const DEFAULT_CONTAINER_HEIGHT = getInitialCanvasHeightPx(384)
 
 export const useDiffcheckerStore = create<DiffcheckerState>()(
   persist(
@@ -55,7 +49,6 @@ export const useDiffcheckerStore = create<DiffcheckerState>()(
       overlayOpacity: 50,
       splitPosition: 50,
       diffThreshold: 0,
-      containerHeight: DEFAULT_CONTAINER_HEIGHT,
       hasImage: false,
       imageCount: 0,
       multiImageLayout2: "2_cols",
@@ -69,7 +62,6 @@ export const useDiffcheckerStore = create<DiffcheckerState>()(
       setOverlayOpacity: (overlayOpacity) => set({ overlayOpacity }),
       setSplitPosition: (splitPosition) => set({ splitPosition }),
       setDiffThreshold: (diffThreshold) => set({ diffThreshold }),
-      setContainerHeight: (containerHeight) => set({ containerHeight }),
       setHasImage: (hasImage) => set({ hasImage }),
       setImageCount: (imageCount) => set({ imageCount }),
       setMultiImageLayout2: (multiImageLayout2) => set({ multiImageLayout2 }),

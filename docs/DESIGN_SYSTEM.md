@@ -101,3 +101,13 @@ All tool workspaces across **Desktop**, **Extension**, and **Web (tool routes)**
 2. **Web Hybrid Shell**:
    - **Tool routes** (`/single-processor`, `/qr-generator`, ...): Full-viewport `h-dvh` Studio Shell on desktop (`>= 800px`) with `StudioNavigationSidebar` (no `All Tools` header dropdown) and a `28px` (`h-7`) bottom status bar; on `< 800px`, hides left sidebar and restores `All Tools` in `WebHeader`.
    - **Monolithic / Landing routes** (`/`, `/extension`, `/recovery`, `/update`): Natural document scroll (`min-h-dvh`), floating header (`max-w-6xl`), `All Tools` dropdown, and full footer for SEO/legal links.
+
+---
+
+## 7. Canvas Workspace Layout Standard
+
+All canvas-centric tool workspaces (`Single Processor`, `Diffchecker`, `Upscaler`, `Background Remover`, `Image Splitter`, `Image Splicing`, `Pattern Generator`, `Image Filling`, `Collage Maker` Stage 2/3) MUST follow the **Flex-Fill Canvas Viewport** pattern:
+
+1. **Use `WorkspaceCanvasLayout`**: Wrap active canvas views in `WorkspaceCanvasLayout` (`@imify/features/workspace-shell`) with `header`, `toolbar`, `footer` (`shrink-0`) and the primary stage (`flex-1 min-h-[320px] flex flex-col`).
+2. **No Manual Height Dragging or Fixed Viewport Heights**: Never hardcode `h-[480px]` / `h-[80vh]` or add `ns-resize` bottom handles to canvas viewports. Use `CanvasViewportShell` / `ViewerShell` (flex-fill by default) or `useElementSize` (`ResizeObserver`) for Konva/HTML `<canvas>` stages.
+3. **Preserve Flex Chains**: Intermediate page/tab wrappers around canvas workspaces must pass `flex flex-1 min-h-0 flex-col` when a canvas is active so `<main>` height propagates cleanly without extra scrollbars.

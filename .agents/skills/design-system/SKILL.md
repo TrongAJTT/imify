@@ -35,6 +35,8 @@ Before writing or editing any UI code in `packages/ui`, `packages/features`, `ap
 - **DO** use `StudioWorkspaceShell` and `StudioNavigationSidebar` from `@imify/features/workspace-shell` for tool workspace shells instead of duplicating `<nav>`/`<main>`/`<aside>` layouts inside `apps/*`.
 - **DO** call `renderWorkspaceToolIcon(toolId, size)` without `{ colored: true }` in navigation sidebars and headers so icons stay monochrome `slate` and turn `sky` only when active.
 - **DO** keep topbar utility buttons (`TitleBarButton`) uniform `h-8 w-8 rounded-md` in neutral `slate`.
+- **DO** use `WorkspaceCanvasLayout` + `CanvasViewportShell` / `ViewerShell` + `useElementSize` (`ResizeObserver`) for all canvas workspaces so the canvas fills remaining center-panel height (`flex-1 min-h-[320px]`).
+- **DON'T** hardcode `h-[480px]` / `h-[80vh]` or add `ns-resize` height handles on canvas viewports.
 - **DON'T** wrap Web tool workspaces in floating `rounded-xl` cards with outer `gap-4`; keep tool routes edge-to-edge Studio Shell while preserving floating header + full footer on monolithic Web pages (`/`, `/extension`, `/recovery`, `/update`).
 
 ## Pre-Finish UI Audit Checklist

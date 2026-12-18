@@ -15,7 +15,7 @@ import type {
   SplicingPreset,
   SplicingCaptionConfig
 } from "@imify/core"
-import { DEFAULT_SPLICING_CAPTION_CONFIG, getInitialCanvasHeightPx } from "@imify/core"
+import { DEFAULT_SPLICING_CAPTION_CONFIG } from "@imify/core"
 import type { SavedSplicingPreset } from "./splicing-preset-store"
 
 export const PREVIEW_QUALITY_PERCENTS = [20, 30, 50, 75, 100] as const
@@ -88,8 +88,6 @@ export interface SplicingStoreState {
   
   resizeQuickStats: ResizeQuickStats
 
-  /** Preview panel height (px) in Image Splicing tab */
-  previewContainerHeight: number
   /** Canvas preview zoom percent (minimum 50; not persisted—resets when options page reloads) */
   previewZoom: number
   /** Downscale quality for preview rendering (% of original size) */
@@ -115,7 +113,6 @@ export interface SplicingStoreState {
   
   setResizeQuickStats: (v: ResizeQuickStats) => void
 
-  setPreviewContainerHeight: (v: number) => void
   setPreviewZoom: (v: number) => void
   setPreviewQualityPercent: (v: number) => void
   setPreviewShowImageNumber: (v: boolean) => void
@@ -185,7 +182,6 @@ export const useSplicingStore = create<SplicingStoreState>()(
         longest: null
       },
 
-      previewContainerHeight: getInitialCanvasHeightPx(400),
       previewZoom: 100,
       previewQualityPercent: 20,
       previewShowImageNumber: false,
@@ -209,7 +205,6 @@ export const useSplicingStore = create<SplicingStoreState>()(
       })),
 
       setResizeQuickStats: (v) => set({ resizeQuickStats: v }),
-      setPreviewContainerHeight: (v) => set({ previewContainerHeight: v }),
       setPreviewZoom: (v) => set({ previewZoom: v }),
       setPreviewQualityPercent: (v) => set({ previewQualityPercent: normalizePreviewQualityPercent(v) }),
       setPreviewShowImageNumber: (v) => set({ previewShowImageNumber: v }),
@@ -264,9 +259,8 @@ export const useSplicingStore = create<SplicingStoreState>()(
           setCaptionConfig, setCaptionText, clearCaptionTexts,
           captionTexts,
           setResizeQuickStats,
-          setPreviewContainerHeight, setPreviewZoom, setPreviewQualityPercent, setPreviewShowImageNumber,
+          setPreviewZoom, setPreviewQualityPercent, setPreviewShowImageNumber,
           setPreviewBentoFlowGroupCount,
-          previewContainerHeight,
           previewZoom,
           previewBentoFlowGroupCount,
           applyPreset,
