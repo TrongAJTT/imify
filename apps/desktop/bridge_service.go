@@ -40,12 +40,26 @@ var extensionFilterMap = map[string]fileFilterSpec{
 // BridgeService exposes minimal native OS capabilities (save dialogs, external URL opener)
 // to the Imify React frontend via Wails v3 bindings.
 type BridgeService struct {
-	app *application.App
+	app          *application.App
+	nativeServer *NativeServer
 }
 
 // setApp attaches the Wails application instance to the service.
 func (s *BridgeService) setApp(app *application.App) {
 	s.app = app
+}
+
+// setNativeServer attaches the binary IPC server used for adaptive native encoding and AI.
+func (s *BridgeService) setNativeServer(server *NativeServer) {
+	s.nativeServer = server
+}
+
+// GetNativeCapabilities reports available Go native codecs, AI providers, and authenticated HTTP IPC info.
+func (s *BridgeService) GetNativeCapabilities() NativeCapabilities {
+	if s.nativeServer == nil {
+		return NativeCapabilities{Available: false}
+	}
+	return s.nativeServer.Capabilities()
 }
 
 func filterForFilename(filename string) (fileFilterSpec, bool) {

@@ -1,11 +1,15 @@
 export const PERFORMANCE_PREFERENCES_KEY = "imify_performance_preferences"
 
+export type EngineExecutionMode = "auto" | "native" | "wasm"
+
 export interface PerformancePreferences {
   pdfStudioLazyPagination?: boolean
+  engineExecutionMode?: EngineExecutionMode
 }
 
 export const DEFAULT_PERFORMANCE_PREFERENCES: PerformancePreferences = {
-  pdfStudioLazyPagination: undefined
+  pdfStudioLazyPagination: undefined,
+  engineExecutionMode: "auto"
 }
 
 export function normalizePerformancePreferences(value: unknown): PerformancePreferences {
@@ -14,11 +18,18 @@ export function normalizePerformancePreferences(value: unknown): PerformancePref
   }
 
   const input = value as Partial<PerformancePreferences>
+  const rawMode = input.engineExecutionMode
+  const engineExecutionMode: EngineExecutionMode =
+    rawMode === "auto" || rawMode === "native" || rawMode === "wasm"
+      ? rawMode
+      : "auto"
+
   return {
     pdfStudioLazyPagination:
       typeof input.pdfStudioLazyPagination === "boolean"
         ? input.pdfStudioLazyPagination
-        : undefined
+        : undefined,
+    engineExecutionMode
   }
 }
 

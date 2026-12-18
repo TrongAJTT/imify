@@ -2,11 +2,42 @@ import {
   DESKTOP_CAPABILITIES,
   registerPlatformCapabilities,
 } from "@imify/core/platform-capabilities";
+import {
+  registerNativeEngineBridge,
+  type NativeEncodeRequest,
+  type NativeEngineCapabilities,
+} from "@imify/engine/adaptive-router";
 import { setPreviewWorkerFactory } from "@imify/engine/converter/preview-worker-client";
 import { registerEngineRuntimeAdapter } from "@imify/engine/converter/runtime-adapter";
 import WasmEncodeWorker from "@imify/engine/converter/wasm-encode.worker?worker";
 import ConversionWorker from "@imify/engine/converter/conversion.worker?worker";
 import PreviewWorker from "@imify/engine/converter/preview.worker?worker";
+import { BridgeService } from "../bindings/github.com/imify/desktop";
+import type { NativeCapabilities } from "../bindings/github.com/imify/desktop/models";
+
+const DESKTOP_NATIVE_TOKEN_HEADER = "X-Imify-Native-Token";
+
+let cachedTransportInfo: NativeCapabilities | null = null;
+
+function isWailsRuntimeActive(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Boolean((window as unknown as { _wails?: { environment?: unknown } })._wails?.environment)
+  );
+}
+
+async function fetchNativeCapabilitiesModel(): Promise<NativeCapabilities | null> {
+  if (!isWailsRuntimeActive()) {
+    return null;
+  }
+  try {
+    const model = await BridgeService.GetNativeCapabilities();
+    cachedTransportInfo = model;
+    return model;
+  } catch {
+    return null;
+  }
+}
 
 export function bootstrapDesktopEngine(): void {
   registerPlatformCapabilities(DESKTOP_CAPABILITIES);
@@ -21,4 +52,81 @@ export function bootstrapDesktopEngine(): void {
   });
 
   setPreviewWorkerFactory(() => new PreviewWorker());
+
+  registerNativeEngineBridge({
+    async getCapabilities(): Promise<NativeEngineCapabilities> {
+      const model = await fetchNativeCapabilitiesModel();
+      if (!model || !model.available) {
+        return {
+          available: false,
+          cpuCores: typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4,
+          nativeCodecs: [],
+          nativeAiAvailable: false,
+          nativeAiProviders: [],
+        };
+      }
+      return {
+        available: Boolean(model.available),
+        cpuCores: model.cpuCores || 4,
+        nativeCodecs: Array.isArray(model.nativeCodecs) ? model.nativeCodecs : [],
+        nativeAiAvailable: Boolean(model.nativeAiAvailable),
+        nativeAiProviders: Array.isArray(model.nativeAiProviders) ? model.nativeAiProviders : [],
+      };
+    },
+    async encodeRaw(request: NativeEncodeRequest): Promise<Blob> {
+      const info = cachedTransportInfo ?? (await fetchNativeCapabilitiesModel());
+      if (!info?.httpBaseUrl || !info.authToken) {
+        throw new Error("Desktop native HTTP bridge is unavailable");
+      }
+
+      const params = new URLSearchParams({
+        format: request.format,
+        width: String(request.width),
+        height: String(request.height),
+        quality: String(Math.round(request.quality)),
+        effort: String(Math.round(request.effort ?? 5)),
+        lossless: request.lossless ? "1" : "0",
+        sharpYuv: request.sharpYuv ? "1" : "0",
+        preserveExactAlpha: request.preserveExactAlpha ? "1" : "0",
+        progressive: request.progressive ? "1" : "0",
+      });
+
+      const bodyCopy = new Uint8Array(request.rgba.byteLength);
+      bodyCopy.set(request.rgba);
+
+      const response = await fetch(`${info.httpBaseUrl}/encode?${params.toString()}`, {
+        method: "POST",
+        headers: {
+          [DESKTOP_NATIVE_TOKEN_HEADER]: info.authToken,
+          "Content-Type": "application/octet-stream",
+        },
+        body: bodyCopy.buffer,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Native encode failed with HTTP ${response.status}`);
+      }
+
+      return response.blob();
+    },
+    async createPreviewUrl(blob: Blob): Promise<string> {
+      const info = cachedTransportInfo ?? (await fetchNativeCapabilitiesModel());
+      if (!info?.httpBaseUrl || !info.authToken) {
+        return URL.createObjectURL(blob);
+      }
+      const response = await fetch(`${info.httpBaseUrl}/preview`, {
+        method: "POST",
+        headers: {
+          [DESKTOP_NATIVE_TOKEN_HEADER]: info.authToken,
+          "Content-Type": blob.type || "application/octet-stream",
+        },
+        body: blob,
+      });
+      if (!response.ok) {
+        return URL.createObjectURL(blob);
+      }
+      const json = (await response.json()) as { url?: string };
+      return json.url || URL.createObjectURL(blob);
+    },
+  });
 }

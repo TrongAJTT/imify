@@ -7,5 +7,6 @@ export {
 };
 
 export type {
-    DroppedFilePayload
+    DroppedFilePayload,
+    NativeCapabilities
 } from "./models.js";

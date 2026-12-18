@@ -18,12 +18,14 @@ import {
   Upload,
 } from "lucide-react";
 import { APP_CONFIG } from "@imify/core/config";
+import { getPlatformCapabilities } from "@imify/core/platform-capabilities";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { toast, confirmDialog } from "@imify/stores";
 import { useUnifiedPresetStats } from "../shared/unified-preset-manager";
 import { useAssetStatistics } from "./asset-management-dialog";
 import { BaseDialog } from "@imify/ui/ui/base-dialog";
 import { Button } from "@imify/ui/ui/button";
+import { SegmentedControl } from "@imify/ui/ui/segmented-control";
 import {
   DiscreteSlider,
   type DiscreteSliderOption,
@@ -595,6 +597,36 @@ export function WorkspaceSettingsDialog({
                       />
                     </div>
                   </section>
+                  {getPlatformCapabilities().supportsNativeEngine && (
+                    <section className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                      <SettingsItemHeader
+                        title={t(
+                          "performance.engineRoutingTitle",
+                          "NATIVE ENGINE ROUTING",
+                        )}
+                        description={t(
+                          "performance.engineRoutingDesc",
+                          "Choose how Imify Desktop routes heavy exports between Go Native and WASM.",
+                        )}
+                      />
+                      <SegmentedControl
+                        value={
+                          safePerformancePreferences.engineExecutionMode ?? "auto"
+                        }
+                        onChange={(value) =>
+                          updatePerformancePreferences({
+                            ...safePerformancePreferences,
+                            engineExecutionMode: value as "auto" | "native" | "wasm",
+                          })
+                        }
+                        options={[
+                          { value: "auto", label: "Auto (Adaptive)" },
+                          { value: "native", label: "Prefer Native" },
+                          { value: "wasm", label: "Force WASM" },
+                        ]}
+                      />
+                    </section>
+                  )}
                 </div>
               )}
 

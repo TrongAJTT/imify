@@ -9,3 +9,17 @@ export interface DroppedFilePayload {
     "mimeType": string;
     "dataBase64": string;
 }
+
+/**
+ * NativeCapabilities describes what local native accelerators are available to the Desktop UI.
+ */
+export interface NativeCapabilities {
+    "available": boolean;
+    "cpuCores": number;
+    "nativeCodecs": string[] | null;
+    "nativeAiAvailable": boolean;
+    "nativeAiProviders": string[] | null;
+    "httpBaseUrl": string;
+    "authToken": string;
+    "portableRoot": string;
+}

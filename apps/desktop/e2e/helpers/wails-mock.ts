@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 const SAVE_FILE_BASE64_METHOD_ID = 3224826372;
 const OPEN_EXTERNAL_URL_METHOD_ID = 1598529888;
 const READ_FILES_BASE64_METHOD_ID = 588154716;
+const GET_NATIVE_CAPABILITIES_METHOD_ID = 2572861573;
 
 export interface SaveFileCall {
   filename: string;
@@ -98,6 +99,24 @@ export async function installWailsMock(page: Page): Promise<WailsMockRecorder> {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify(payloads),
+      });
+      return;
+    }
+
+    if (methodID === GET_NATIVE_CAPABILITIES_METHOD_ID) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          available: false,
+          cpuCores: 4,
+          nativeCodecs: [],
+          nativeAiAvailable: false,
+          nativeAiProviders: [],
+          httpBaseUrl: "/imify-native",
+          authToken: "",
+          portableRoot: "",
+        }),
       });
       return;
     }

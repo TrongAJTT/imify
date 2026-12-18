@@ -16,6 +16,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * GetNativeCapabilities reports available Go native codecs, AI providers, and authenticated HTTP IPC info.
+ */
+export function GetNativeCapabilities(): $CancellablePromise<$models.NativeCapabilities> {
+    return $Call.ByID(2572861573);
+}
+
+/**
  * OpenExternalURL opens an external link in the user's default OS browser/handler.
  */
 export function OpenExternalURL(rawURL: string): $CancellablePromise<void> {

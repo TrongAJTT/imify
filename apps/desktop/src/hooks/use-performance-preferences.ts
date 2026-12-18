@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { setEngineExecutionPreference } from "@imify/engine/adaptive-router";
 import {
   DEFAULT_PERFORMANCE_PREFERENCES,
   PERFORMANCE_PREFERENCES_KEY,
@@ -19,12 +20,18 @@ function readPerformancePreferences(): PerformancePreferences {
 }
 
 export function usePerformancePreferences(): PerformancePreferences {
-  const [preferences, setPreferences] = useState<PerformancePreferences>(() =>
-    readPerformancePreferences(),
-  );
+  const [preferences, setPreferences] = useState<PerformancePreferences>(() => {
+    const initial = readPerformancePreferences();
+    setEngineExecutionPreference(initial.engineExecutionMode ?? "auto");
+    return initial;
+  });
 
   useEffect(() => {
-    const update = () => setPreferences(readPerformancePreferences());
+    const update = () => {
+      const next = readPerformancePreferences();
+      setEngineExecutionPreference(next.engineExecutionMode ?? "auto");
+      setPreferences(next);
+    };
     update();
     window.addEventListener(PERFORMANCE_PREFERENCES_EVENT, update);
     window.addEventListener("storage", update);
@@ -40,10 +47,12 @@ export function usePerformancePreferences(): PerformancePreferences {
 export function persistPerformancePreferences(
   value: PerformancePreferences,
 ): void {
+  const normalized = normalizePerformancePreferences(value);
+  setEngineExecutionPreference(normalized.engineExecutionMode ?? "auto");
   try {
     window.localStorage.setItem(
       PERFORMANCE_PREFERENCES_KEY,
-      JSON.stringify(value),
+      JSON.stringify(normalized),
     );
   } catch {
     // Ignore persistence failures.

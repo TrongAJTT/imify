@@ -7,6 +7,7 @@ import type {
   TiffCodecOptions,
   WebpCodecOptions
 } from "@imify/core/types"
+import { tryEncodeWithAdaptiveNativeBridge } from "../adaptive-router"
 import type {
   CanvasConvertibleFormat,
   RasterPipelineFormat
@@ -286,6 +287,29 @@ export async function encodeRasterWithAdapters(
   deps: RasterEncodeDependencies,
   registry: RasterAdapterRegistry
 ): Promise<RasterEncodeResult> {
+  const nativeBlob = await tryEncodeWithAdaptiveNativeBridge({
+    rgba: input.imageData.data,
+    width: input.imageData.width,
+    height: input.imageData.height,
+    format: input.targetFormat,
+    quality: input.quality ?? 88,
+    effort: input.formatOptions?.webp?.effort ?? input.formatOptions?.jxl?.effort,
+    lossless: input.formatOptions?.webp?.lossless ?? input.formatOptions?.avif?.lossless ?? input.formatOptions?.jxl?.lossless,
+    sharpYuv: input.formatOptions?.webp?.sharpYuv,
+    preserveExactAlpha: input.formatOptions?.webp?.preserveExactAlpha,
+    progressive: input.formatOptions?.mozjpeg?.progressive ?? input.formatOptions?.jxl?.progressive,
+    chromaSubsampling: input.formatOptions?.mozjpeg?.chromaSubsampling,
+    oxipngCompression: input.formatOptions?.png?.oxipngCompression,
+    targetDpi: input.tiffTargetDpi
+  })
+
+  if (nativeBlob) {
+    return {
+      blob: nativeBlob,
+      mimeType: nativeBlob.type || deps.mimeByFormat[input.targetFormat as CanvasConvertibleFormat] || "application/octet-stream"
+    }
+  }
+
   const adapter = registry.resolve(input)
 
   if (adapter) {

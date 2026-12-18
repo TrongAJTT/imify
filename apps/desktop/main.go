@@ -51,6 +51,8 @@ func withCrossOriginIsolation(next http.Handler) http.Handler {
 
 func main() {
 	bridge := &BridgeService{}
+	nativeServer := NewNativeServer()
+	bridge.setNativeServer(nativeServer)
 
 	app := application.New(application.Options{
 		Name:        "Imify",
@@ -60,7 +62,7 @@ func main() {
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
-			Middleware: withCrossOriginIsolation,
+			Middleware: application.ChainMiddleware(withCrossOriginIsolation, nativeServer.Middleware),
 		},
 		Windows: application.WindowsOptions{
 			WebviewUserDataPath: resolvePortableWindowsWebviewPath(),

@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./*": "./src/*",
+    "./adaptive-router": "./src/adaptive-router.ts",
     "./ai": "./src/ai/index.ts",
     "./ai/*": "./src/ai/*.ts",
     "./converter": "./src/converter/index.ts",
