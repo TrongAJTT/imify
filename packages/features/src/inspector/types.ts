@@ -1,3 +1,5 @@
+import type { IccProfileInfo } from "@imify/engine/color-profile"
+
 export interface InspectorImageData {
   file: File
   url: string
@@ -35,6 +37,7 @@ export interface ColorInfo {
   hasAlpha: boolean
   iccProfileName: string | null
   iccWarning: string | null
+  iccProfile: IccProfileInfo | null
 }
 
 export interface TimeInfo {
