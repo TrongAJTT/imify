@@ -49,7 +49,6 @@ export function ColorMatchRulesAccordion({
       icon={<Palette size={14} />}
       label={t("colorMatchRules")}
       sublabel={sublabel}
-      colorTheme="blue"
       isOpen={isOpen}
       onOpenChange={onOpenChange}
     >

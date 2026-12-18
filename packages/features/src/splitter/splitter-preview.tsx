@@ -185,7 +185,7 @@ export function SplitterPreview({
             maxZoom={10000}
             className={`mx-auto bg-white dark:bg-slate-950 ${
               isDragOver
-                ? "border-cyan-500 ring-2 ring-cyan-300/60 dark:ring-cyan-700/60"
+                ? "border-sky-500 ring-2 ring-sky-300/60 dark:ring-sky-700/60"
                 : "border-slate-300 dark:border-slate-700"
             }`}
             applyTransformToChildren={true}
@@ -279,7 +279,7 @@ export function SplitterPreview({
             </div>
 
             {isDragOver ? (
-              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-cyan-500/15 text-sm font-semibold text-cyan-700 dark:text-cyan-300">
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-sky-500/15 text-sm font-semibold text-sky-700 dark:text-sky-300">
                 {t("dropImagesToImport")}
               </div>
             ) : null}

@@ -51,9 +51,9 @@ function SplitterPresetCard({
           onOpen();
         }
       }}
-      className={`group relative flex flex-col overflow-hidden rounded-lg border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+      className={`group relative flex flex-col overflow-hidden rounded-lg border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
         isActive
-          ? "border-cyan-500 bg-cyan-50/70 ring-1 ring-cyan-300 dark:border-cyan-500 dark:bg-cyan-500/10 dark:ring-cyan-700"
+          ? "border-sky-500 bg-sky-50/70 ring-1 ring-sky-300 dark:border-sky-500 dark:bg-sky-500/10 dark:ring-sky-700"
           : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
       }`}
     >
@@ -87,7 +87,7 @@ function SplitterPresetCard({
               ).toLocaleDateString()}
             </span>
             {isActive ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-cyan-600 dark:text-cyan-400">
+              <span className="inline-flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400">
                 <Check size={12} />
                 Active
               </span>
@@ -174,8 +174,8 @@ export function SplitterPresetSelectView({
     <div className="p-0">
       {sortedPresets.length === 0 ? (
         <EmptyDropCard
-          icon={<Plus size={28} className="text-cyan-500" />}
-          iconWrapperClassName="bg-cyan-100 dark:bg-cyan-900/30 border-transparent shadow-none"
+          icon={<Plus size={28} className="text-sky-500" />}
+          iconWrapperClassName="bg-sky-50 dark:bg-sky-500/15 border-transparent shadow-none"
           title={t("noPresetsTitle")}
           subtitle={t("noPresetsSubtitle")}
           onClick={openCreateDialog}

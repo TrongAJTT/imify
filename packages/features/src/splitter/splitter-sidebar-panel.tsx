@@ -152,13 +152,11 @@ export function SplitterSidebarPanel({
             setExportSettings({ fileNamePattern })
           }
           namingConfig={SPLITTER_NAMING_CONFIG}
-          colorTheme="orange"
         >
           <SidebarCard
             label={t("splitOrder")}
             sublabel={splitOrderSummary}
             icon={<ArrowUpDown size={14} />}
-            colorTheme="orange"
             onClick={() => setIsSplitOrderDialogOpen(true)}
           />
         </QuickExportSelector>

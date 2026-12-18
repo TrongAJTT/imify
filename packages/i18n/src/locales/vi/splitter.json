@@ -177,6 +177,8 @@
   "slicesCount_other": "{{count}} lát cắt",
   "dropImagesToImport": "Thả hình ảnh vào đây để nhập",
   "computingSplitPreview": "Đang tính toán hình ảnh xem trước...",
+  "exportCancelled": "Đã hủy xuất ảnh.",
+  "cancellingExport": "Đang hủy xuất ảnh...",
   "previewLabel": "Xem trước",
   "showcase": {
     "title": "Bộ cắt ảnh để phân chia hàng loạt có cấu trúc",

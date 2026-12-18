@@ -177,6 +177,8 @@
   "slicesCount_other": "{{count}} slices",
   "dropImagesToImport": "Drop images to import",
   "computingSplitPreview": "Computing split preview...",
+  "exportCancelled": "Export cancelled.",
+  "cancellingExport": "Cancelling export...",
   "previewLabel": "Preview",
   "showcase": {
     "title": "Image Splitter for structured batch slicing",
