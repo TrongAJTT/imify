@@ -10,7 +10,26 @@ import (
 const (
 	codecFlagLossless     uint32 = 1 << 0
 	codecFlagOxipngStrong uint32 = 1 << 2
+	codecFlagSharpYuv     uint32 = 1 << 3
+	codecFlagExactAlpha   uint32 = 1 << 4
+	codecFlagNearLossless uint32 = 1 << 5
+
+	resizeAlgLanczos3 uint32 = 0
+	resizeAlgCatrom   uint32 = 1
 )
+
+var defaultNativeResizers = []string{"lanczos3", "catrom"}
+
+func parseNativeResizeAlgorithm(raw string) (uint32, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "lanczos3":
+		return resizeAlgLanczos3, true
+	case "catrom":
+		return resizeAlgCatrom, true
+	default:
+		return 0, false
+	}
+}
 
 var nativeMimeByFormat = map[string]string{
 	"webp": "image/webp",
@@ -68,6 +87,21 @@ func buildCodecFlags(params NativeEncodeParams) uint32 {
 	}
 	if params.OxipngCompression {
 		flags |= codecFlagOxipngStrong
+	}
+	if params.SharpYuv {
+		flags |= codecFlagSharpYuv
+	}
+	if params.PreserveExactAlpha {
+		flags |= codecFlagExactAlpha
+	}
+	if params.HasNearLossless {
+		nl := params.NearLossless
+		if nl < 0 {
+			nl = 0
+		} else if nl > 100 {
+			nl = 100
+		}
+		flags |= codecFlagNearLossless | (uint32(nl) << 8)
 	}
 	return flags
 }

@@ -10,6 +10,7 @@ name = "imify_codec"
 crate-type = ["cdylib"]
 
 [dependencies]
+fast_image_resize = "5"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "tiff"] }
 oxipng = { version = "9.1", default-features = false, features = ["parallel"] }
 webp = "0.3"

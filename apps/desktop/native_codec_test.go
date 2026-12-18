@@ -34,17 +34,37 @@ func TestPuregoNativeCodecLibrary(t *testing.T) {
 	}
 
 	webpOut, webpMime, err := backend.EncodeRGBA(rgba, NativeEncodeParams{
-		Format:  "webp",
-		Width:   8,
-		Height:  8,
-		Quality: 88,
-		Effort:  5,
+		Format:             "webp",
+		Width:              8,
+		Height:             8,
+		Quality:            80,
+		Effort:             7,
+		SharpYuv:           true,
+		PreserveExactAlpha: true,
 	})
 	if err != nil {
 		t.Fatalf("native webp encode failed: %v", err)
 	}
 	if webpMime != "image/webp" || !bytes.HasPrefix(webpOut, []byte("RIFF")) {
 		t.Fatalf("invalid native webp output: mime=%q len=%d", webpMime, len(webpOut))
+	}
+
+	resizer, ok := backend.(NativeResizeBackend)
+	if !ok || len(resizer.SupportedResizers()) == 0 {
+		t.Fatalf("expected live cdylib to expose NativeResizeBackend")
+	}
+	resized, err := resizer.ResizeRGBA(rgba, NativeResizeParams{
+		SrcWidth:  8,
+		SrcHeight: 8,
+		DstWidth:  4,
+		DstHeight: 4,
+		Algorithm: "lanczos3",
+	})
+	if err != nil {
+		t.Fatalf("native lanczos3 resize failed: %v", err)
+	}
+	if len(resized) != 4*4*4 {
+		t.Fatalf("unexpected resized byte length: got %d, want %d", len(resized), 4*4*4)
 	}
 
 	pngOut, pngMime, err := backend.EncodeRGBA(rgba, NativeEncodeParams{
@@ -67,5 +87,26 @@ func TestBuildCodecFlagsUsesOxipngCompressionFlag(t *testing.T) {
 	}
 	if flags := buildCodecFlags(NativeEncodeParams{Lossless: true, OxipngCompression: true}); flags != (codecFlagLossless | codecFlagOxipngStrong) {
 		t.Fatalf("expected lossless|oxipng flags, got %d", flags)
+	}
+}
+
+func TestBuildCodecFlagsPacksWebpAdvancedOptions(t *testing.T) {
+	flags := buildCodecFlags(NativeEncodeParams{
+		Lossless:           true,
+		SharpYuv:           true,
+		PreserveExactAlpha: true,
+		HasNearLossless:    true,
+		NearLossless:       60,
+	})
+	want := codecFlagLossless | codecFlagSharpYuv | codecFlagExactAlpha | codecFlagNearLossless | (60 << 8)
+	if flags != want {
+		t.Fatalf("unexpected packed flags: got 0x%x, want 0x%x", flags, want)
+	}
+	zeroNl := buildCodecFlags(NativeEncodeParams{
+		HasNearLossless: true,
+		NearLossless:    0,
+	})
+	if zeroNl&codecFlagNearLossless == 0 || ((zeroNl>>8)&0xff) != 0 {
+		t.Fatalf("expected nearLossless=0 to stay flagged, got 0x%x", zeroNl)
 	}
 }

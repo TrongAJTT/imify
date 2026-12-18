@@ -29,6 +29,7 @@ type NativeCapabilities struct {
 	Available         bool     `json:"available"`
 	CpuCores          int      `json:"cpuCores"`
 	NativeCodecs      []string `json:"nativeCodecs"`
+	NativeResizers    []string `json:"nativeResizers"`
 	NativeAiAvailable bool     `json:"nativeAiAvailable"`
 	NativeAiProviders []string `json:"nativeAiProviders"`
 	HttpBaseUrl       string   `json:"httpBaseUrl"`
@@ -46,8 +47,19 @@ type NativeEncodeParams struct {
 	Lossless           bool
 	SharpYuv           bool
 	PreserveExactAlpha bool
+	HasNearLossless    bool
+	NearLossless       int
 	Progressive        bool
 	OxipngCompression  bool
+}
+
+// NativeResizeParams represents binary resize parameters sent via HTTP query.
+type NativeResizeParams struct {
+	SrcWidth  int
+	SrcHeight int
+	DstWidth  int
+	DstHeight int
+	Algorithm string
 }
 
 // NativeBatchRequest triggers zero-copy Go goroutine batch processing on local files.
@@ -68,10 +80,16 @@ type NativeBatchItemResult struct {
 	Error        string `json:"error,omitempty"`
 }
 
-// NativeCodecBackend abstracts native image encoding (implemented by Rust cdylib via purego in Phase 5).
+// NativeCodecBackend abstracts native image encoding (implemented by Rust cdylib via purego).
 type NativeCodecBackend interface {
 	SupportedCodecs() []string
 	EncodeRGBA(rgba []byte, params NativeEncodeParams) (encoded []byte, mimeType string, err error)
+}
+
+// NativeResizeBackend is optionally implemented by codec backends exporting imify_codec_resize_rgba.
+type NativeResizeBackend interface {
+	SupportedResizers() []string
+	ResizeRGBA(rgba []byte, params NativeResizeParams) (resized []byte, err error)
 }
 
 type previewCacheEntry struct {
@@ -159,14 +177,19 @@ func (s *NativeServer) Capabilities() NativeCapabilities {
 	s.mu.RUnlock()
 
 	codecs := []string{}
+	resizers := []string{}
 	if backend != nil {
 		codecs = append(codecs, backend.SupportedCodecs()...)
+		if rb, ok := backend.(NativeResizeBackend); ok {
+			resizers = append(resizers, rb.SupportedResizers()...)
+		}
 	}
 
 	return NativeCapabilities{
 		Available:         true,
 		CpuCores:          runtime.NumCPU(),
 		NativeCodecs:      codecs,
+		NativeResizers:    resizers,
 		NativeAiAvailable: len(providers) > 0,
 		NativeAiProviders: providers,
 		HttpBaseUrl:       nativeHttpBasePath,
@@ -210,6 +233,8 @@ func (s *NativeServer) Middleware(next http.Handler) http.Handler {
 			writeJSON(w, http.StatusOK, s.Capabilities())
 		case subPath == "/encode" && r.Method == http.MethodPost:
 			s.handleEncode(w, r)
+		case subPath == "/resize" && r.Method == http.MethodPost:
+			s.handleResize(w, r)
 		case subPath == "/preview" && r.Method == http.MethodPost:
 			s.handleStorePreview(w, r)
 		case strings.HasPrefix(subPath, "/preview/") && r.Method == http.MethodGet:
@@ -237,6 +262,23 @@ func parseBoolFlag(raw string) bool {
 	return raw == "1" || strings.EqualFold(raw, "true")
 }
 
+func parseOptionalClampedInt(raw string, minVal int, maxVal int) (int, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0, false
+	}
+	val, err := strconv.Atoi(trimmed)
+	if err != nil {
+		return 0, false
+	}
+	if val < minVal {
+		val = minVal
+	} else if val > maxVal {
+		val = maxVal
+	}
+	return val, true
+}
+
 func (s *NativeServer) handleEncode(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	backend := s.codecBackend
@@ -248,6 +290,7 @@ func (s *NativeServer) handleEncode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
+	nearLossless, hasNearLossless := parseOptionalClampedInt(q.Get("nearLossless"), 0, 100)
 	params := NativeEncodeParams{
 		Format:             strings.ToLower(strings.TrimSpace(q.Get("format"))),
 		Width:              parsePositiveInt(q.Get("width"), 0),
@@ -257,6 +300,8 @@ func (s *NativeServer) handleEncode(w http.ResponseWriter, r *http.Request) {
 		Lossless:           parseBoolFlag(q.Get("lossless")),
 		SharpYuv:           parseBoolFlag(q.Get("sharpYuv")),
 		PreserveExactAlpha: parseBoolFlag(q.Get("preserveExactAlpha")),
+		HasNearLossless:    hasNearLossless,
+		NearLossless:       nearLossless,
 		Progressive:        parseBoolFlag(q.Get("progressive")),
 		OxipngCompression:  parseBoolFlag(q.Get("oxipngCompression")),
 	}
@@ -297,6 +342,65 @@ func (s *NativeServer) handleEncode(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", mimeType)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(encoded)
+}
+
+func (s *NativeServer) handleResize(w http.ResponseWriter, r *http.Request) {
+	s.mu.RLock()
+	backend := s.codecBackend
+	s.mu.RUnlock()
+
+	resizer, ok := backend.(NativeResizeBackend)
+	if !ok || len(resizer.SupportedResizers()) == 0 {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "native resizer unavailable"})
+		return
+	}
+
+	q := r.URL.Query()
+	params := NativeResizeParams{
+		SrcWidth:  parsePositiveInt(q.Get("srcWidth"), 0),
+		SrcHeight: parsePositiveInt(q.Get("srcHeight"), 0),
+		DstWidth:  parsePositiveInt(q.Get("dstWidth"), 0),
+		DstHeight: parsePositiveInt(q.Get("dstHeight"), 0),
+		Algorithm: strings.ToLower(strings.TrimSpace(q.Get("algorithm"))),
+	}
+	if params.SrcWidth <= 0 || params.SrcHeight <= 0 || params.DstWidth <= 0 || params.DstHeight <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing or invalid resize dimensions"})
+		return
+	}
+	if _, validAlg := parseNativeResizeAlgorithm(params.Algorithm); !validAlg {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "unsupported native resize algorithm"})
+		return
+	}
+
+	limited := io.LimitReader(r.Body, maxNativeRawUploadSize+1)
+	rgba, err := io.ReadAll(limited)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if int64(len(rgba)) > maxNativeRawUploadSize {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload exceeds 256 MiB"})
+		return
+	}
+	expectedLen := params.SrcWidth * params.SrcHeight * 4
+	if len(rgba) != expectedLen {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid RGBA byte length"})
+		return
+	}
+
+	resized, err := resizer.ResizeRGBA(rgba, params)
+	if err != nil {
+		if errors.Is(err, ErrNativeCodecUnsupported) {
+			writeJSON(w, http.StatusNotImplemented, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(resized)
 }
 
 func (s *NativeServer) handleStorePreview(w http.ResponseWriter, r *http.Request) {

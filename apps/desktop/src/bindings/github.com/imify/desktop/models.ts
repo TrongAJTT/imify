@@ -39,6 +39,7 @@ export interface NativeCapabilities {
     "available": boolean;
     "cpuCores": number;
     "nativeCodecs": string[] | null;
+    "nativeResizers": string[] | null;
     "nativeAiAvailable": boolean;
     "nativeAiProviders": string[] | null;
     "httpBaseUrl": string;

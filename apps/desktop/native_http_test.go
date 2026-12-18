@@ -25,6 +25,17 @@ func (s *stubCodecBackend) EncodeRGBA(rgba []byte, params NativeEncodeParams) ([
 	return append([]byte("RIFF\x00\x00\x00\x00WEBP"), rgba[:min(4, len(rgba))]...), "image/webp", nil
 }
 
+func (s *stubCodecBackend) SupportedResizers() []string {
+	return []string{"lanczos3", "catrom"}
+}
+
+func (s *stubCodecBackend) ResizeRGBA(rgba []byte, params NativeResizeParams) ([]byte, error) {
+	if _, ok := parseNativeResizeAlgorithm(params.Algorithm); !ok {
+		return nil, ErrNativeCodecUnsupported
+	}
+	return make([]byte, params.DstWidth*params.DstHeight*4), nil
+}
+
 func TestNativeServerAuthAndEndpoints(t *testing.T) {
 	srv := NewNativeServer()
 	handler := srv.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -68,6 +79,19 @@ func TestNativeServerAuthAndEndpoints(t *testing.T) {
 	}
 	if !bytes.HasPrefix(encodeRec2.Body.Bytes(), []byte("RIFF")) {
 		t.Fatalf("unexpected encoded body: %v", encodeRec2.Body.Bytes())
+	}
+
+	// Native resize endpoint roundtrip
+	resizeReq := httptest.NewRequest(
+		http.MethodPost,
+		"/imify-native/resize?srcWidth=4&srcHeight=4&dstWidth=2&dstHeight=2&algorithm=lanczos3",
+		bytes.NewReader(make([]byte, 4*4*4)),
+	)
+	resizeReq.Header.Set(nativeAuthHeader, srv.authToken)
+	resizeRec := httptest.NewRecorder()
+	handler.ServeHTTP(resizeRec, resizeReq)
+	if resizeRec.Code != http.StatusOK || len(resizeRec.Body.Bytes()) != 2*2*4 {
+		t.Fatalf("unexpected resize response: code=%d len=%d", resizeRec.Code, len(resizeRec.Body.Bytes()))
 	}
 
 	// Preview store + fetch roundtrip

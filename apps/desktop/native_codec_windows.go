@@ -14,9 +14,11 @@ type windowsCodecBackend struct {
 	dll          *syscall.LazyDLL
 	procSupp     *syscall.LazyProc
 	procEncode   *syscall.LazyProc
+	procResize   *syscall.LazyProc
 	procFree     *syscall.LazyProc
 	supported    []string
 	supportedMap map[string]bool
+	resizers     []string
 }
 
 func cStringToGo(ptr uintptr) string {
@@ -47,6 +49,13 @@ func loadNativeCodecBackendFromPath(libPath string) (NativeCodecBackend, error) 
 	procSupp := dll.NewProc("imify_codec_supported")
 	procEncode := dll.NewProc("imify_codec_encode_rgba")
 	procFree := dll.NewProc("imify_codec_free")
+	procResizeCandidate := dll.NewProc("imify_codec_resize_rgba")
+	var procResize *syscall.LazyProc
+	var resizers []string
+	if procResizeCandidate.Find() == nil {
+		procResize = procResizeCandidate
+		resizers = append([]string(nil), defaultNativeResizers...)
+	}
 
 	r1, _, _ := procSupp.Call()
 	supported := parseSupportedCodecList(cStringToGo(r1))
@@ -59,9 +68,11 @@ func loadNativeCodecBackendFromPath(libPath string) (NativeCodecBackend, error) 
 		dll:          dll,
 		procSupp:     procSupp,
 		procEncode:   procEncode,
+		procResize:   procResize,
 		procFree:     procFree,
 		supported:    supported,
 		supportedMap: suppMap,
+		resizers:     resizers,
 	}, nil
 }
 
@@ -124,4 +135,48 @@ func (b *windowsCodecBackend) EncodeRGBA(rgba []byte, params NativeEncodeParams)
 	_, _, _ = b.procFree.Call(outPtr, outLen)
 
 	return copied, mimeForNativeFormat(format), nil
+}
+
+func (b *windowsCodecBackend) SupportedResizers() []string {
+	return append([]string(nil), b.resizers...)
+}
+
+func (b *windowsCodecBackend) ResizeRGBA(rgba []byte, params NativeResizeParams) ([]byte, error) {
+	if b.procResize == nil {
+		return nil, ErrNativeCodecUnsupported
+	}
+	algID, ok := parseNativeResizeAlgorithm(params.Algorithm)
+	if !ok {
+		return nil, ErrNativeCodecUnsupported
+	}
+	if len(rgba) == 0 || params.SrcWidth <= 0 || params.SrcHeight <= 0 || params.DstWidth <= 0 || params.DstHeight <= 0 {
+		return nil, fmt.Errorf("invalid image buffer or resize dimensions")
+	}
+
+	var outPtr uintptr
+	var outLen uintptr
+
+	rc, _, _ := b.procResize.Call(
+		uintptr(unsafe.Pointer(&rgba[0])),
+		uintptr(len(rgba)),
+		uintptr(uint32(params.SrcWidth)),
+		uintptr(uint32(params.SrcHeight)),
+		uintptr(uint32(params.DstWidth)),
+		uintptr(uint32(params.DstHeight)),
+		uintptr(algID),
+		uintptr(unsafe.Pointer(&outPtr)),
+		uintptr(unsafe.Pointer(&outLen)),
+	)
+	runtime.KeepAlive(rgba)
+
+	if rc != 0 || outPtr == 0 || outLen == 0 {
+		return nil, fmt.Errorf("native resizer returned status %d", rc)
+	}
+
+	resizedSlice := unsafe.Slice((*byte)(unsafe.Pointer(outPtr)), int(outLen))
+	copied := make([]byte, len(resizedSlice))
+	copy(copied, resizedSlice)
+	_, _, _ = b.procFree.Call(outPtr, outLen)
+
+	return copied, nil
 }
