@@ -22,6 +22,7 @@ import { PresetNotFoundRedirectAction } from "@/features/presets/preset-not-foun
 import { useTranslation } from "@imify/i18n/index";
 
 import { useStoreHydration } from "@/hooks/use-store-hydration";
+import { usePerformancePreferences } from "@/hooks/use-performance-preferences";
 import { useWorkspaceHeaderSync } from "@/hooks/use-workspace-header-sync";
 
 export function SplitterLandingPage() {
@@ -101,6 +102,7 @@ export function SplitterLandingPage() {
 export function SplitterWorkPage({ presetId }: { presetId?: string }) {
   const { t } = useTranslation("common");
   const enableWideSidebarGrid = useWideSidebarGridEnabled();
+  const performancePreferences = usePerformancePreferences();
   const router = useRouter();
   const isHydrated = useStoreHydration(useSplitterPresetStore);
   const presets = useSplitterPresetStore((state) => state.presets);
@@ -177,5 +179,10 @@ export function SplitterWorkPage({ presetId }: { presetId?: string }) {
     );
   }
 
-  return <SplitterTab onRootClick={() => router.push("/splitter")} />;
+  return (
+    <SplitterTab
+      onRootClick={() => router.push("/splitter")}
+      batchConcurrency={performancePreferences.batchConcurrency}
+    />
+  );
 }

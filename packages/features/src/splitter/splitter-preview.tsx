@@ -68,6 +68,54 @@ export function SplitterPreview({
     };
   }, [frameSize.height, frameSize.width, image]);
 
+  const imageWidth = image?.width ?? 0;
+  const imageHeight = image?.height ?? 0;
+
+  useEffect(() => {
+    if (!imageWidth || !imageHeight) {
+      return;
+    }
+
+    const handleMove = (event: PointerEvent) => {
+      const axis = dragAxisRef.current;
+      const guideBox = guideBoxRef.current;
+      if (!axis || !guideBox || !onBasicGuideChange) {
+        return;
+      }
+
+      const rect = guideBox.getBoundingClientRect();
+      if (axis === "x") {
+        const relative = Math.max(
+          1,
+          Math.min(rect.width - 1, event.clientX - rect.left),
+        );
+        const sourceValue = Math.round((relative / rect.width) * imageWidth);
+        onBasicGuideChange("x", sourceValue);
+        return;
+      }
+
+      const relative = Math.max(
+        1,
+        Math.min(rect.height - 1, event.clientY - rect.top),
+      );
+      const sourceValue = Math.round((relative / rect.height) * imageHeight);
+      onBasicGuideChange("y", sourceValue);
+    };
+
+    const handleUp = () => {
+      dragAxisRef.current = null;
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
+    return () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
+    };
+  }, [imageHeight, imageWidth, onBasicGuideChange]);
+
   if (!image) {
     return null;
   }
@@ -91,47 +139,6 @@ export function SplitterPreview({
     firstYCut != null;
 
   const guideColor = splitSettings?.guideColor?.trim() || "#06b6d4";
-
-  useEffect(() => {
-    const handleMove = (event: PointerEvent) => {
-      const axis = dragAxisRef.current;
-      const guideBox = guideBoxRef.current;
-      if (!axis || !guideBox || !onBasicGuideChange) {
-        return;
-      }
-
-      const rect = guideBox.getBoundingClientRect();
-      if (axis === "x") {
-        const relative = Math.max(
-          1,
-          Math.min(rect.width - 1, event.clientX - rect.left),
-        );
-        const sourceValue = Math.round((relative / rect.width) * image.width);
-        onBasicGuideChange("x", sourceValue);
-        return;
-      }
-
-      const relative = Math.max(
-        1,
-        Math.min(rect.height - 1, event.clientY - rect.top),
-      );
-      const sourceValue = Math.round((relative / rect.height) * image.height);
-      onBasicGuideChange("y", sourceValue);
-    };
-
-    const handleUp = () => {
-      dragAxisRef.current = null;
-    };
-
-    window.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleUp);
-    window.addEventListener("pointercancel", handleUp);
-    return () => {
-      window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
-      window.removeEventListener("pointercancel", handleUp);
-    };
-  }, [image.height, image.width, onBasicGuideChange]);
 
   return (
     <div className="flex flex-1 min-h-0 flex-col gap-3">

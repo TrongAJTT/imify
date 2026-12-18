@@ -579,7 +579,11 @@ export default function OptionsPage() {
           <SplicingTab onRegisterPreviewQualityChangeHandler={registerPreviewQualityChangeHandler} />
         )
       case "splitter":
-        return <SplitterTab />
+        return (
+          <SplitterTab
+            batchConcurrency={safePerformancePreferences.batchConcurrency}
+          />
+        )
       case "filling":
         return (
           <FillingTab />

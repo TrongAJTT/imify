@@ -619,7 +619,11 @@ export function App() {
           />
         );
       case "splitter":
-        return <SplitterTab />;
+        return (
+          <SplitterTab
+            batchConcurrency={performancePreferences.batchConcurrency}
+          />
+        );
       case "filling":
         return <FillingTab />;
       case "collage-maker":
