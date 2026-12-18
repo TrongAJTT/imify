@@ -313,7 +313,7 @@ export function SplitterTab({
                       isLoading={isExporting}
                       primaryMode="zip"
                       oneByOneCount={estimatedExportFileCount}
-                      showPdfOptions={false}
+                      showPdfOptions={true}
                     />
                   </div>
                 </div>

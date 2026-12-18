@@ -192,4 +192,61 @@ describe("splitter 1-pass export pipeline", () => {
       }),
     ).rejects.toMatchObject({ name: "AbortError" })
   })
+
+  it("merges slices into a single PDF using 1-pass raw RGBA for non-JPEG format", async () => {
+    const file = new File(["dummy"], "comic.png", { type: "image/png" })
+    const batch = await exportSplitBatch({
+      items: [{ id: "1", file }],
+      splitSettings: makeSettings({
+        mode: "basic",
+        direction: "vertical",
+        basicMethod: "count",
+        countX: 2,
+      }),
+      quickExportFormat: "png",
+      fileNamePattern: "slice-[Index]",
+      downloadMode: "pdf",
+    })
+
+    expect(batch.totalFiles).toBe(2)
+    expect(batch.pdfBlob).toBeInstanceOf(Blob)
+    expect(batch.pdfBlob!.type).toBe("application/pdf")
+    // Raw RGBA fast-path skips PNG encoding completely
+    expect(createdCanvases.every((c) => c.convertedTypes.length === 0)).toBe(
+      true,
+    )
+    const pdfText = new TextDecoder().decode(await batch.pdfBlob!.arrayBuffer())
+    expect(pdfText.startsWith("%PDF-")).toBe(true)
+    expect(pdfText).toContain("/Count 2")
+  })
+
+  it("exports one PDF per slice in individual_pdf mode", async () => {
+    const file = new File(["dummy"], "pages.png", { type: "image/png" })
+    const batch = await exportSplitBatch({
+      items: [{ id: "1", file }],
+      splitSettings: makeSettings({
+        mode: "basic",
+        direction: "vertical",
+        basicMethod: "count",
+        countX: 2,
+      }),
+      quickExportFormat: "png",
+      fileNamePattern: "slice-[Index]",
+      downloadMode: "individual_pdf",
+    })
+
+    expect(batch.totalFiles).toBe(2)
+    expect(batch.files).toHaveLength(2)
+    expect(batch.files!.map((f) => f.name)).toEqual([
+      "slice-1.pdf",
+      "slice-2.pdf",
+    ])
+    for (const f of batch.files!) {
+      expect(f.blob.type).toBe("application/pdf")
+      const header = new TextDecoder().decode(
+        (await f.blob.arrayBuffer()).slice(0, 5),
+      )
+      expect(header).toBe("%PDF-")
+    }
+  })
 })

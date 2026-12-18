@@ -7,7 +7,11 @@ import type {
   SplitterSplitSettings,
 } from "@imify/core/splitter";
 import type { ImageFormat } from "@imify/core/types";
-import { exportSplitBatch, isSplitterAbortError } from "@imify/engine/splitter";
+import {
+  exportSplitBatch,
+  isSplitterAbortError,
+  type SplitterExportDownloadMode,
+} from "@imify/engine/splitter";
 import { confirmBatchDownload, promptRenameInput, toast } from "@imify/stores";
 import type { BatchConcurrencyPreference } from "../../processor/performance-preferences";
 import type { ExportSplitMode } from "../../shared/export-split-button";
@@ -58,12 +62,12 @@ export function useSplitterExport(args: {
   }, []);
 
   const runExport = useCallback(
-    async (downloadMode: "zip" | "one_by_one", inputValue?: string) => {
+    async (downloadMode: SplitterExportDownloadMode, inputValue?: string) => {
       if (images.length === 0 || isExporting) {
         return;
       }
 
-      if (downloadMode === "one_by_one") {
+      if (downloadMode === "one_by_one" || downloadMode === "individual_pdf") {
         const confirmed = await confirmBatchDownload(estimatedExportFileCount);
         if (!confirmed) {
           return;
@@ -76,8 +80,12 @@ export function useSplitterExport(args: {
       setErrorText(null);
 
       const toastId = `splitter_export_${Date.now()}`;
-      const targetFormat = mapQuickExportToEngineConfig(exportSettings.format)
-        .targetFormat as ImageFormat;
+      const isPdfMode =
+        downloadMode === "pdf" || downloadMode === "individual_pdf";
+      const targetFormat: ImageFormat = isPdfMode
+        ? "pdf"
+        : (mapQuickExportToEngineConfig(exportSettings.format)
+            .targetFormat as ImageFormat);
 
       toast.progress({
         id: toastId,
@@ -102,7 +110,9 @@ export function useSplitterExport(args: {
           onProgress: (payload) => {
             const message =
               payload.phase === "packaging"
-                ? "Packaging ZIP..."
+                ? downloadMode === "pdf"
+                  ? "Packaging PDF..."
+                  : "Packaging ZIP..."
                 : payload.phase === "encoding"
                   ? `Encoding ${payload.fileName}: ${payload.completedSlices}/${payload.totalSlices}`
                   : `Splitting ${payload.fileName} (${payload.imageIndex + 1}/${payload.imageCount})...`;
@@ -117,7 +127,7 @@ export function useSplitterExport(args: {
             });
           },
           onSliceReady:
-            downloadMode === "one_by_one"
+            downloadMode === "one_by_one" || downloadMode === "individual_pdf"
               ? async (sliceFile) => {
                   await saveBlobFile(sliceFile.blob, sliceFile.name);
                   await delay(ONE_BY_ONE_DOWNLOAD_DELAY_MS);
@@ -135,6 +145,16 @@ export function useSplitterExport(args: {
             message: "Saving ZIP archive...",
           });
           await saveBlobFile(result.zipBlob, `splitter-${Date.now()}.zip`);
+        } else if (downloadMode === "pdf" && result.pdfBlob) {
+          toast.progress({
+            id: toastId,
+            fileName: "Split export",
+            targetFormat,
+            status: "processing",
+            percent: 98,
+            message: "Saving PDF...",
+          });
+          await saveBlobFile(result.pdfBlob, `splitter-${Date.now()}.pdf`);
         }
 
         toast.progress({
@@ -189,7 +209,12 @@ export function useSplitterExport(args: {
 
   const handleExportAction = useCallback(
     async (mode: ExportSplitMode) => {
-      if (mode === "zip" || mode === "one_by_one") {
+      if (
+        mode === "zip" ||
+        mode === "one_by_one" ||
+        mode === "pdf" ||
+        mode === "individual_pdf"
+      ) {
         const customInput = await promptRenameInput(
           exportSettings.fileNamePattern,
         );

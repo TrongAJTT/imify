@@ -24,6 +24,7 @@ import {
   resolveSafeBatchConcurrency,
   tryEncodeWithAdaptiveNativeBridge,
 } from "../adaptive-router"
+import { StreamingPdfWriter } from "../converter/streaming-pdf"
 import { StreamingZip } from "../converter/streaming-zip"
 import { encodeWebp } from "../converter/webp-encoder"
 import { decodeFileToImageData } from "../image-pipeline/decode-image-data"
@@ -37,6 +38,8 @@ export interface SplitterEncodedSlice {
   width: number
   height: number
   blob: Blob
+  /** Raw RGBA pixels populated only for non-JPEG PDF exports to avoid encode/decode roundtrips. */
+  rgbaBytes?: Uint8Array
   extension: string
 }
 
@@ -62,23 +65,30 @@ export interface SplitterExportSliceFile {
   totalEstimated: number
 }
 
+export type SplitterExportDownloadMode =
+  | "zip"
+  | "one_by_one"
+  | "pdf"
+  | "individual_pdf"
+
 export interface SplitterExportBatchOptions {
   items: readonly SplitterExportFileInput[]
   splitSettings: SplitterSplitSettings
   quickExportFormat: QuickExportFormat
   fileNamePattern: string
   customInput?: string
-  downloadMode: "zip" | "one_by_one"
+  downloadMode: SplitterExportDownloadMode
   batchConcurrency?: "auto" | number
   signal?: AbortSignal
   onProgress?: (payload: SplitterExportProgressPayload) => void
   onWarning?: (warning: string) => void
-  /** Called immediately as each slice finishes in `one_by_one` mode. */
+  /** Called immediately as each slice finishes in `one_by_one` or `individual_pdf` mode. */
   onSliceReady?: (sliceFile: SplitterExportSliceFile) => Promise<void> | void
 }
 
 export interface SplitterExportBatchResult {
   zipBlob?: Blob
+  pdfBlob?: Blob
   files?: SplitterExportSliceFile[]
   totalFiles: number
   warnings: string[]
@@ -283,6 +293,7 @@ async function encodeSliceOnePass(args: {
   codecOptions: Partial<FormatCodecOptions>
   prefersNative: boolean
   extension: string
+  outputRawRgbaForPdf?: boolean
   signal?: AbortSignal
 }): Promise<SplitterEncodedSlice> {
   const {
@@ -297,6 +308,7 @@ async function encodeSliceOnePass(args: {
     codecOptions,
     prefersNative,
     extension,
+    outputRawRgbaForPdf = false,
     signal,
   } = args
 
@@ -341,6 +353,26 @@ async function encodeSliceOnePass(args: {
     }
 
     throwIfAborted(signal)
+
+    // 0. Non-JPEG PDF export fast-path: pass RGBA directly to StreamingPdfWriter
+    //    to eliminate redundant PNG/WebP encode followed by bitmap decode.
+    if (outputRawRgbaForPdf) {
+      const imageData = context.getImageData(0, 0, width, height)
+      const rgbaBytes = new Uint8Array(
+        imageData.data.buffer,
+        imageData.data.byteOffset,
+        imageData.data.byteLength,
+      )
+      return {
+        index: rect.index,
+        rect,
+        width,
+        height,
+        blob: new Blob([], { type: "application/octet-stream" }),
+        rgbaBytes,
+        extension: "pdf",
+      }
+    }
 
     // 1. Desktop Native Rust encoder when adaptive routing prefers native.
     if (prefersNative) {
@@ -427,6 +459,7 @@ export async function splitAndEncodeImage(args: {
   splitSettings: SplitterSplitSettings
   quickExportFormat: QuickExportFormat
   batchConcurrency?: "auto" | number
+  outputRawRgbaForPdf?: boolean
   signal?: AbortSignal
   onSliceProgress?: (completed: number, total: number) => void
 }): Promise<{
@@ -439,6 +472,7 @@ export async function splitAndEncodeImage(args: {
     splitSettings,
     quickExportFormat,
     batchConcurrency = "auto",
+    outputRawRgbaForPdf = false,
     signal,
     onSliceProgress,
   } = args
@@ -504,7 +538,9 @@ export async function splitAndEncodeImage(args: {
       }) === "native"
 
     const usesWasmEncoder =
-      quickExportFormat === "webp-lossless" && !prefersNative
+      !outputRawRgbaForPdf &&
+      quickExportFormat === "webp-lossless" &&
+      !prefersNative
     const requestedConcurrency =
       typeof batchConcurrency === "number" && Number.isFinite(batchConcurrency)
         ? Math.max(1, Math.min(8, Math.floor(batchConcurrency)))
@@ -541,6 +577,7 @@ export async function splitAndEncodeImage(args: {
           codecOptions: engineConfig.codecOptions,
           prefersNative,
           extension,
+          outputRawRgbaForPdf,
           signal,
         })
         completed += 1
@@ -584,8 +621,12 @@ export async function exportSplitBatch(
   const usedNames = new Set<string>()
   const collectedWarnings: string[] = []
   const oneByOneFiles: SplitterExportSliceFile[] = []
+  const isPdfMode = downloadMode === "pdf" || downloadMode === "individual_pdf"
+  const outputRawRgbaForPdf = isPdfMode && quickExportFormat !== "jpg"
   const streamingZip =
     downloadMode === "zip" ? new StreamingZip({ level: 0 }) : null
+  const streamingPdf =
+    downloadMode === "pdf" ? new StreamingPdfWriter() : null
   let globalIndex = 1
 
   try {
@@ -611,6 +652,7 @@ export async function exportSplitBatch(
         splitSettings,
         quickExportFormat,
         batchConcurrency,
+        outputRawRgbaForPdf,
         signal,
         onSliceProgress: (completedSlices, totalSlices) => {
           const imageBase = (imageIndex / Math.max(1, items.length)) * 80
@@ -636,10 +678,12 @@ export async function exportSplitBatch(
 
       for (const slice of slices) {
         throwIfAborted(signal)
+        const targetExt =
+          downloadMode === "individual_pdf" ? "pdf" : slice.extension
         const rawFileName = buildSmartOutputFileName({
           pattern: fileNamePattern,
           originalFileName: item.file.name,
-          outputExtension: slice.extension,
+          outputExtension: targetExt,
           index: globalIndex,
           dimensions: {
             width: slice.width,
@@ -653,6 +697,59 @@ export async function exportSplitBatch(
 
         if (streamingZip) {
           await streamingZip.addFile(uniqueName, slice.blob)
+        } else if (streamingPdf) {
+          if (slice.rgbaBytes) {
+            await streamingPdf.addPage({
+              rgbaBytes: slice.rgbaBytes,
+              imageWidth: slice.width,
+              imageHeight: slice.height,
+              kind: "png",
+            })
+            // Drop reference immediately so GC can reclaim slice RGBA bytes.
+            slice.rgbaBytes = undefined
+          } else {
+            await streamingPdf.addPage({
+              imageBlob: slice.blob,
+              imageWidth: slice.width,
+              imageHeight: slice.height,
+              kind: "jpg",
+            })
+          }
+        } else if (downloadMode === "individual_pdf") {
+          const pageWriter = new StreamingPdfWriter()
+          try {
+            if (slice.rgbaBytes) {
+              await pageWriter.addPage({
+                rgbaBytes: slice.rgbaBytes,
+                imageWidth: slice.width,
+                imageHeight: slice.height,
+                kind: "png",
+              })
+              slice.rgbaBytes = undefined
+            } else {
+              await pageWriter.addPage({
+                imageBlob: slice.blob,
+                imageWidth: slice.width,
+                imageHeight: slice.height,
+                kind: "jpg",
+              })
+            }
+            const pdfBlob = await pageWriter.finalize()
+            const sliceFile: SplitterExportSliceFile = {
+              name: uniqueName,
+              blob: pdfBlob,
+              index: globalIndex,
+              totalEstimated: Math.max(globalIndex, items.length * slices.length),
+            }
+            if (onSliceReady) {
+              await onSliceReady(sliceFile)
+            } else {
+              oneByOneFiles.push(sliceFile)
+            }
+          } catch (pageError) {
+            pageWriter.abort()
+            throw pageError
+          }
         } else {
           const sliceFile: SplitterExportSliceFile = {
             name: uniqueName,
@@ -687,6 +784,21 @@ export async function exportSplitBatch(
       return { zipBlob, totalFiles, warnings: collectedWarnings }
     }
 
+    if (streamingPdf) {
+      throwIfAborted(signal)
+      onProgress?.({
+        phase: "packaging",
+        imageIndex: items.length,
+        imageCount: items.length,
+        fileName: "",
+        completedSlices: totalFiles,
+        totalSlices: totalFiles,
+        percent: 94,
+      })
+      const pdfBlob = await streamingPdf.finalize()
+      return { pdfBlob, totalFiles, warnings: collectedWarnings }
+    }
+
     return {
       files: onSliceReady ? undefined : oneByOneFiles,
       totalFiles,
@@ -694,6 +806,7 @@ export async function exportSplitBatch(
     }
   } catch (error) {
     streamingZip?.abort()
+    streamingPdf?.abort()
     throw error
   }
 }
