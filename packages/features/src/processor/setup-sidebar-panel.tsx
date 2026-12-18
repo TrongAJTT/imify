@@ -263,29 +263,39 @@ export function BatchSetupSidebarPanel({
           formatConfig={buildTargetFormatQualityCardConfig(formatOptions)}
           supportsQuality={supportsQuality}
           supportsTinyMode={supportsTinyMode}
-          onToggleWebIconKit={(v: boolean) => onIcoGenerateWebIconKitChange(v)}
-          onIcoOptimizeInternalPngLayersChange={
-            onIcoOptimizeInternalPngLayersChange
+          onToggleWebIconKit={(v: boolean) =>
+            onIcoGenerateWebIconKitChange(v, resolvedContext)
           }
-          onIcoSizesChange={onIcoSizesChange}
+          onIcoOptimizeInternalPngLayersChange={(v) =>
+            onIcoOptimizeInternalPngLayersChange(v, resolvedContext)
+          }
+          onIcoSizesChange={(sizes) => onIcoSizesChange(sizes, resolvedContext)}
           onTargetFormatChange={(nextValue: string) =>
-            onTargetFormatChange(nextValue as BatchTargetFormat)
+            onTargetFormatChange(nextValue as BatchTargetFormat, resolvedContext)
           }
-          onQualityChange={onQualityChange}
-          onAvifSpeedChange={onAvifSpeedChange}
-          onJxlEffortChange={onJxlEffortChange}
-          onJxlLosslessChange={onJxlLosslessChange}
-          onWebpLosslessChange={onWebpLosslessChange}
-          onWebpNearLosslessChange={onWebpNearLosslessChange}
-          onWebpEffortChange={onWebpEffortChange}
-          onPngTinyModeChange={onPngTinyModeChange}
-          onPngDitheringLevelChange={onPngDitheringLevelChange}
-          onBmpColorDepthChange={onBmpColorDepthChange}
-          onBmpDitheringLevelChange={onBmpDitheringLevelChange}
-          onTiffColorModeChange={onTiffColorModeChange}
+          onQualityChange={(val) => onQualityChange(val, resolvedContext)}
+          onAvifSpeedChange={(val) => onAvifSpeedChange(val, resolvedContext)}
+          onJxlEffortChange={(val) => onJxlEffortChange(val, resolvedContext)}
+          onJxlLosslessChange={(val) => onJxlLosslessChange(val, resolvedContext)}
+          onWebpLosslessChange={(val) => onWebpLosslessChange(val, resolvedContext)}
+          onWebpNearLosslessChange={(val) =>
+            onWebpNearLosslessChange(val, resolvedContext)
+          }
+          onWebpEffortChange={(val) => onWebpEffortChange(val, resolvedContext)}
+          onPngTinyModeChange={(val) => onPngTinyModeChange(val, resolvedContext)}
+          onPngDitheringLevelChange={(val) =>
+            onPngDitheringLevelChange(val, resolvedContext)
+          }
+          onBmpColorDepthChange={(val) => onBmpColorDepthChange(val, resolvedContext)}
+          onBmpDitheringLevelChange={(val) =>
+            onBmpDitheringLevelChange(val, resolvedContext)
+          }
+          onTiffColorModeChange={(val) => onTiffColorModeChange(val, resolvedContext)}
           disabled={controlsDisabled}
           isOpen={isTargetFormatQualityOpen}
-          onOpenChange={setIsTargetFormatQualityOpen}
+          onOpenChange={(open) =>
+            setIsTargetFormatQualityOpen(open, resolvedContext)
+          }
         />
       ),
     },
@@ -302,39 +312,49 @@ export function BatchSetupSidebarPanel({
             subsample: formatOptions.avif.subsample,
             tune: formatOptions.avif.tune,
             highAlphaQuality: formatOptions.avif.highAlphaQuality,
-            onQualityAlphaChange: onAvifQualityAlphaChange,
-            onLosslessChange: onAvifLosslessChange,
-            onSubsampleChange: onAvifSubsampleChange,
-            onTuneChange: onAvifTuneChange,
-            onHighAlphaQualityChange: onAvifHighAlphaQualityChange,
+            onQualityAlphaChange: (val) =>
+              onAvifQualityAlphaChange(val, resolvedContext),
+            onLosslessChange: (val) => onAvifLosslessChange(val, resolvedContext),
+            onSubsampleChange: (val) => onAvifSubsampleChange(val, resolvedContext),
+            onTuneChange: (val) => onAvifTuneChange(val, resolvedContext),
+            onHighAlphaQualityChange: (val) =>
+              onAvifHighAlphaQualityChange(val, resolvedContext),
           }}
           jxl={{
             progressive: formatOptions.jxl.progressive,
             epf: formatOptions.jxl.epf,
-            onProgressiveChange: onJxlProgressiveChange,
-            onEpfChange: onJxlEpfChange,
+            onProgressiveChange: (val) =>
+              onJxlProgressiveChange(val, resolvedContext),
+            onEpfChange: (val) => onJxlEpfChange(val, resolvedContext),
           }}
           mozjpeg={{
             progressive: formatOptions.mozjpeg.progressive,
             chromaSubsampling: formatOptions.mozjpeg.chromaSubsampling,
-            onProgressiveChange: onMozJpegProgressiveChange,
-            onChromaSubsamplingChange: onMozJpegChromaSubsamplingChange,
+            onProgressiveChange: (val) =>
+              onMozJpegProgressiveChange(val, resolvedContext),
+            onChromaSubsamplingChange: (val) =>
+              onMozJpegChromaSubsamplingChange(val, resolvedContext),
           }}
           png={{
             cleanTransparentPixels: formatOptions.png.cleanTransparentPixels,
             autoGrayscale: formatOptions.png.autoGrayscale,
             oxipngCompression: formatOptions.png.oxipngCompression,
             progressiveInterlaced: formatOptions.png.progressiveInterlaced,
-            onCleanTransparentPixelsChange: onPngCleanTransparentPixelsChange,
-            onAutoGrayscaleChange: onPngAutoGrayscaleChange,
-            onOxiPngCompressionChange: onPngOxiPngCompressionChange,
-            onProgressiveInterlacedChange: onPngProgressiveInterlacedChange,
+            onCleanTransparentPixelsChange: (val) =>
+              onPngCleanTransparentPixelsChange(val, resolvedContext),
+            onAutoGrayscaleChange: (val) =>
+              onPngAutoGrayscaleChange(val, resolvedContext),
+            onOxiPngCompressionChange: (val) =>
+              onPngOxiPngCompressionChange(val, resolvedContext),
+            onProgressiveInterlacedChange: (val) =>
+              onPngProgressiveInterlacedChange(val, resolvedContext),
           }}
           webp={{
             sharpYuv: formatOptions.webp.sharpYuv,
             preserveExactAlpha: formatOptions.webp.preserveExactAlpha,
-            onSharpYuvChange: onWebpSharpYuvChange,
-            onPreserveExactAlphaChange: onWebpPreserveExactAlphaChange,
+            onSharpYuvChange: (val) => onWebpSharpYuvChange(val, resolvedContext),
+            onPreserveExactAlphaChange: (val) =>
+              onWebpPreserveExactAlphaChange(val, resolvedContext),
           }}
         />
       ),
@@ -361,35 +381,57 @@ export function BatchSetupSidebarPanel({
           paperSize={paperSize}
           dpi={dpi}
           onResizeModeChange={(mode) => {
-            onResizeModeChange(mode as BatchResizeMode);
+            onResizeModeChange(mode as BatchResizeMode, resolvedContext);
 
             if (mode === "change_width" || mode === "change_height") {
-              onResizeValueChange(1280);
+              onResizeValueChange(1280, resolvedContext);
               return;
             }
 
             if (mode === "scale") {
-              onResizeValueChange(100);
+              onResizeValueChange(100, resolvedContext);
+              return;
+            }
+
+            if (
+              mode === "set_size" &&
+              resizeSourceWidth > 0 &&
+              resizeSourceHeight > 0 &&
+              resizeWidth === 1280 &&
+              resizeHeight === 960
+            ) {
+              onResizeWidthChange(resizeSourceWidth, resolvedContext);
+              onResizeHeightChange(resizeSourceHeight, resolvedContext);
             }
           }}
-          onResizeValueChange={onResizeValueChange}
-          onResizeApplyToChange={onResizeApplyToChange}
-          onResizeWidthChange={onResizeWidthChange}
-          onResizeHeightChange={onResizeHeightChange}
+          onResizeValueChange={(val) => onResizeValueChange(val, resolvedContext)}
+          onResizeApplyToChange={(val) =>
+            onResizeApplyToChange(val, resolvedContext)
+          }
+          onResizeWidthChange={(val) => onResizeWidthChange(val, resolvedContext)}
+          onResizeHeightChange={(val) => onResizeHeightChange(val, resolvedContext)}
           onResizeAspectModeChange={(mode) =>
-            onResizeAspectModeChange(mode as any)
+            onResizeAspectModeChange(mode as any, resolvedContext)
           }
           onResizeAspectRatioChange={(ratio) =>
-            onResizeAspectRatioChange(String(ratio))
+            onResizeAspectRatioChange(String(ratio), resolvedContext)
           }
-          onResizeFitModeChange={(mode) => onResizeFitModeChange(mode as any)}
-          onResizeContainBackgroundChange={onResizeContainBackgroundChange}
-          onResamplingAlgorithmChange={onResizeResamplingAlgorithmChange}
-          onPaperSizeChange={(size) => onPaperSizeChange(size as any)}
-          onDpiChange={(d) => onDpiChange(d as any)}
+          onResizeFitModeChange={(mode) =>
+            onResizeFitModeChange(mode as any, resolvedContext)
+          }
+          onResizeContainBackgroundChange={(color) =>
+            onResizeContainBackgroundChange(color, resolvedContext)
+          }
+          onResamplingAlgorithmChange={(alg) =>
+            onResizeResamplingAlgorithmChange(alg, resolvedContext)
+          }
+          onPaperSizeChange={(size) =>
+            onPaperSizeChange(size as any, resolvedContext)
+          }
+          onDpiChange={(d) => onDpiChange(d as any, resolvedContext)}
           disabled={controlsDisabled || isIcoTarget}
           isOpen={isResizeOpen}
-          onOpenChange={setIsResizeOpen}
+          onOpenChange={(open) => setIsResizeOpen(open, resolvedContext)}
         />
       ),
     },
@@ -406,7 +448,7 @@ export function BatchSetupSidebarPanel({
           watermark={watermark}
           watermarkSaved={watermarkIsSaved}
           onFileRenamingClick={() => setIsRenameDialogOpen(true)}
-          onStripExifChange={onStripExifChange}
+          onStripExifChange={(val) => onStripExifChange(val, resolvedContext)}
           onWatermarkingClick={() => setIsWatermarkDialogOpen(true)}
           showDirectToFolder={showDirectToFolder}
           directToFolderEnabled={batchDirectToFolder}
@@ -435,7 +477,7 @@ export function BatchSetupSidebarPanel({
       <SharedRenamePatternDialog
         isOpen={isRenameDialogOpen}
         onClose={() => setIsRenameDialogOpen(false)}
-        onSave={onFileNamePatternChange}
+        onSave={(pattern) => onFileNamePatternChange(pattern, resolvedContext)}
         initialPattern={fileNamePattern}
         namingConfig={PROCESSOR_NAMING_CONFIG}
       />

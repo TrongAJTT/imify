@@ -44,7 +44,7 @@ export function getRecentPresetIdForContext(
     return preferredId
   }
 
-  const latestPreset = presets
+  const latestPreset = [...presets]
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]
 
   return latestPreset?.id ?? null
@@ -57,9 +57,10 @@ export function cloneContextConfig<TState extends BatchContextStoreBase>(state: 
 export function buildBatchContextFieldPatch<TState extends BatchContextStoreBase, K extends keyof BatchSetupState>(
   state: TState,
   key: K,
-  value: BatchSetupState[K]
+  value: BatchSetupState[K],
+  targetContext?: SetupContext
 ): Partial<TState> {
-  const setupContext = state.setupContext
+  const setupContext = targetContext ?? state.setupContext
   const contextConfigs = (state as any).contextConfigs ?? createDefaultContextConfigs()
   const currentConfig = contextConfigs[setupContext] ?? DEFAULT_BATCH_STATE
   const nextConfig = {
@@ -68,7 +69,7 @@ export function buildBatchContextFieldPatch<TState extends BatchContextStoreBase
   }
 
   return {
-    [key]: value,
+    ...(setupContext === state.setupContext ? { [key]: value } : {}),
     contextConfigs: {
       ...contextConfigs,
       [setupContext]: nextConfig
@@ -78,9 +79,10 @@ export function buildBatchContextFieldPatch<TState extends BatchContextStoreBase
 
 export function buildBatchContextUIPatch<TState extends BatchContextStoreBase>(
   state: TState,
-  patch: Partial<{ isTargetFormatQualityOpen: boolean; isResizeOpen: boolean }>
+  patch: Partial<{ isTargetFormatQualityOpen: boolean; isResizeOpen: boolean }>,
+  targetContext?: SetupContext
 ): Partial<TState> {
-  const setupContext = state.setupContext
+  const setupContext = targetContext ?? state.setupContext
   const uiStates = (state as any).uiStates ?? createDefaultUIState()
   const nextUIState = {
     ...uiStates[setupContext],
@@ -88,7 +90,7 @@ export function buildBatchContextUIPatch<TState extends BatchContextStoreBase>(
   }
 
   return {
-    ...patch,
+    ...(setupContext === state.setupContext ? patch : {}),
     uiStates: {
       ...uiStates,
       [setupContext]: nextUIState

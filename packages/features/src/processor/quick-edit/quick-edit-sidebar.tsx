@@ -26,6 +26,7 @@ import {
 import { useTranslation } from "@imify/i18n";
 import { useBatchStore } from "@imify/stores/stores/batch-store";
 import { QuickResizePresetBar } from "../resize-card";
+import { useProcessorContextConfig } from "../use-processor-context-config";
 import {
   hasCropOrTransformEdits,
   hasPaintOperations,
@@ -57,9 +58,8 @@ const CROP_ASPECT_OPTIONS: Array<{ value: CropAspectPreset; label: string }> = [
 export function QuickEditSidebar({ disabled = false }: { disabled?: boolean }) {
   const { t } = useTranslation("processor");
 
-  const resizeMode = useBatchStore((s) => s.resizeMode);
-  const resizeValue = useBatchStore((s) => s.resizeValue);
-  const resizeApplyTo = useBatchStore((s) => s.resizeApplyTo);
+  const { config: singleConfig } = useProcessorContextConfig("single");
+  const { resizeMode, resizeValue, resizeApplyTo } = singleConfig;
   const setResizeMode = useBatchStore((s) => s.setResizeMode);
   const setResizeValue = useBatchStore((s) => s.setResizeValue);
   const setResizeApplyTo = useBatchStore((s) => s.setResizeApplyTo);
@@ -150,15 +150,15 @@ export function QuickEditSidebar({ disabled = false }: { disabled?: boolean }) {
           resizeValue={resizeValue}
           resizeApplyTo={resizeApplyTo}
           disabled={disabled}
-          onSelectOriginal={() => setResizeMode("inherit")}
+          onSelectOriginal={() => setResizeMode("inherit", "single")}
           onSelectScalePercent={(percent) => {
-            setResizeMode("scale");
-            setResizeValue(percent);
+            setResizeMode("scale", "single");
+            setResizeValue(percent, "single");
           }}
           onSelectFitLongestPx={(px) => {
-            setResizeMode("fit_value");
-            setResizeApplyTo("longest");
-            setResizeValue(px);
+            setResizeMode("fit_value", "single");
+            setResizeApplyTo("longest", "single");
+            setResizeValue(px, "single");
           }}
         />
       </AccordionCard>

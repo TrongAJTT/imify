@@ -1,3 +1,4 @@
+import type { SetupContext } from "../batch-types"
 import { buildBatchContextUIPatch, type BatchContextStoreBase } from "./context-helpers"
 
 export interface BatchUISliceState extends BatchContextStoreBase {
@@ -21,8 +22,8 @@ export interface BatchUISliceActions {
   setSkipDownloadConfirm: (value: boolean) => void
   setSkipOomWarning: (value: boolean) => void
   setSkipSplicingHeavyPreviewQualityWarning: (value: boolean) => void
-  setIsTargetFormatQualityOpen: (value: boolean) => void
-  setIsResizeOpen: (value: boolean) => void
+  setIsTargetFormatQualityOpen: (value: boolean, context?: SetupContext) => void
+  setIsResizeOpen: (value: boolean, context?: SetupContext) => void
 }
 
 export type BatchUISlice = BatchUISliceState & BatchUISliceActions
@@ -40,9 +41,9 @@ export function createBatchUISlice<TState extends BatchUISlice>(
     setSkipOomWarning: (value) => set(() => ({ skipOomWarning: value } as unknown as Partial<TState>)),
     setSkipSplicingHeavyPreviewQualityWarning: (value) =>
       set(() => ({ skipSplicingHeavyPreviewQualityWarning: value } as unknown as Partial<TState>)),
-    setIsTargetFormatQualityOpen: (value) =>
-      set((state) => buildBatchContextUIPatch(state, { isTargetFormatQualityOpen: value })),
-    setIsResizeOpen: (value) =>
-      set((state) => buildBatchContextUIPatch(state, { isResizeOpen: value })),
+    setIsTargetFormatQualityOpen: (value, context) =>
+      set((state) => buildBatchContextUIPatch(state, { isTargetFormatQualityOpen: value }, context)),
+    setIsResizeOpen: (value, context) =>
+      set((state) => buildBatchContextUIPatch(state, { isResizeOpen: value }, context)),
   }
 }

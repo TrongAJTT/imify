@@ -134,6 +134,10 @@ export function SmartResizeModule({
 
     lastLockSignalRef.current = lockSignal;
 
+    if (isFreeOnlyMode || aspectMode !== "original") {
+      return;
+    }
+
     const ratio =
       ratioFromDimensions(initialWidthRef.current, initialHeightRef.current) ??
       ratioFromDimensions(width, height);
@@ -148,7 +152,15 @@ export function SmartResizeModule({
     onAspectRatioChange(
       toAspectRatioLabel(initialWidthRef.current, initialHeightRef.current),
     );
-  }, [height, lockSignal, onAspectModeChange, onAspectRatioChange, width]);
+  }, [
+    aspectMode,
+    height,
+    isFreeOnlyMode,
+    lockSignal,
+    onAspectModeChange,
+    onAspectRatioChange,
+    width,
+  ]);
 
   useEffect(() => {
     if (isFreeOnlyMode) {

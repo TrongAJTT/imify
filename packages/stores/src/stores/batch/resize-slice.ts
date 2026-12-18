@@ -7,11 +7,7 @@ import type {
   BatchResizeMode,
   SetupContext,
 } from "../batch-types"
-import {
-  createDefaultContextConfigs,
-  createDefaultSourceState,
-  toAspectRatioLabel,
-} from "../batch-normalizer"
+import { createDefaultSourceState } from "../batch-normalizer"
 import { buildBatchContextFieldPatch, type BatchContextStoreBase } from "./context-helpers"
 
 export interface ResizeSliceState extends BatchContextStoreBase {
@@ -36,21 +32,21 @@ export interface ResizeSliceState extends BatchContextStoreBase {
 }
 
 export interface ResizeSliceActions {
-  setResizeMode: (value: BatchResizeMode) => void
-  setResizeValue: (value: number) => void
-  setResizeApplyTo: (value: ResizeApplyTo) => void
-  setResizeWidth: (value: number) => void
-  setResizeHeight: (value: number) => void
-  setResizeAspectMode: (value: BatchResizeAspectMode) => void
-  setResizeAspectRatio: (value: string) => void
-  setResizeAnchor: (value: BatchResizeAnchor) => void
-  setResizeFitMode: (value: BatchResizeFitMode) => void
-  setResizeContainBackground: (value: string) => void
-  setResizeResamplingAlgorithm: (value: ResizeResamplingAlgorithm) => void
-  syncResizeToSource: (width: number, height: number) => void
+  setResizeMode: (value: BatchResizeMode, context?: SetupContext) => void
+  setResizeValue: (value: number, context?: SetupContext) => void
+  setResizeApplyTo: (value: ResizeApplyTo, context?: SetupContext) => void
+  setResizeWidth: (value: number, context?: SetupContext) => void
+  setResizeHeight: (value: number, context?: SetupContext) => void
+  setResizeAspectMode: (value: BatchResizeAspectMode, context?: SetupContext) => void
+  setResizeAspectRatio: (value: string, context?: SetupContext) => void
+  setResizeAnchor: (value: BatchResizeAnchor, context?: SetupContext) => void
+  setResizeFitMode: (value: BatchResizeFitMode, context?: SetupContext) => void
+  setResizeContainBackground: (value: string, context?: SetupContext) => void
+  setResizeResamplingAlgorithm: (value: ResizeResamplingAlgorithm, context?: SetupContext) => void
+  syncResizeToSource: (width: number, height: number, context?: SetupContext) => void
   setResizeQuickStats: (value: ResizeQuickStats) => void
-  setPaperSize: (value: PaperSize) => void
-  setDpi: (value: SupportedDPI) => void
+  setPaperSize: (value: PaperSize, context?: SetupContext) => void
+  setDpi: (value: SupportedDPI, context?: SetupContext) => void
 }
 
 export type ResizeSlice = ResizeSliceState & ResizeSliceActions
@@ -59,47 +55,44 @@ export function createResizeSlice<TState extends ResizeSlice>(
   set: (fn: (state: TState) => Partial<TState> | TState) => void
 ): ResizeSliceActions {
   return {
-    setResizeMode: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeMode", value)),
-    setResizeValue: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeValue", value)),
-    setResizeApplyTo: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeApplyTo", value)),
-    setResizeWidth: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeWidth", value)),
-    setResizeHeight: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeHeight", value)),
-    setResizeAspectMode: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeAspectMode", value)),
-    setResizeAspectRatio: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeAspectRatio", value)),
-    setResizeAnchor: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeAnchor", value)),
-    setResizeFitMode: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeFitMode", value)),
-    setResizeContainBackground: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeContainBackground", value)),
-    setResizeResamplingAlgorithm: (value) => set((state) => buildBatchContextFieldPatch(state, "resizeResamplingAlgorithm", value)),
-    syncResizeToSource: (width, height) =>
+    setResizeMode: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeMode", value, context)),
+    setResizeValue: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeValue", value, context)),
+    setResizeApplyTo: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeApplyTo", value, context)),
+    setResizeWidth: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeWidth", value, context)),
+    setResizeHeight: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeHeight", value, context)),
+    setResizeAspectMode: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeAspectMode", value, context)),
+    setResizeAspectRatio: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeAspectRatio", value, context)),
+    setResizeAnchor: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeAnchor", value, context)),
+    setResizeFitMode: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeFitMode", value, context)),
+    setResizeContainBackground: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeContainBackground", value, context)),
+    setResizeResamplingAlgorithm: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "resizeResamplingAlgorithm", value, context)),
+    syncResizeToSource: (width, height, context) =>
       set((state) => {
-        const setupContext = state.setupContext
-        const contextConfigs = (state as any).contextConfigs ?? createDefaultContextConfigs()
+        const setupContext = context ?? state.setupContext
         const sourceStateByContext = (state as any).sourceStateByContext ?? createDefaultSourceState()
         const nextWidth = Math.max(1, Math.round(width))
         const nextHeight = Math.max(1, Math.round(height))
         const nextSyncVersion = (sourceStateByContext[setupContext]?.syncVersion ?? 0) + 1
-        const nextConfig = {
-          ...contextConfigs[setupContext],
-          resizeWidth: nextWidth,
-          resizeHeight: nextHeight,
-          resizeAspectMode: "original" as const,
-          resizeAspectRatio: toAspectRatioLabel(nextWidth, nextHeight),
-          resizeAnchor: "width" as const
-        }
 
         return {
-          resizeSourceWidth: nextWidth,
-          resizeSourceHeight: nextHeight,
-          resizeWidth: nextWidth,
-          resizeHeight: nextHeight,
-          resizeAspectMode: "original",
-          resizeAspectRatio: toAspectRatioLabel(nextWidth, nextHeight),
-          resizeAnchor: "width",
-          resizeSyncVersion: nextSyncVersion,
-          contextConfigs: {
-            ...contextConfigs,
-            [setupContext]: nextConfig
-          },
+          ...(setupContext === state.setupContext
+            ? {
+                resizeSourceWidth: nextWidth,
+                resizeSourceHeight: nextHeight,
+                resizeSyncVersion: nextSyncVersion
+              }
+            : {}),
           sourceStateByContext: {
             ...sourceStateByContext,
             [setupContext]: {
@@ -111,7 +104,9 @@ export function createResizeSlice<TState extends ResizeSlice>(
         } as unknown as Partial<TState>
       }),
     setResizeQuickStats: (value) => set(() => ({ resizeQuickStats: value } as Partial<TState>)),
-    setPaperSize: (value) => set((state) => buildBatchContextFieldPatch(state, "paperSize", value)),
-    setDpi: (value) => set((state) => buildBatchContextFieldPatch(state, "dpi", value)),
+    setPaperSize: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "paperSize", value, context)),
+    setDpi: (value, context) =>
+      set((state) => buildBatchContextFieldPatch(state, "dpi", value, context)),
   }
 }

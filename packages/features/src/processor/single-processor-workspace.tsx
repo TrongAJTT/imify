@@ -149,6 +149,9 @@ export function SingleProcessorWorkspace({
     null,
   );
   const [compareSourceBlob, setCompareSourceBlob] = useState<Blob | null>(null);
+  const [compareSourceDims, setCompareSourceDims] = useState<ImageMeta | null>(
+    null,
+  );
   const [sourceMeta, setSourceMeta] = useState<ImageMeta | null>(null);
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [resultMeta, setResultMeta] = useState<ImageMeta | null>(null);
@@ -179,9 +182,22 @@ export function SingleProcessorWorkspace({
   const [processTime, setProcessTime] = useState<number | null>(null);
   const requestSequenceRef = useRef(0);
   const attachSequenceRef = useRef(0);
+  const activeAbortControllerRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
+  const fileNamePatternRef = useRef(fileNamePattern);
+  fileNamePatternRef.current = fileNamePattern;
   const lastSyncedDimsRef = useRef<{ width: number; height: number } | null>(
     null,
   );
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      activeAbortControllerRef.current?.abort();
+      activeAbortControllerRef.current = null;
+    };
+  }, []);
 
   const effectiveConfig = useMemo(
     () =>
@@ -229,9 +245,12 @@ export function SingleProcessorWorkspace({
     setPanY(0);
   };
   const clearAll = () => {
+    activeAbortControllerRef.current?.abort();
+    activeAbortControllerRef.current = null;
     setSourceFile(null);
     setSourceImageData(null);
     setCompareSourceBlob(null);
+    setCompareSourceDims(null);
     setSourceMeta(null);
     setErrorText(null);
     setResultBlob(null);
@@ -254,28 +273,28 @@ export function SingleProcessorWorkspace({
 
     // Eagerly materialize and sanitize the Android content:// URI File immediately.
     const file = await sanitizeFile(rawFile);
-    if (attachSequenceRef.current !== attachSequence) return;
+    if (!isMountedRef.current || attachSequenceRef.current !== attachSequence) return;
 
     setSourceFile(file);
     try {
       const dims = await readImageDimensions(file);
-      if (attachSequenceRef.current !== attachSequence) return;
+      if (!isMountedRef.current || attachSequenceRef.current !== attachSequence) return;
       if (dims && dims.width > 0 && dims.height > 0) {
         const meta = toImageMeta(dims.width, dims.height);
         setSourceMeta(meta);
         lastSyncedDimsRef.current = { width: meta.width, height: meta.height };
-        syncResizeToSource(meta.width, meta.height);
+        syncResizeToSource(meta.width, meta.height, "single");
       } else {
         const decodedSource = await decodeFileToImageData(file);
-        if (attachSequenceRef.current !== attachSequence) return;
+        if (!isMountedRef.current || attachSequenceRef.current !== attachSequence) return;
         setSourceImageData(decodedSource.imageData);
         const meta = toImageMeta(decodedSource.width, decodedSource.height);
         setSourceMeta(meta);
         lastSyncedDimsRef.current = { width: meta.width, height: meta.height };
-        syncResizeToSource(meta.width, meta.height);
+        syncResizeToSource(meta.width, meta.height, "single");
       }
     } catch (error) {
-      if (attachSequenceRef.current !== attachSequence) return;
+      if (!isMountedRef.current || attachSequenceRef.current !== attachSequence) return;
       clearAll();
       setErrorText(toUserFacingConversionError(error, t("decodeError")));
     }
@@ -389,31 +408,43 @@ export function SingleProcessorWorkspace({
 
   useEffect(() => {
     if (!sourceFile) {
+      activeAbortControllerRef.current?.abort();
+      activeAbortControllerRef.current = null;
       setIsProcessing(false);
       return;
     }
     if (isEditingMode) {
+      activeAbortControllerRef.current?.abort();
+      activeAbortControllerRef.current = null;
       setIsProcessing(false);
       return;
     }
     const currentSequence = ++requestSequenceRef.current;
+    activeAbortControllerRef.current?.abort();
+    const abortController = new AbortController();
+    activeAbortControllerRef.current = abortController;
     setIsProcessing(true);
     setErrorText(null);
     setProcessTime(null);
-    const start = performance.now();
 
     const timer = setTimeout(() => {
+      if (!isMountedRef.current || abortController.signal.aborted) {
+        return;
+      }
+      const start = performance.now();
       void (async () => {
-        const abortController = new AbortController();
         const watermarkContext = await prepareWatermarkExecutionContext(watermark);
         try {
+          if (abortController.signal.aborted) {
+            return;
+          }
           const result = await executeProcessorItem({
             sourceFile,
             config: effectiveConfig,
             watermark,
             watermarkContext,
             stripExif,
-            fileNamePattern,
+            fileNamePattern: fileNamePatternRef.current,
             itemIndex: 1,
             totalFiles: 1,
             requireDimensions: true,
@@ -430,7 +461,13 @@ export function SingleProcessorWorkspace({
             },
             signal: abortController.signal,
           });
-          if (requestSequenceRef.current !== currentSequence) return;
+          if (
+            !isMountedRef.current ||
+            abortController.signal.aborted ||
+            requestSequenceRef.current !== currentSequence
+          ) {
+            return;
+          }
 
           if (
             result.quickEditWidth &&
@@ -444,10 +481,17 @@ export function SingleProcessorWorkspace({
               width: result.quickEditWidth,
               height: result.quickEditHeight,
             };
-            syncResizeToSource(result.quickEditWidth, result.quickEditHeight);
+            syncResizeToSource(result.quickEditWidth, result.quickEditHeight, "single");
           }
 
           setCompareSourceBlob(result.compareSourceBlob);
+          setCompareSourceDims(
+            result.compareSourceBlob &&
+              result.quickEditWidth &&
+              result.quickEditHeight
+              ? toImageMeta(result.quickEditWidth, result.quickEditHeight)
+              : null,
+          );
           setResultBlob(result.outputBlob);
           setResultOutputExtension(result.outputExtension);
           setResultNameDimensions(result.dimensions);
@@ -457,8 +501,16 @@ export function SingleProcessorWorkspace({
           } else {
             setResultMeta(null);
           }
+          setProcessTime((performance.now() - start) / 1000);
         } catch (error) {
-          if (requestSequenceRef.current !== currentSequence) return;
+          if (
+            !isMountedRef.current ||
+            abortController.signal.aborted ||
+            (error as { name?: string })?.name === "AbortError" ||
+            requestSequenceRef.current !== currentSequence
+          ) {
+            return;
+          }
           setResultBlob(null);
           setResultMeta(null);
           setResultOutputExtension(null);
@@ -467,26 +519,31 @@ export function SingleProcessorWorkspace({
           setErrorText(toUserFacingConversionError(error, t("processError")));
         } finally {
           watermarkContext.dispose();
-          if (requestSequenceRef.current === currentSequence) {
+          if (activeAbortControllerRef.current === abortController) {
+            activeAbortControllerRef.current = null;
+          }
+          if (isMountedRef.current && requestSequenceRef.current === currentSequence) {
             setIsProcessing(false);
-            const end = performance.now();
-            if (start) {
-              setProcessTime((end - start) / 1000);
-            }
           }
         }
       })();
     }, PREVIEW_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      abortController.abort();
+      if (activeAbortControllerRef.current === abortController) {
+        activeAbortControllerRef.current = null;
+      }
+    };
   }, [
     effectiveConfig,
-    fileNamePattern,
     isEditingMode,
     quickEditPresent,
     sourceFile,
     sourceMeta,
     stripExif,
     syncResizeToSource,
+    t,
     watermark,
   ]);
 
@@ -509,10 +566,17 @@ export function SingleProcessorWorkspace({
       kind: "blob",
       blob: activeBlob,
       fileNameHint: sourceFile.name,
-      width: sourceMeta?.width,
-      height: sourceMeta?.height,
+      width: compareSourceDims?.width ?? sourceMeta?.width,
+      height: compareSourceDims?.height ?? sourceMeta?.height,
     };
-  }, [compareSourceBlob, sourceFile, sourceMeta?.width, sourceMeta?.height]);
+  }, [
+    compareSourceBlob,
+    compareSourceDims?.height,
+    compareSourceDims?.width,
+    sourceFile,
+    sourceMeta?.width,
+    sourceMeta?.height,
+  ]);
 
   const previewSourceB = useMemo<PreviewSource | null>(() => {
     if (!resultBlob || !sourceFile) return null;
@@ -607,13 +671,15 @@ export function SingleProcessorWorkspace({
                   <Button
                     disabled={
                       !sourceFile ||
+                      isProcessing ||
                       (!isEditingMode && (!resultBlob || !resultFileName))
                     }
                     onClick={async () => {
-                      if (!sourceFile) return;
+                      if (!sourceFile || isProcessing) return;
 
-                      const inputValue =
-                        await promptRenameInput(fileNamePattern);
+                      const inputValue = await promptRenameInput(fileNamePattern, {
+                        confirmLabel: t("download"),
+                      });
                       if (inputValue === null) return;
 
                       let blobToSave = resultBlob;
@@ -622,6 +688,7 @@ export function SingleProcessorWorkspace({
 
                       if (isEditingMode || !blobToSave || !extToSave) {
                         setIsProcessing(true);
+                        setErrorText(null);
                         const watermarkContext = await prepareWatermarkExecutionContext(watermark);
                         try {
                           const processed = await executeProcessorItem({
@@ -650,15 +717,22 @@ export function SingleProcessorWorkspace({
                           blobToSave = processed.outputBlob;
                           extToSave = processed.outputExtension;
                           dimsToSave = processed.dimensions;
+                        } catch (error) {
+                          setErrorText(
+                            toUserFacingConversionError(error, t("processError")),
+                          );
+                          return;
                         } finally {
                           watermarkContext.dispose();
-                          setIsProcessing(false);
+                          if (isMountedRef.current) {
+                            setIsProcessing(false);
+                          }
                         }
                       }
 
                       if (!blobToSave || !extToSave) return;
 
-                      const finalFileName = buildSmartOutputFileName({
+                      const smartName = buildSmartOutputFileName({
                         pattern: fileNamePattern,
                         originalFileName: sourceFile.name,
                         outputExtension: extToSave,
@@ -668,6 +742,14 @@ export function SingleProcessorWorkspace({
                         now: new Date(),
                         input: inputValue,
                       });
+                      const finalFileName =
+                        extToSave === "zip"
+                          ? smartName || "favicon_kit.zip"
+                          : smartName ||
+                            toOutputFilenameWithExtension(
+                              sourceFile.name,
+                              extToSave,
+                            );
                       await downloadWithFilename(blobToSave, finalFileName);
                     }}
                     type="button"
@@ -708,7 +790,7 @@ export function SingleProcessorWorkspace({
                 >
                   <div className="mb-1 flex items-center gap-1.5">
                     <div
-                      className={`h-1.5 w-1.5 rounded-full ${isProcessing ? "animate-pulse bg-amber-400" : "bg-blue-500"}`}
+                      className={`h-1.5 w-1.5 rounded-full ${isProcessing ? "animate-pulse bg-amber-400" : "bg-sky-500"}`}
                     />
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       {t("result")}
