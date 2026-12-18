@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { installDesktopNavigationAdapter } from "./adapters/desktop-navigation-adapter";
 import { installDesktopSaveAdapter } from "./adapters/desktop-save-adapter";
+import { installDesktopFileDropAdapter } from "./adapters/desktop-file-drop-adapter";
 import { useTranslation } from "@imify/i18n";
 import {
   AboutDialog,
@@ -215,9 +216,11 @@ export function App() {
       setActiveTool(toolId as DesktopToolId),
     );
     const uninstallSave = installDesktopSaveAdapter();
+    const uninstallFileDrop = installDesktopFileDropAdapter();
     return () => {
       uninstallNavigation();
       uninstallSave();
+      uninstallFileDrop();
     };
   }, []);
 
@@ -567,7 +570,10 @@ export function App() {
   const isLoading = !isReady || !isBatchStoreRehydrated;
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-50">
+    <div
+      data-file-drop-target="true"
+      className="h-screen flex flex-col overflow-hidden bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-50"
+    >
       <WorkspaceOptionsHeader
         isLoading={isLoading}
         isDark={isDark}

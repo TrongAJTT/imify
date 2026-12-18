@@ -74,4 +74,66 @@ test.describe("Wails v3 Native Bridge", () => {
     // PNG magic signature: 89 50 4E 47
     expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   });
+
+  test("routes Wails OS file drop event into Single Processor dropzone", async ({
+    page,
+  }) => {
+    const recorder = await installWailsMock(page);
+    await page.goto("/");
+
+    const pngBase64 = await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 90;
+      const ctx = c.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#0ea5e9";
+        ctx.fillRect(0, 0, 160, 90);
+      }
+      return c.toDataURL("image/png").split(",")[1] || "";
+    });
+
+    recorder.mockFiles["/tmp/dropped-sample.png"] = {
+      name: "dropped-sample.png",
+      mimeType: "image/png",
+      dataBase64: pngBase64,
+    };
+
+    const dropTarget = page.locator("[data-file-drop-target]").last();
+    await expect(dropTarget).toBeVisible();
+    const box = await dropTarget.boundingBox();
+    expect(box).not.toBeNull();
+
+    await page.evaluate(
+      ({ x, y }) => {
+        const wails = (
+          window as unknown as {
+            _wails?: { dispatchWailsEvent?: (event: unknown) => void };
+          }
+        )._wails;
+        wails?.dispatchWailsEvent?.({
+          name: "imify:files-dropped",
+          data: {
+            files: ["/tmp/dropped-sample.png"],
+            x,
+            y,
+          },
+        });
+      },
+      {
+        x: box!.x + box!.width / 2,
+        y: box!.y + box!.height / 2,
+      },
+    );
+
+    await expect
+      .poll(() => recorder.readFilesCalls.length, { timeout: 10_000 })
+      .toBeGreaterThanOrEqual(1);
+    await expect(page.getByText("dropped-sample.png")).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByText("160 x 90").first()).toBeVisible({
+      timeout: 10_000,
+    });
+  });
 });

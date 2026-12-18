@@ -191,6 +191,7 @@ export function EmptyDropCard({
       <div
         role="button"
         tabIndex={0}
+        data-file-drop-target="true"
         onClick={handleClick}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -208,7 +209,7 @@ export function EmptyDropCard({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerMove={handlePointerMove}
-        className="group flex min-h-[240px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 px-6 py-12 text-center transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 bg-slate-50 select-none"
+        className="group flex min-h-[240px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 px-6 py-12 text-center transition-colors hover:bg-slate-100 [&.file-drop-target-active]:border-sky-500 [&.file-drop-target-active]:bg-sky-50/70 dark:border-slate-600 dark:bg-slate-800/40 dark:hover:bg-slate-800/80 dark:[&.file-drop-target-active]:border-sky-400 dark:[&.file-drop-target-active]:bg-sky-950/30 bg-slate-50 select-none"
       >
         <div
           className={`mb-4 rounded-full border border-slate-100 bg-white p-4 shadow-sm transition-transform group-hover:-translate-y-1 dark:border-slate-700/50 dark:bg-slate-800 ${iconWrapperClassName}`}

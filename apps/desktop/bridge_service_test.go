@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -104,5 +106,38 @@ func TestBridgeServiceRequiresInitializedApp(t *testing.T) {
 	}
 	if err := svc.OpenExternalURL("https://example.com"); err == nil {
 		t.Fatal("OpenExternalURL with nil app expected error, got nil")
+	}
+}
+
+func TestReadFilesBase64(t *testing.T) {
+	tempDir := t.TempDir()
+	imgPath := filepath.Join(tempDir, "sample.webp")
+	sampleBytes := []byte("RIFF\x00\x00\x00\x00WEBP")
+	if err := os.WriteFile(imgPath, sampleBytes, 0o644); err != nil {
+		t.Fatalf("failed to write test file: %v", err)
+	}
+
+	subDir := filepath.Join(tempDir, "nested-folder")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatalf("failed to create subdir: %v", err)
+	}
+
+	svc := &BridgeService{}
+	results, err := svc.ReadFilesBase64([]string{"", subDir, imgPath})
+	if err != nil {
+		t.Fatalf("ReadFilesBase64 unexpected error: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("ReadFilesBase64 len = %d, want 1", len(results))
+	}
+	if results[0].Name != "sample.webp" {
+		t.Fatalf("Name = %q, want %q", results[0].Name, "sample.webp")
+	}
+	if results[0].MimeType != "image/webp" {
+		t.Fatalf("MimeType = %q, want %q", results[0].MimeType, "image/webp")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(results[0].DataBase64)
+	if err != nil || !bytes.Equal(decoded, sampleBytes) {
+		t.Fatalf("DataBase64 decode mismatch: (%v, %v)", decoded, err)
 	}
 }

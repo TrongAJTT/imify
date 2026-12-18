@@ -11,11 +11,22 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * OpenExternalURL opens an external link in the user's default OS browser/handler.
  */
 export function OpenExternalURL(rawURL: string): $CancellablePromise<void> {
     return $Call.ByID(1598529888, rawURL);
+}
+
+/**
+ * ReadFilesBase64 reads OS-dropped files from disk and returns base64-encoded payloads for the React UI.
+ */
+export function ReadFilesBase64(paths: string[] | null): $CancellablePromise<$models.DroppedFilePayload[] | null> {
+    return $Call.ByID(588154716, paths);
 }
 
 /**

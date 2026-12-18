@@ -8,6 +8,7 @@ import (
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:dist
@@ -60,7 +61,7 @@ func main() {
 
 	bridge.setApp(app)
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Imify — Powerful Image Toolkit",
 		Width:            1280,
 		Height:           820,
@@ -68,6 +69,25 @@ func main() {
 		MinHeight:        640,
 		URL:              "/",
 		BackgroundColour: application.NewRGB(255, 255, 255),
+		EnableFileDrop:   true,
+	})
+
+	win.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+		ctx := event.Context()
+		files := ctx.DroppedFiles()
+		if len(files) == 0 {
+			return
+		}
+		x, y := 0, 0
+		if details := ctx.DropTargetDetails(); details != nil {
+			x = details.X
+			y = details.Y
+		}
+		app.Event.Emit("imify:files-dropped", map[string]any{
+			"files": files,
+			"x":     x,
+			"y":     y,
+		})
 	})
 
 	if err := app.Run(); err != nil {

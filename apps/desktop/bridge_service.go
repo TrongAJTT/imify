@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/base64"
 	"errors"
+	"mime"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,4 +118,90 @@ func (s *BridgeService) OpenExternalURL(rawURL string) error {
 		return err
 	}
 	return s.app.Browser.OpenURL(validated)
+}
+
+const maxDroppedFileBytes int64 = 256 << 20 // 256 MiB per dropped file
+
+// DroppedFilePayload represents a local file read on behalf of the desktop drag-and-drop bridge.
+type DroppedFilePayload struct {
+	Name       string `json:"name"`
+	MimeType   string `json:"mimeType"`
+	DataBase64 string `json:"dataBase64"`
+}
+
+var droppedMimeOverrides = map[string]string{
+	".png":  "image/png",
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".webp": "image/webp",
+	".avif": "image/avif",
+	".jxl":  "image/jxl",
+	".gif":  "image/gif",
+	".bmp":  "image/bmp",
+	".ico":  "image/x-icon",
+	".tif":  "image/tiff",
+	".tiff": "image/tiff",
+	".svg":  "image/svg+xml",
+	".heic": "image/heic",
+	".heif": "image/heif",
+	".psd":  "image/vnd.adobe.photoshop",
+	".pdf":  "application/pdf",
+	".json": "application/json",
+}
+
+func detectDroppedMimeType(filePath string, data []byte) string {
+	ext := strings.ToLower(filepath.Ext(filePath))
+	if mimeType, ok := droppedMimeOverrides[ext]; ok {
+		return mimeType
+	}
+	if ext != "" {
+		if mimeType := mime.TypeByExtension(ext); mimeType != "" {
+			return mimeType
+		}
+	}
+	if len(data) > 0 {
+		return http.DetectContentType(data)
+	}
+	return "application/octet-stream"
+}
+
+func readDroppedFilePayload(filePath string) (DroppedFilePayload, bool, error) {
+	trimmed := strings.TrimSpace(filePath)
+	if trimmed == "" {
+		return DroppedFilePayload{}, false, nil
+	}
+	info, err := os.Stat(trimmed)
+	if err != nil {
+		return DroppedFilePayload{}, false, err
+	}
+	if info.IsDir() {
+		return DroppedFilePayload{}, false, nil
+	}
+	if info.Size() > maxDroppedFileBytes {
+		return DroppedFilePayload{}, false, errors.New("dropped file exceeds maximum supported size (256 MiB)")
+	}
+	data, err := os.ReadFile(trimmed)
+	if err != nil {
+		return DroppedFilePayload{}, false, err
+	}
+	return DroppedFilePayload{
+		Name:       filepath.Base(trimmed),
+		MimeType:   detectDroppedMimeType(trimmed, data),
+		DataBase64: base64.StdEncoding.EncodeToString(data),
+	}, true, nil
+}
+
+// ReadFilesBase64 reads OS-dropped files from disk and returns base64-encoded payloads for the React UI.
+func (s *BridgeService) ReadFilesBase64(paths []string) ([]DroppedFilePayload, error) {
+	results := make([]DroppedFilePayload, 0, len(paths))
+	for _, p := range paths {
+		payload, ok, err := readDroppedFilePayload(p)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			results = append(results, payload)
+		}
+	}
+	return results, nil
 }

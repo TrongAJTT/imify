@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 // `src/bindings/github.com/imify/desktop/bridgeservice.ts`.
 const SAVE_FILE_BASE64_METHOD_ID = 3224826372;
 const OPEN_EXTERNAL_URL_METHOD_ID = 1598529888;
+const READ_FILES_BASE64_METHOD_ID = 588154716;
 
 export interface SaveFileCall {
   filename: string;
@@ -17,12 +18,19 @@ export interface OpenExternalUrlCall {
 export interface WailsMockRecorder {
   saveCalls: SaveFileCall[];
   openUrlCalls: OpenExternalUrlCall[];
+  readFilesCalls: string[][];
+  mockFiles: Record<
+    string,
+    { name: string; mimeType: string; dataBase64: string }
+  >;
 }
 
 export async function installWailsMock(page: Page): Promise<WailsMockRecorder> {
   const recorder: WailsMockRecorder = {
     saveCalls: [],
     openUrlCalls: [],
+    readFilesCalls: [],
+    mockFiles: {},
   };
 
   await page.addInitScript(() => {
@@ -72,6 +80,24 @@ export async function installWailsMock(page: Page): Promise<WailsMockRecorder> {
         status: 200,
         contentType: "application/json",
         body: "null",
+      });
+      return;
+    }
+
+    if (methodID === READ_FILES_BASE64_METHOD_ID) {
+      const paths = Array.isArray(args[0])
+        ? args[0].map((item) => String(item))
+        : [];
+      recorder.readFilesCalls.push(paths);
+
+      const payloads = paths
+        .map((filePath) => recorder.mockFiles[filePath])
+        .filter(Boolean);
+
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payloads),
       });
       return;
     }

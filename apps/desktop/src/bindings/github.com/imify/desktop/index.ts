@@ -5,3 +5,7 @@ import * as BridgeService from "./bridgeservice.js";
 export {
     BridgeService
 };
+
+export type {
+    DroppedFilePayload
+} from "./models.js";
