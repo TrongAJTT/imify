@@ -1,5 +1,5 @@
 import React from "react";
-import { PencilRuler, Maximize2 } from "lucide-react";
+import { PencilRuler, Maximize2, Zap } from "lucide-react";
 import type { ResizeQuickStats } from "@imify/core/resize-quick-stats";
 import {
   DEFAULT_RESAMPLING_ALGORITHM,
@@ -351,30 +351,52 @@ export function ResizeCardContent({
 
   return (
     <div className="space-y-3">
-      <QuickResizePresetBar
-        label={t("quickResizePresets")}
-        resizeMode={resizeMode}
-        resizeValue={resizeValue}
-        resizeApplyTo={resizeApplyTo}
-        disabled={disabled}
-        onSelectOriginal={() => onResizeModeChange?.("inherit")}
-        onSelectScalePercent={(percent) => {
-          onResizeModeChange?.("scale");
-          onResizeValueChange?.(percent);
-        }}
-        onSelectFitLongestPx={(px) => {
-          onResizeModeChange?.("fit_value");
-          onResizeApplyToChange?.("longest");
-          onResizeValueChange?.(px);
-        }}
-      />
-
       <SelectInput
         label={t("resizeType")}
         value={resizeMode}
         disabled={disabled}
         options={modeOptions}
         onChange={(val) => onResizeModeChange?.(val)}
+        labelAction={
+          onResizeModeChange || onResizeValueChange ? (
+            <ControlledPopover
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Open quick resize presets"
+                  disabled={disabled}
+                  className="h-6 rounded-md border border-slate-200 dark:border-slate-700 px-2 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1 justify-center disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Zap size={11} />
+                  {t("quickResizePresets")}
+                </button>
+              }
+              preset="inspector"
+              behavior="click"
+              side="bottom"
+              align="end"
+              closeOnContentClick
+              contentClassName="z-[9999] w-60 rounded-lg border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+            >
+              <QuickResizePresetBar
+                resizeMode={resizeMode}
+                resizeValue={resizeValue}
+                resizeApplyTo={resizeApplyTo}
+                disabled={disabled}
+                onSelectOriginal={() => onResizeModeChange?.("inherit")}
+                onSelectScalePercent={(percent) => {
+                  onResizeModeChange?.("scale");
+                  onResizeValueChange?.(percent);
+                }}
+                onSelectFitLongestPx={(px) => {
+                  onResizeModeChange?.("fit_value");
+                  onResizeApplyToChange?.("longest");
+                  onResizeValueChange?.(px);
+                }}
+              />
+            </ControlledPopover>
+          ) : null
+        }
         tooltipContent={
           <TooltipTableContent
             rows={
@@ -413,7 +435,7 @@ export function ResizeCardContent({
                     type="button"
                     aria-label="Open quick resize options"
                     disabled={disabled}
-                    className="h-6 rounded-md border border-slate-200 dark:border-slate-700 px-2 text-[10px] font-medium text-slate-600 hover:text-sky-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1 justify-center disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-6 rounded-md border border-slate-200 dark:border-slate-700 px-2 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1 justify-center disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <PencilRuler size={11} />
                     {t("quickStats")}
@@ -424,7 +446,7 @@ export function ResizeCardContent({
                 side="bottom"
                 align="end"
                 closeOnContentClick
-                contentClassName="z-[9999] w-56 rounded-md border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                contentClassName="z-[9999] w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900"
               >
                 <div className="mt-1 grid grid-cols-3 gap-1.5">
                   {quickResizeValues.map((preset) => (

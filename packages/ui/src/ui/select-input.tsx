@@ -16,6 +16,7 @@ export function SelectInput({
   className = "",
   tooltipLabel,
   tooltipContent,
+  labelAction,
 }: {
   label: string;
   value: string;
@@ -25,6 +26,7 @@ export function SelectInput({
   className?: string;
   tooltipLabel?: string;
   tooltipContent?: ReactNode;
+  labelAction?: ReactNode;
 }) {
   const labelElement = (
     <div className="flex items-center gap-1">
@@ -42,11 +44,22 @@ export function SelectInput({
 
   return (
     <div className={`space-y-1 ${className}`}>
-      <LabelText
-        className={`text-xs ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
-      >
-        {labelElement}
-      </LabelText>
+      {labelAction ? (
+        <div className="flex items-center justify-between gap-2">
+          <LabelText
+            className={`text-xs ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+          >
+            {labelElement}
+          </LabelText>
+          {labelAction}
+        </div>
+      ) : (
+        <LabelText
+          className={`text-xs ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+        >
+          {labelElement}
+        </LabelText>
+      )}
       <Select
         value={value}
         options={options}

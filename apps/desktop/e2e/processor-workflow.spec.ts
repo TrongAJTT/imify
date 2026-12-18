@@ -509,7 +509,10 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
       .first()
       .click();
 
-    await page.locator("aside button", { hasText: /^50%$/ }).first().click();
+    await page
+      .getByRole("button", { name: "Open quick resize presets", exact: true })
+      .click();
+    await page.getByRole("button", { name: "50%", exact: true }).click();
 
     const resamplingSelect = page.locator(
       'aside select:has(option[value="lanczos3"])',
