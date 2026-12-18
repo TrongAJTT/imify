@@ -23,7 +23,9 @@
     "./custom-formats/*": "./src/custom-formats/*.ts",
     "./image-pipeline/decode-image-data": "./src/image-pipeline/decode-image-data.ts",
     "./image-pipeline/render-image-data": "./src/image-pipeline/render-image-data.ts",
-    "./image-pipeline/*": "./src/image-pipeline/*.ts"
+    "./image-pipeline/*": "./src/image-pipeline/*.ts",
+    "./splitter": "./src/splitter/index.ts",
+    "./splitter/*": "./src/splitter/*.ts"
   },
   "license": "Apache-2.0",
   "dependencies": {

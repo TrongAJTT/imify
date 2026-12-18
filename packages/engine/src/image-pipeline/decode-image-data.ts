@@ -55,8 +55,8 @@ async function decodeWithImageBitmap(blob: Blob): Promise<ImageData> {
       const img = new window.Image()
       img.onload = () => {
         URL.revokeObjectURL(url)
+        const canvas = document.createElement("canvas")
         try {
-          const canvas = document.createElement("canvas")
           canvas.width = img.naturalWidth
           canvas.height = img.naturalHeight
           const ctx = canvas.getContext("2d")
@@ -68,6 +68,9 @@ async function decodeWithImageBitmap(blob: Blob): Promise<ImageData> {
           resolve(ctx.getImageData(0, 0, canvas.width, canvas.height))
         } catch (canvasErr) {
           reject(canvasErr)
+        } finally {
+          canvas.width = 0
+          canvas.height = 0
         }
       }
       img.onerror = () => {
@@ -80,13 +83,15 @@ async function decodeWithImageBitmap(blob: Blob): Promise<ImageData> {
 
   // Fallback for Worker threads where HTMLImageElement is not available.
   const bitmap = await createImageBitmap(blob)
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
   try {
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     const ctx = createContext(canvas)
 
     ctx.drawImage(bitmap, 0, 0)
     return ctx.getImageData(0, 0, bitmap.width, bitmap.height)
   } finally {
+    canvas.width = 0
+    canvas.height = 0
     bitmap.close()
   }
 }

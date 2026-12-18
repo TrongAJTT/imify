@@ -41,6 +41,7 @@ export class StreamingZip {
       this.finalizeResolve = resolve;
       this.finalizeReject = reject;
     });
+    this.finalizePromise.catch(() => {});
   }
 
   async addFile(filename: string, data: Uint8Array | Blob): Promise<void> {

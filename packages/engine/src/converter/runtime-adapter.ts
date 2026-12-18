@@ -3,6 +3,7 @@ export interface EngineRuntimeAdapter {
   createWasmWorker?: () => Worker
   createConversionWorker?: () => Worker
   createPackagerWorker?: () => Worker
+  createSplitterWorker?: () => Worker
   getWasmFactoryModule?: (fileName: string) => unknown
   getWasmNamedModule?: (fileName: string) => unknown
   useWasmWorkers?: boolean
@@ -74,6 +75,13 @@ export function createEnginePackagerWorker(): Worker | null {
     return null
   }
   return activeEngineRuntimeAdapter.createPackagerWorker()
+}
+
+export function createEngineSplitterWorker(): Worker | null {
+  if (!activeEngineRuntimeAdapter?.createSplitterWorker || typeof Worker !== "function") {
+    return null
+  }
+  return activeEngineRuntimeAdapter.createSplitterWorker()
 }
 
 export function resolveEngineWasmFactoryModule(fileName: string): unknown | null {

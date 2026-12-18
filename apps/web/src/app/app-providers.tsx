@@ -72,6 +72,13 @@ function ensureWebAdaptersRegistered(): void {
             type: "module",
           },
         ),
+      createSplitterWorker: () =>
+        new Worker(
+          new URL("@imify/engine/splitter/splitter.worker", import.meta.url),
+          {
+            type: "module",
+          },
+        ),
     });
     setPreviewWorkerFactory(
       () =>
