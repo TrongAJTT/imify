@@ -107,6 +107,93 @@ function generateSublabel(
   return `${baseLabel} • ${algorithmLabel}`;
 }
 
+export interface QuickResizePresetBarProps {
+  resizeMode: string;
+  resizeValue?: number;
+  resizeApplyTo?: ResizeApplyTo;
+  onSelectOriginal: () => void;
+  onSelectScalePercent: (percent: number) => void;
+  onSelectFitLongestPx: (px: number) => void;
+  disabled?: boolean;
+  label?: string;
+}
+
+const QUICK_RESIZE_SCALE_PRESETS = [75, 50, 25] as const;
+const QUICK_RESIZE_LONGEST_PRESETS = [1920, 1280] as const;
+
+export function QuickResizePresetBar({
+  resizeMode,
+  resizeValue = 100,
+  resizeApplyTo = "width",
+  onSelectOriginal,
+  onSelectScalePercent,
+  onSelectFitLongestPx,
+  disabled,
+  label,
+}: QuickResizePresetBarProps) {
+  const isOriginal = resizeMode === "none" || resizeMode === "inherit";
+
+  return (
+    <div className="space-y-1.5">
+      {label ? <LabelText className="text-xs">{label}</LabelText> : null}
+      <div className="grid grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onSelectOriginal}
+          className={`h-7 rounded-md border px-2 text-[11px] font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            isOriginal
+              ? "border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-500/60 dark:bg-sky-500/15 dark:text-sky-300"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:bg-slate-800"
+          }`}
+        >
+          100%
+        </button>
+        {QUICK_RESIZE_SCALE_PRESETS.map((percent) => {
+          const isActive =
+            resizeMode === "scale" && Math.round(resizeValue) === percent;
+          return (
+            <button
+              key={percent}
+              type="button"
+              disabled={disabled}
+              onClick={() => onSelectScalePercent(percent)}
+              className={`h-7 rounded-md border px-2 text-[11px] font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                isActive
+                  ? "border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-500/60 dark:bg-sky-500/15 dark:text-sky-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:bg-slate-800"
+              }`}
+            >
+              {percent}%
+            </button>
+          );
+        })}
+        {QUICK_RESIZE_LONGEST_PRESETS.map((px) => {
+          const isActive =
+            resizeMode === "fit_value" &&
+            resizeApplyTo === "longest" &&
+            Math.round(resizeValue) === px;
+          return (
+            <button
+              key={px}
+              type="button"
+              disabled={disabled}
+              onClick={() => onSelectFitLongestPx(px)}
+              className={`h-7 rounded-md border px-2 text-[11px] font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                isActive
+                  ? "border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-500/60 dark:bg-sky-500/15 dark:text-sky-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:bg-slate-800"
+              }`}
+            >
+              {px}px
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function ResizeCardContent({
   resizeMode = "inherit",
   resizeValue = 1280,
@@ -264,6 +351,24 @@ export function ResizeCardContent({
 
   return (
     <div className="space-y-3">
+      <QuickResizePresetBar
+        label={t("quickResizePresets")}
+        resizeMode={resizeMode}
+        resizeValue={resizeValue}
+        resizeApplyTo={resizeApplyTo}
+        disabled={disabled}
+        onSelectOriginal={() => onResizeModeChange?.("inherit")}
+        onSelectScalePercent={(percent) => {
+          onResizeModeChange?.("scale");
+          onResizeValueChange?.(percent);
+        }}
+        onSelectFitLongestPx={(px) => {
+          onResizeModeChange?.("fit_value");
+          onResizeApplyToChange?.("longest");
+          onResizeValueChange?.(px);
+        }}
+      />
+
       <SelectInput
         label={t("resizeType")}
         value={resizeMode}
@@ -440,7 +545,6 @@ export function ResizeCard({
       disabled={disabled}
       alwaysOpen={alwaysOpen}
       groupId={groupId}
-      colorTheme="purple"
     >
       <ResizeCardContent {...contentProps} disabled={disabled} />
     </AccordionCard>

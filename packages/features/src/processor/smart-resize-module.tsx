@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeftRight,
   Link2,
   RotateCcw,
   Unlink2,
@@ -243,52 +244,78 @@ export function SmartResizeModule({
         />
 
         {!hideRatioControls ? (
-          <Tooltip
-            content={
-              isRatioLocked
-                ? t("tooltipUnlockRatio")
-                : t("tooltipLockCurrentRatio")
-            }
-            variant="nowrap"
-          >
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                if (isRatioLocked) {
-                  setIsRatioLocked(false);
-                  setLockedRatio(null);
-                  onAspectModeChange("free");
-                  return;
-                }
-
-                const ratio = ratioFromDimensions(width, height);
-                if (!ratio) {
-                  return;
-                }
-
-                setIsRatioLocked(true);
-                setLockedRatio(ratio);
-
-                if (isSameRatio(ratio, originalRatio)) {
-                  onAspectModeChange("original");
-                  onAspectRatioChange(
-                    toAspectRatioLabel(
-                      initialWidthRef.current,
-                      initialHeightRef.current,
-                    ),
-                  );
-                  return;
-                }
-
-                onAspectModeChange("fixed");
-                onAspectRatioChange(toAspectRatioLabel(width, height));
-              }}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
+          <div className="flex items-center gap-0.5">
+            <Tooltip
+              content={
+                isRatioLocked
+                  ? t("tooltipUnlockRatio")
+                  : t("tooltipLockCurrentRatio")
+              }
+              variant="nowrap"
             >
-              {isRatioLocked ? <Link2 size={18} /> : <Unlink2 size={18} />}
-            </button>
-          </Tooltip>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  if (isRatioLocked) {
+                    setIsRatioLocked(false);
+                    setLockedRatio(null);
+                    onAspectModeChange("free");
+                    return;
+                  }
+
+                  const ratio = ratioFromDimensions(width, height);
+                  if (!ratio) {
+                    return;
+                  }
+
+                  setIsRatioLocked(true);
+                  setLockedRatio(ratio);
+
+                  if (isSameRatio(ratio, originalRatio)) {
+                    onAspectModeChange("original");
+                    onAspectRatioChange(
+                      toAspectRatioLabel(
+                        initialWidthRef.current,
+                        initialHeightRef.current,
+                      ),
+                    );
+                    return;
+                  }
+
+                  onAspectModeChange("fixed");
+                  onAspectRatioChange(toAspectRatioLabel(width, height));
+                }}
+                className="inline-flex h-9 w-8 items-center justify-center rounded-md bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
+              >
+                {isRatioLocked ? <Link2 size={16} /> : <Unlink2 size={16} />}
+              </button>
+            </Tooltip>
+            <Tooltip content={t("swapDimensions")} variant="nowrap">
+              <button
+                type="button"
+                aria-label={t("swapDimensions")}
+                disabled={disabled || width === height}
+                onClick={() => {
+                  const nextW = Math.max(1, height);
+                  const nextH = Math.max(1, width);
+                  onWidthChange(nextW);
+                  onHeightChange(nextH);
+                  if (!isFreeOnlyMode && isRatioLocked) {
+                    const nextRatio = ratioFromDimensions(nextW, nextH);
+                    if (nextRatio) {
+                      setLockedRatio(nextRatio);
+                      onAspectModeChange("fixed");
+                      onAspectRatioChange(toAspectRatioLabel(nextW, nextH));
+                    }
+                  }
+                }}
+                className="inline-flex h-9 w-7 items-center justify-center rounded-md bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
+              >
+                <ArrowLeftRight size={14} />
+              </button>
+            </Tooltip>
+          </div>
         ) : null}
 
         <NumberInput
