@@ -31,6 +31,10 @@ function baseNameFromFileName(fileName: string): string {
   return fileName.replace(/\.[^.]+$/, "") || "image"
 }
 
+export function hasRenameInputTag(pattern?: string | null): boolean {
+  return /\[input\]/i.test(pattern || "")
+}
+
 export function buildSmartOutputFileName(context: SmartNameContext): string {
   const { pattern, originalFileName, outputExtension, index, totalFiles, dimensions, now, input } = context
   const normalizedPattern = pattern.trim() || "[OriginalName]_[Index].[Ext]"

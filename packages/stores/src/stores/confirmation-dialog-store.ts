@@ -1,6 +1,7 @@
 import type React from "react"
 import { create } from "zustand"
 import { APP_CONFIG } from "@imify/core"
+import { hasRenameInputTag } from "@imify/core/file-name-pattern"
 import { useBatchStore } from "./batch-store"
 
 export type DialogVariant = "info" | "warning" | "destructive" | "success"
@@ -53,9 +54,16 @@ interface HeavyPreviewWarningPayload {
   resolve: ((confirmed: boolean) => void) | null
 }
 
+export interface RenameInputOptions {
+  title?: string
+  confirmLabel?: string
+}
+
 interface RenameInputPayload {
   isOpen: boolean
   pattern: string
+  title?: string
+  confirmLabel?: string
   resolve: ((value: string | null) => void) | null
 }
 
@@ -107,7 +115,7 @@ interface ConfirmationDialogState {
   resolveHeavyPreviewWarning: (confirmed: boolean, dontShowAgain?: boolean) => void
 
   // Actions for Custom Rename Input
-  openRenameInput: (pattern: string) => Promise<string | null>
+  openRenameInput: (pattern: string, options?: RenameInputOptions) => Promise<string | null>
   resolveRenameInput: (value: string | null) => void
 
   // Actions for Save Preset Dialog
@@ -266,10 +274,14 @@ export const useConfirmationDialogStore = create<ConfirmationDialogState>((set, 
     })
   },
 
-  openRenameInput: (pattern: string) => {
-    const hasInputTag = /\[input\]/i.test(pattern || "")
-    if (!hasInputTag) {
+  openRenameInput: (pattern: string, options?: RenameInputOptions) => {
+    if (!hasRenameInputTag(pattern)) {
       return Promise.resolve("")
+    }
+
+    const previous = get().renameInput
+    if (previous.resolve) {
+      previous.resolve(null)
     }
 
     return new Promise<string | null>((resolve) => {
@@ -277,6 +289,8 @@ export const useConfirmationDialogStore = create<ConfirmationDialogState>((set, 
         renameInput: {
           isOpen: true,
           pattern,
+          title: options?.title,
+          confirmLabel: options?.confirmLabel,
           resolve
         }
       })
@@ -292,6 +306,8 @@ export const useConfirmationDialogStore = create<ConfirmationDialogState>((set, 
       renameInput: {
         isOpen: false,
         pattern: "",
+        title: undefined,
+        confirmLabel: undefined,
         resolve: null
       }
     })
@@ -408,8 +424,8 @@ export const confirmOomWarning = (totalSizeMB: string | number, recommendedSizeM
 export const confirmHeavyPreviewWarning = (imageCount: number, totalPixels: number) =>
   useConfirmationDialogStore.getState().openHeavyPreviewWarning(imageCount, totalPixels)
 
-export const promptRenameInput = (pattern: string) =>
-  useConfirmationDialogStore.getState().openRenameInput(pattern)
+export const promptRenameInput = (pattern: string, options?: RenameInputOptions) =>
+  useConfirmationDialogStore.getState().openRenameInput(pattern, options)
 
 export const promptSavePreset = (options: SavePresetOptions) =>
   useConfirmationDialogStore.getState().openSavePreset(options)

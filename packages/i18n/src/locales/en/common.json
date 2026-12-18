@@ -90,6 +90,15 @@
     "dontShowAgain": "Don't show this warning again",
     "continueAnyway": "Continue anyway"
   },
+  "renameInputDialog": {
+    "title": "Custom Filename Input",
+    "label": "Enter custom value for the [Input] tag",
+    "placeholder": "e.g. holiday_trip, product_shot",
+    "namingPattern": "Naming pattern",
+    "preview": "Sample output",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
+  },
   "quickExport": {
     "cardLabel": "File Export Format",
     "selected": "Selected: {{format}}",

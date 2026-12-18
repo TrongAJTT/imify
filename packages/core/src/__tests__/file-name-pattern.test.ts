@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest"
-import { buildSmartOutputFileName, reserveUniqueFileName } from "../file-name-pattern"
+import {
+  buildSmartOutputFileName,
+  hasRenameInputTag,
+  reserveUniqueFileName
+} from "../file-name-pattern"
 
 describe("file-name-pattern", () => {
+  it("detects [Input] tag case-insensitively", () => {
+    expect(hasRenameInputTag("[OriginalName]_[Input]")).toBe(true)
+    expect(hasRenameInputTag("[input]_[Index]")).toBe(true)
+    expect(hasRenameInputTag("[OriginalName]_[Index]")).toBe(false)
+    expect(hasRenameInputTag("")).toBe(false)
+    expect(hasRenameInputTag(null)).toBe(false)
+  })
+
   it("substitutes tokens cleanly and strips unsafe path characters", () => {
     const out = buildSmartOutputFileName({
       pattern: "[OriginalName]_[Width]x[Height]_[PaddedIndex]",

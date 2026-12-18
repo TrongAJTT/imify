@@ -124,6 +124,13 @@ export function GlobalModalsHost() {
       <RenameInputDialog
         isOpen={renameInput.isOpen}
         renamePattern={renameInput.pattern}
+        title={renameInput.title ?? t("renameInputDialog.title")}
+        label={t("renameInputDialog.label")}
+        placeholder={t("renameInputDialog.placeholder")}
+        patternLabel={t("renameInputDialog.namingPattern")}
+        previewLabel={t("renameInputDialog.preview")}
+        confirmLabel={renameInput.confirmLabel ?? t("renameInputDialog.confirm")}
+        cancelLabel={t("renameInputDialog.cancel")}
         onClose={() => resolveRenameInput(null)}
         onConfirm={(value) => resolveRenameInput(value)}
       />

@@ -90,6 +90,15 @@
     "dontShowAgain": "Không hiển thị cảnh báo này nữa",
     "continueAnyway": "Vẫn tiếp tục"
   },
+  "renameInputDialog": {
+    "title": "Nhập Giá Trị Tên Tệp",
+    "label": "Nhập nội dung thay cho thẻ [Input] trong tên tệp",
+    "placeholder": "Ví dụ: san_pham, du_lich_he",
+    "namingPattern": "Mẫu đặt tên",
+    "preview": "Tên mẫu dự kiến",
+    "confirm": "Xác nhận",
+    "cancel": "Hủy"
+  },
   "quickExport": {
     "cardLabel": "Định Dạng Xuất Tệp",
     "selected": "Đang chọn: {{format}}",

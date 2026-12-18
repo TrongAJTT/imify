@@ -5,7 +5,6 @@
 export * from "./components/animating-spinner"
 export * from "./components/toast-container"
 export * from "./hooks/theme-mode"
-export * from "./hooks/use-rename-input-prompt"
 export * from "./hooks/use-toast"
 export * from "./ui/accordion-card"
 export * from "./ui/accordion-group"

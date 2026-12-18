@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { X, Check } from "lucide-react";
-import { SecondaryButton } from "./secondary-button";
+import React, { useEffect, useMemo, useState } from "react";
+import { Check } from "lucide-react";
+import { buildSmartOutputFileName } from "@imify/core/file-name-pattern";
 import { Button } from "./button";
 import { TextInput } from "./text-input";
 import { BaseDialog } from "./base-dialog";
@@ -13,6 +13,10 @@ export interface RenameInputDialogProps {
   title?: string;
   label?: string;
   placeholder?: string;
+  patternLabel?: string;
+  previewLabel?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
   initialValue?: string;
   renamePattern: string;
 }
@@ -24,41 +28,57 @@ export function RenameInputDialog({
   title = "Custom Filename Input",
   label = "Enter custom input to include in the filename",
   placeholder = "e.g. holiday_trip, instagram_post",
+  patternLabel = "Naming pattern",
+  previewLabel = "Preview",
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
   initialValue = "",
   renamePattern,
 }: RenameInputDialogProps) {
-  // State tracking
-  // console.log("[RenameInputDialog] render - isOpen:", isOpen, "renamePattern:", renamePattern);
   const [value, setValue] = useState(initialValue);
 
   useEffect(() => {
-    // State tracking
-    // console.log("[RenameInputDialog] useEffect isOpen:", isOpen, "initialValue:", initialValue);
     if (isOpen) {
       setValue(initialValue);
     }
   }, [isOpen, initialValue]);
 
+  const trimmedValue = value.trim();
+
+  const livePreview = useMemo(() => {
+    return buildSmartOutputFileName({
+      pattern: renamePattern || "[OriginalName]_[Input].[Ext]",
+      originalFileName: "photo.jpg",
+      outputExtension: "webp",
+      index: 1,
+      totalFiles: 12,
+      dimensions: { width: 1920, height: 1080 },
+      now: new Date(2026, 0, 15, 9, 30, 0),
+      input: trimmedValue || "input",
+    });
+  }, [renamePattern, trimmedValue]);
+
   const handleConfirm = () => {
-    onConfirm(value.trim());
-    onClose();
+    if (!trimmedValue) {
+      return;
+    }
+    onConfirm(trimmedValue);
   };
 
   return (
     <BaseDialog
       isOpen={isOpen}
       onClose={onClose}
-      shouldBlockCloseAttempt={() => true}
       size="md"
-      contentClassName="w-full overflow-hidden flex flex-col"
+      contentClassName="w-full rounded-none overflow-hidden flex flex-col"
     >
-      <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/30">
-        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+      <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/60">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-tight pr-6">
           {title}
         </h3>
       </div>
 
-      <div className="p-6 space-y-4">
+      <div className="p-5 space-y-4">
         <TextInput
           label={label}
           value={value}
@@ -66,27 +86,50 @@ export function RenameInputDialog({
           placeholder={placeholder}
           autoFocus
           onKeyDown={(e) => {
-            if (e.key === "Enter" && value.trim()) {
+            if (e.key === "Enter" && trimmedValue) {
+              e.preventDefault();
               handleConfirm();
             }
           }}
         />
+
+        <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 px-3 py-2.5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <LabelText className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {patternLabel}
+            </LabelText>
+            <code className="truncate font-mono text-[11px] text-slate-700 dark:text-slate-300">
+              {renamePattern}
+            </code>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] pt-1 border-t border-slate-200/70 dark:border-slate-800/70">
+            <LabelText className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {previewLabel}
+            </LabelText>
+            <code className="truncate font-mono text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+              {livePreview}
+            </code>
+          </div>
+        </div>
       </div>
 
-      <div className="px-6">
-        <LabelText className="text-xs">
-          Naming pattern: {renamePattern}
-        </LabelText>
-      </div>
-
-      <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex justify-end gap-3">
+      <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex justify-end gap-2.5">
         <Button
+          type="button"
+          variant="secondary"
+          onClick={onClose}
+        >
+          {cancelLabel}
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
           onClick={handleConfirm}
-          disabled={!value.trim()}
-          className="px-5 flex items-center gap-1.5 shadow-lg shadow-sky-500/10 animate-in fade-in duration-200"
+          disabled={!trimmedValue}
+          className="px-4 flex items-center gap-1.5"
         >
           <Check className="w-4 h-4" />
-          Confirm & Download
+          {confirmLabel}
         </Button>
       </div>
     </BaseDialog>

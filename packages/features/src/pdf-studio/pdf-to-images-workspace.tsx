@@ -15,7 +15,10 @@ import { Button, AnimatingSpinner } from "@imify/ui";
 import { useTranslation } from "@imify/i18n";
 import { formatFileSize } from "../inspector/format-utils";
 import type { PdfToImagesConfig } from "./types";
-import { buildSmartOutputFileName } from "@imify/core/file-name-pattern";
+import {
+  buildSmartOutputFileName,
+  hasRenameInputTag,
+} from "@imify/core/file-name-pattern";
 import {
   APP_CONFIG,
   PDF_STUDIO_NAMING_CONFIG,
@@ -603,7 +606,7 @@ export function PdfToImagesWorkspace({
       config.fileNamePattern || PDF_STUDIO_NAMING_CONFIG.defaultPattern;
     let customInput: string | undefined = undefined;
 
-    if (pattern.includes("[Input]")) {
+    if (hasRenameInputTag(pattern)) {
       const inputVal = await promptRenameInput(pattern);
       if (inputVal === null) return;
       customInput = inputVal;
