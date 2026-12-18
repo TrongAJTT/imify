@@ -4,6 +4,7 @@ import { pickSaveDirectory, saveBlobToDirectory } from "@imify/core/download-uti
 import { toUserFacingConversionError } from "@imify/core/error-utils"
 import type { FormatConfig } from "@imify/core/types"
 import { confirmOomWarning } from "@imify/stores"
+import { canUseNativeResizer } from "@imify/engine/adaptive-router"
 import {
   resolvePreferNativeConversion,
   shouldRunConversionInWorker
@@ -282,10 +283,13 @@ export function useBatchExecution({
         config.resize.mode !== "inherit" &&
         (config.resize.mode as string) !== "none"
     )
+    const usesNativeResizer =
+      usesAdvancedResampling &&
+      (await canUseNativeResizer(config.resize.resamplingAlgorithm))
     const runConcurrency = resolveSafeBatchConcurrency({
       requestedConcurrency: effectiveConcurrency,
       prefersNative,
-      usesAdvancedWasmResampling: usesAdvancedResampling,
+      usesAdvancedWasmResampling: usesAdvancedResampling && !usesNativeResizer,
       usesWasmEncoder: hasHeavyWasmEncoderConfig(config),
       maxImagePixels
     })

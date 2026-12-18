@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   canNativeCodecHandleRasterConfig,
+  canUseNativeResizer,
   decideRasterBackend,
   registerNativeEngineBridge,
   resolveSafeBatchConcurrency,
   setEngineExecutionPreference,
   shouldPreferNativeRasterEngine,
   tryEncodeWithAdaptiveNativeBridge,
+  tryResizeWithAdaptiveNativeBridge,
   type NativeEngineCapabilities
 } from "../adaptive-router"
 import { resolvePreferNativeConversion } from "../converter"
@@ -15,6 +17,7 @@ const FULL_NATIVE_CAPS: NativeEngineCapabilities = {
   available: true,
   cpuCores: 8,
   nativeCodecs: ["webp", "jpg", "png", "avif", "jxl"],
+  nativeResizers: ["lanczos3", "catrom"],
   nativeAiAvailable: true,
   nativeAiProviders: ["cpu"]
 }
@@ -129,8 +132,10 @@ describe("adaptive-router", () => {
       canNativeCodecHandleRasterConfig("png", { png: { oxipngCompression: true } })
     ).toBe(true)
     expect(
-      canNativeCodecHandleRasterConfig("webp", { webp: { sharpYuv: true } })
-    ).toBe(false)
+      canNativeCodecHandleRasterConfig("webp", {
+        webp: { sharpYuv: true, preserveExactAlpha: true, effort: 7, lossless: true, nearLossless: 60 }
+      })
+    ).toBe(true)
     expect(
       canNativeCodecHandleRasterConfig("bmp", { bmp: { colorDepth: 1, ditheringLevel: 50 } })
     ).toBe(false)
@@ -229,5 +234,44 @@ describe("adaptive-router", () => {
         hardwareConcurrency: 12
       })
     ).toBe(4)
+  })
+
+  it("routes lanczos3/catrom resize to native bridge and honors wasm preference override", async () => {
+    const resizeRaw = vi.fn(
+      async ({ dstWidth, dstHeight }: { dstWidth: number; dstHeight: number }) =>
+        new Uint8ClampedArray(dstWidth * dstHeight * 4)
+    )
+    registerNativeEngineBridge({
+      getCapabilities: async () => FULL_NATIVE_CAPS,
+      resizeRaw
+    })
+
+    expect(await canUseNativeResizer("lanczos3")).toBe(true)
+    expect(await canUseNativeResizer("magic-kernel")).toBe(false)
+
+    const resized = await tryResizeWithAdaptiveNativeBridge({
+      rgba: new Uint8ClampedArray(4 * 4 * 4),
+      srcWidth: 4,
+      srcHeight: 4,
+      dstWidth: 2,
+      dstHeight: 2,
+      algorithm: "lanczos3"
+    })
+    expect(resized).not.toBeNull()
+    expect(resized?.byteLength).toBe(2 * 2 * 4)
+    expect(resizeRaw).toHaveBeenCalledTimes(1)
+
+    setEngineExecutionPreference("wasm")
+    expect(await canUseNativeResizer("lanczos3")).toBe(false)
+    expect(
+      await tryResizeWithAdaptiveNativeBridge({
+        rgba: new Uint8ClampedArray(4 * 4 * 4),
+        srcWidth: 4,
+        srcHeight: 4,
+        dstWidth: 2,
+        dstHeight: 2,
+        algorithm: "lanczos3"
+      })
+    ).toBeNull()
   })
 })

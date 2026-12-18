@@ -302,6 +302,7 @@ export async function encodeRasterWithAdapters(
     lossless: input.formatOptions?.webp?.lossless ?? input.formatOptions?.avif?.lossless ?? input.formatOptions?.jxl?.lossless,
     sharpYuv: input.formatOptions?.webp?.sharpYuv,
     preserveExactAlpha: input.formatOptions?.webp?.preserveExactAlpha,
+    nearLossless: input.formatOptions?.webp?.nearLossless,
     progressive: input.formatOptions?.mozjpeg?.progressive ?? input.formatOptions?.jxl?.progressive,
     chromaSubsampling: input.formatOptions?.mozjpeg?.chromaSubsampling,
     oxipngCompression: input.formatOptions?.png?.oxipngCompression,

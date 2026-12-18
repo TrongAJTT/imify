@@ -1,5 +1,6 @@
 import { normalizeResizeResamplingAlgorithm } from "@imify/core/resize-resampling"
 import type { ResizeResamplingAlgorithm } from "@imify/core/types"
+import { tryResizeWithAdaptiveNativeBridge } from "../adaptive-router"
 import { resolveEngineWasmNamedModule, resolveEngineWasmUrl } from "./runtime-adapter"
 
 type AdvancedResamplingAlgorithm = Exclude<ResizeResamplingAlgorithm, "browser-default">
@@ -150,22 +151,6 @@ function ensureMagicKernelWasm(): Promise<unknown> {
   return magicKernelWasmReady
 }
 
-async function ensureAdvancedResizeRuntime(
-  algorithm: AdvancedResamplingAlgorithm
-): Promise<void> {
-  if (algorithm === "lanczos3") {
-    await ensureResizeWasm()
-    return
-  }
-
-  if (algorithm === "hqx") {
-    await Promise.all([ensureResizeWasm(), ensureHqxWasm()])
-    return
-  }
-
-  await ensureMagicKernelWasm()
-}
-
 function imageDataToUint8(imageData: ImageData): Uint8Array {
   return new Uint8Array(
     imageData.data.buffer,
@@ -193,8 +178,23 @@ function toImageData(
 async function resizeWithLanczos3(
   sourceImageData: ImageData,
   targetWidth: number,
-  targetHeight: number
+  targetHeight: number,
+  signal?: AbortSignal
 ): Promise<ImageData> {
+  const nativeResized = await tryResizeWithAdaptiveNativeBridge({
+    rgba: sourceImageData.data,
+    srcWidth: sourceImageData.width,
+    srcHeight: sourceImageData.height,
+    dstWidth: targetWidth,
+    dstHeight: targetHeight,
+    algorithm: "lanczos3",
+    signal
+  })
+  if (nativeResized) {
+    return toImageData(nativeResized, targetWidth, targetHeight)
+  }
+
+  await ensureResizeWasm()
   const resizedRgba = (resizeWithWasm as ResizeWasmFn)(
     imageDataToUint8(sourceImageData),
     sourceImageData.width,
@@ -212,16 +212,18 @@ async function resizeWithLanczos3(
 async function resizeWithHqxAlgorithm(
   sourceImageData: ImageData,
   targetWidth: number,
-  targetHeight: number
+  targetHeight: number,
+  signal?: AbortSignal
 ): Promise<ImageData> {
   const widthRatio = targetWidth / sourceImageData.width
   const heightRatio = targetHeight / sourceImageData.height
   const upscaleFactor = clampFactor(Math.ceil(Math.max(widthRatio, heightRatio)))
 
   if (upscaleFactor <= 1) {
-    return resizeWithLanczos3(sourceImageData, targetWidth, targetHeight)
+    return resizeWithLanczos3(sourceImageData, targetWidth, targetHeight, signal)
   }
 
+  await ensureHqxWasm()
   const hqxPixels = (hqxResize as HqxWasmFn)(
     imageDataToUint32(sourceImageData),
     sourceImageData.width,
@@ -239,6 +241,20 @@ async function resizeWithHqxAlgorithm(
     return hqxImageData
   }
 
+  const nativeRefined = await tryResizeWithAdaptiveNativeBridge({
+    rgba: hqxImageData.data,
+    srcWidth: hqxImageData.width,
+    srcHeight: hqxImageData.height,
+    dstWidth: targetWidth,
+    dstHeight: targetHeight,
+    algorithm: "catrom",
+    signal
+  })
+  if (nativeRefined) {
+    return toImageData(nativeRefined, targetWidth, targetHeight)
+  }
+
+  await ensureResizeWasm()
   const refinedRgba = (resizeWithWasm as ResizeWasmFn)(
     imageDataToUint8(hqxImageData),
     hqxImageData.width,
@@ -256,8 +272,10 @@ async function resizeWithHqxAlgorithm(
 async function resizeWithMagicKernelAlgorithm(
   sourceImageData: ImageData,
   targetWidth: number,
-  targetHeight: number
+  targetHeight: number,
+  signal?: AbortSignal
 ): Promise<ImageData> {
+  await ensureMagicKernelWasm()
   const result = (magicKernelResize as MagicKernelWasmFn)(
     imageDataToUint8(sourceImageData),
     sourceImageData.width,
@@ -271,14 +289,15 @@ async function resizeWithMagicKernelAlgorithm(
     return result
   }
 
-  return resizeWithLanczos3(sourceImageData, targetWidth, targetHeight)
+  return resizeWithLanczos3(sourceImageData, targetWidth, targetHeight, signal)
 }
 
 export async function resizeImageDataWithAlgorithm(
   sourceImageData: ImageData,
   targetWidth: number,
   targetHeight: number,
-  algorithm: ResizeResamplingAlgorithm
+  algorithm: ResizeResamplingAlgorithm,
+  signal?: AbortSignal
 ): Promise<ImageData | null> {
   const normalizedAlgorithm = normalizeResizeResamplingAlgorithm(algorithm)
 
@@ -291,24 +310,37 @@ export async function resizeImageDataWithAlgorithm(
   }
 
   try {
-    await ensureAdvancedResizeRuntime(normalizedAlgorithm)
     const normalizedTargetWidth = Math.max(1, Math.round(targetWidth))
     const normalizedTargetHeight = Math.max(1, Math.round(targetHeight))
 
     if (normalizedAlgorithm === "lanczos3") {
-      return resizeWithLanczos3(sourceImageData, normalizedTargetWidth, normalizedTargetHeight)
+      return await resizeWithLanczos3(
+        sourceImageData,
+        normalizedTargetWidth,
+        normalizedTargetHeight,
+        signal
+      )
     }
 
     if (normalizedAlgorithm === "hqx") {
-      return resizeWithHqxAlgorithm(sourceImageData, normalizedTargetWidth, normalizedTargetHeight)
+      return await resizeWithHqxAlgorithm(
+        sourceImageData,
+        normalizedTargetWidth,
+        normalizedTargetHeight,
+        signal
+      )
     }
 
-    return resizeWithMagicKernelAlgorithm(
+    return await resizeWithMagicKernelAlgorithm(
       sourceImageData,
       normalizedTargetWidth,
-      normalizedTargetHeight
+      normalizedTargetHeight,
+      signal
     )
-  } catch {
+  } catch (error) {
+    if ((error as { name?: string })?.name === "AbortError" || signal?.aborted) {
+      throw error
+    }
     return null
   }
 }

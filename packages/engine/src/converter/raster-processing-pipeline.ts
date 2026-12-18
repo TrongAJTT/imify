@@ -36,6 +36,7 @@ interface ExtractRasterFrameParams {
   resize: ResizeConfig
   watermark?: RasterWatermarkConfig | null
   watermarkLogoBitmap?: ImageBitmap | null
+  signal?: AbortSignal
 }
 
 interface ParsedLinearGradientBackground {
@@ -391,7 +392,8 @@ export async function extractRasterFrame(
     targetFormat,
     resize,
     watermark,
-    watermarkLogoBitmap
+    watermarkLogoBitmap,
+    signal
   } = params
 
   const imageSource = await decodeImageSourceForEncoding(sourceBlob)
@@ -438,7 +440,8 @@ export async function extractRasterFrame(
         sourceImageData,
         geometry.drawWidth,
         geometry.drawHeight,
-        algorithm
+        algorithm,
+        signal
       )
 
       const hasWatermark = Boolean(watermark && watermark.type !== "none")

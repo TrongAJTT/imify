@@ -7,6 +7,7 @@ export interface NativeEngineCapabilities {
   available: boolean
   cpuCores: number
   nativeCodecs: readonly string[]
+  nativeResizers?: readonly string[]
   nativeAiAvailable: boolean
   nativeAiProviders: readonly string[]
 }
@@ -29,10 +30,21 @@ export interface NativeEncodeRequest {
   lossless?: boolean
   sharpYuv?: boolean
   preserveExactAlpha?: boolean
+  nearLossless?: number
   progressive?: boolean
   chromaSubsampling?: number
   oxipngCompression?: boolean
   targetDpi?: number
+  signal?: AbortSignal
+}
+
+export interface NativeResizeRequest {
+  rgba: Uint8ClampedArray
+  srcWidth: number
+  srcHeight: number
+  dstWidth: number
+  dstHeight: number
+  algorithm: "lanczos3" | "catrom"
   signal?: AbortSignal
 }
 
@@ -55,6 +67,7 @@ export interface NativeBatchEncodeRequest {
 export interface NativeEngineBridge {
   getCapabilities: () => Promise<NativeEngineCapabilities>
   encodeRaw?: (request: NativeEncodeRequest) => Promise<Blob>
+  resizeRaw?: (request: NativeResizeRequest) => Promise<Uint8ClampedArray>
   encodeBatchPaths?: (request: NativeBatchEncodeRequest) => Promise<NativeBatchItemResult[]>
   createPreviewUrl?: (blob: Blob) => Promise<string>
   dispose?: () => void
@@ -103,21 +116,8 @@ export function canNativeCodecHandleRasterConfig(
   }
 
   if (normalized === "webp") {
-    const webp = formatOptions?.webp
-    if (!webp) {
-      return true
-    }
-    const effort = typeof webp.effort === "number" && !Number.isNaN(webp.effort) ? Math.round(webp.effort) : 5
-    const nearLossless =
-      typeof webp.nearLossless === "number" && !Number.isNaN(webp.nearLossless)
-        ? Math.round(webp.nearLossless)
-        : 100
-    return !(
-      webp.sharpYuv ||
-      webp.preserveExactAlpha ||
-      effort !== 5 ||
-      (webp.lossless && nearLossless < 100)
-    )
+    // Native Rust libwebp now supports full WebPConfig: Effort 1-9, SharpYUV, ExactAlpha, Lossless, and NearLossless.
+    return true
   }
 
   if (normalized === "bmp") {
@@ -305,6 +305,53 @@ export async function shouldPreferNativeRasterEngine(
   }
   const capabilities = await getCachedNativeCapabilities()
   return decideRasterBackend(currentPreference, capabilities, input) === "native"
+}
+
+export async function canUseNativeResizer(
+  algorithm: string | undefined
+): Promise<boolean> {
+  if (!algorithm || currentPreference === "wasm" || !activeBridge?.resizeRaw) {
+    return false
+  }
+  const normalized = algorithm.toLowerCase()
+  if (normalized !== "lanczos3" && normalized !== "catrom") {
+    return false
+  }
+  const capabilities = await getCachedNativeCapabilities()
+  if (!capabilities.available || !capabilities.nativeResizers?.length) {
+    return false
+  }
+  return capabilities.nativeResizers.includes(normalized)
+}
+
+export async function tryResizeWithAdaptiveNativeBridge(
+  request: NativeResizeRequest
+): Promise<Uint8ClampedArray | null> {
+  const bridge = activeBridge
+  if (!bridge?.resizeRaw || currentPreference === "wasm") {
+    return null
+  }
+  if (request.signal?.aborted) {
+    const abortError = new Error("Native resize aborted")
+    abortError.name = "AbortError"
+    throw abortError
+  }
+
+  const capabilities = await getCachedNativeCapabilities()
+  if (!capabilities.available || !capabilities.nativeResizers?.includes(request.algorithm)) {
+    return null
+  }
+
+  try {
+    const resized = await bridge.resizeRaw(request)
+    const expectedLen = request.dstWidth * request.dstHeight * 4
+    return resized.byteLength === expectedLen ? resized : null
+  } catch (error) {
+    if ((error as { name?: string })?.name === "AbortError" || request.signal?.aborted) {
+      throw error
+    }
+    return null
+  }
 }
 
 export async function tryEncodeWithAdaptiveNativeBridge(

@@ -6,6 +6,7 @@ import {
   registerNativeEngineBridge,
   type NativeEncodeRequest,
   type NativeEngineCapabilities,
+  type NativeResizeRequest,
 } from "@imify/engine/adaptive-router";
 import { setPreviewWorkerFactory } from "@imify/engine/converter/preview-worker-client";
 import { registerEngineRuntimeAdapter } from "@imify/engine/converter/runtime-adapter";
@@ -38,6 +39,19 @@ async function fetchNativeCapabilitiesModel(): Promise<NativeCapabilities | null
   } catch {
     return null;
   }
+}
+
+function toFullArrayBuffer(rgba: Uint8ClampedArray): ArrayBuffer {
+  if (
+    rgba.buffer instanceof ArrayBuffer &&
+    rgba.byteOffset === 0 &&
+    rgba.byteLength === rgba.buffer.byteLength
+  ) {
+    return rgba.buffer;
+  }
+  const copy = new Uint8Array(rgba.byteLength);
+  copy.set(rgba);
+  return copy.buffer;
 }
 
 export function bootstrapDesktopEngine(): void {
@@ -77,6 +91,7 @@ export function bootstrapDesktopEngine(): void {
           available: false,
           cpuCores: typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4,
           nativeCodecs: [],
+          nativeResizers: [],
           nativeAiAvailable: false,
           nativeAiProviders: [],
         };
@@ -85,9 +100,40 @@ export function bootstrapDesktopEngine(): void {
         available: Boolean(model.available),
         cpuCores: model.cpuCores || 4,
         nativeCodecs: Array.isArray(model.nativeCodecs) ? model.nativeCodecs : [],
+        nativeResizers: Array.isArray(model.nativeResizers) ? model.nativeResizers : [],
         nativeAiAvailable: Boolean(model.nativeAiAvailable),
         nativeAiProviders: Array.isArray(model.nativeAiProviders) ? model.nativeAiProviders : [],
       };
+    },
+    async resizeRaw(request: NativeResizeRequest): Promise<Uint8ClampedArray> {
+      const info = cachedTransportInfo ?? (await fetchNativeCapabilitiesModel());
+      if (!info?.httpBaseUrl || !info.authToken) {
+        throw new Error("Desktop native HTTP bridge is unavailable");
+      }
+
+      const params = new URLSearchParams({
+        srcWidth: String(Math.round(request.srcWidth)),
+        srcHeight: String(Math.round(request.srcHeight)),
+        dstWidth: String(Math.round(request.dstWidth)),
+        dstHeight: String(Math.round(request.dstHeight)),
+        algorithm: request.algorithm,
+      });
+
+      const response = await fetch(`${info.httpBaseUrl}/resize?${params.toString()}`, {
+        method: "POST",
+        headers: {
+          [DESKTOP_NATIVE_TOKEN_HEADER]: info.authToken,
+          "Content-Type": "application/octet-stream",
+        },
+        body: toFullArrayBuffer(request.rgba),
+        signal: request.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Native resize failed with HTTP ${response.status}`);
+      }
+
+      return new Uint8ClampedArray(await response.arrayBuffer());
     },
     async encodeRaw(request: NativeEncodeRequest): Promise<Blob> {
       const info = cachedTransportInfo ?? (await fetchNativeCapabilitiesModel());
@@ -107,9 +153,9 @@ export function bootstrapDesktopEngine(): void {
         progressive: request.progressive ? "1" : "0",
         oxipngCompression: request.oxipngCompression ? "1" : "0",
       });
-
-      const bodyCopy = new Uint8Array(request.rgba.byteLength);
-      bodyCopy.set(request.rgba);
+      if (typeof request.nearLossless === "number" && !Number.isNaN(request.nearLossless)) {
+        params.set("nearLossless", String(Math.max(0, Math.min(100, Math.round(request.nearLossless)))));
+      }
 
       const response = await fetch(`${info.httpBaseUrl}/encode?${params.toString()}`, {
         method: "POST",
@@ -117,7 +163,7 @@ export function bootstrapDesktopEngine(): void {
           [DESKTOP_NATIVE_TOKEN_HEADER]: info.authToken,
           "Content-Type": "application/octet-stream",
         },
-        body: bodyCopy.buffer,
+        body: toFullArrayBuffer(request.rgba),
         signal: request.signal,
       });
 

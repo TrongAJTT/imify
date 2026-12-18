@@ -42,6 +42,7 @@ interface ExtractFrameParams {
   resize: ResizeConfig
   watermark?: RasterWatermarkConfig | null
   watermarkLogoBitmap?: ImageBitmap | null
+  signal?: AbortSignal
 }
 
 export interface RasterConversionFacadeDependencies {
@@ -68,7 +69,8 @@ export function createRasterConversionFacade(
         targetFormat: params.targetFormat,
         resize: params.resize,
         watermark: params.watermark,
-        watermarkLogoBitmap: params.watermarkLogoBitmap
+        watermarkLogoBitmap: params.watermarkLogoBitmap,
+        signal: params.signal
       })
 
       const encoded = await encodeWithAdapters(
