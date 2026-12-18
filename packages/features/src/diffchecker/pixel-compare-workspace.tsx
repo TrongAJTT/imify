@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, type ReactNode } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import React, { useMemo, type ReactNode } from "react";
+import { AlertCircle, Info, Loader2 } from "lucide-react";
 import type {
   DiffAlignAnchor,
   DiffAlignMode,
@@ -10,19 +10,13 @@ import type {
   MultiImageLayout3,
   MultiImageLayout4,
 } from "./types";
-import {
-  renderImageDataPreview,
-  type RenderImageDataPreviewResult,
-} from "@imify/engine/image-pipeline/render-image-data";
-import {
-  createImagePreviewInWorker,
-  isImagePreviewWorkerSupported,
-} from "@imify/engine/converter/preview-worker-client";
+import type { PreviewSource } from "@imify/engine/preview";
 import { MutedText, Tooltip } from "@imify/ui";
 import { ViewerOverlay } from "./viewer-overlay";
 import { ViewerShell } from "./viewer-shell";
 import { ViewerSideBySide, type MultiImageItem } from "./viewer-side-by-side";
 import { ViewerSplit } from "./viewer-split";
+import { usePreviewSlot } from "./use-preview-slot";
 import { useTranslation } from "@imify/i18n";
 
 type CompareWorkspaceMode = Extract<
@@ -32,8 +26,10 @@ type CompareWorkspaceMode = Extract<
 
 interface PixelCompareWorkspaceProps {
   mode: CompareWorkspaceMode;
-  imageDataA: ImageData | null;
-  imageDataB: ImageData | null;
+  imageDataA?: ImageData | null;
+  imageDataB?: ImageData | null;
+  sourceA?: PreviewSource | null;
+  sourceB?: PreviewSource | null;
   zoom: number;
   panX: number;
   panY: number;
@@ -73,34 +69,12 @@ function PreviewLoadingOverlay() {
   );
 }
 
-async function imageDataToPreviewSourceBlob(
-  imageData: ImageData,
-  mimeTypeHint?: string,
-): Promise<Blob> {
-  const canvas = new OffscreenCanvas(imageData.width, imageData.height);
-  const ctx = canvas.getContext("2d", {
-    alpha: true,
-    willReadFrequently: false,
-  });
-  if (!ctx) {
-    throw new Error("Cannot acquire 2D context for preview source conversion");
-  }
-  ctx.putImageData(imageData, 0, 0);
-  const type =
-    mimeTypeHint && mimeTypeHint.startsWith("image/")
-      ? mimeTypeHint
-      : "image/png";
-  try {
-    return await canvas.convertToBlob({ type, quality: 0.9 });
-  } catch {
-    return await canvas.convertToBlob({ type: "image/png" });
-  }
-}
-
 export function PixelCompareWorkspace({
   mode,
-  imageDataA,
-  imageDataB,
+  imageDataA = null,
+  imageDataB = null,
+  sourceA = null,
+  sourceB = null,
   zoom,
   panX,
   panY,
@@ -112,8 +86,6 @@ export function PixelCompareWorkspace({
   className,
   labelA = "A",
   labelB = "B",
-  preferredMimeTypeA,
-  preferredMimeTypeB,
   maxPreviewDimension,
   isProcessing = false,
   emptyFallback,
@@ -125,118 +97,28 @@ export function PixelCompareWorkspace({
   multiImageLayout3,
   multiImageLayout4,
 }: PixelCompareWorkspaceProps) {
-  const [previewA, setPreviewA] = useState<RenderImageDataPreviewResult | null>(
-    null,
-  );
-  const [previewB, setPreviewB] = useState<RenderImageDataPreviewResult | null>(
-    null,
-  );
-  const [isRendering, setIsRendering] = useState(false);
-  const [fallbackUsed, setFallbackUsed] = useState(false);
+  const effectiveSourceA = useMemo<PreviewSource | null>(() => {
+    if (sourceA) return sourceA;
+    if (imageDataA) return { kind: "image-data", imageData: imageDataA };
+    return null;
+  }, [sourceA, imageDataA]);
 
-  useEffect(
-    () => () => {
-      if (previewA?.objectUrl) URL.revokeObjectURL(previewA.objectUrl);
-      if (previewB?.objectUrl) URL.revokeObjectURL(previewB.objectUrl);
-    },
-    [previewA, previewB],
-  );
+  const effectiveSourceB = useMemo<PreviewSource | null>(() => {
+    if (sourceB) return sourceB;
+    if (imageDataB) return { kind: "image-data", imageData: imageDataB };
+    return null;
+  }, [sourceB, imageDataB]);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!imageDataA || !imageDataB) {
-      setPreviewA(null);
-      setPreviewB(null);
-      setFallbackUsed(false);
-      setIsRendering(false);
-      return;
-    }
-    setIsRendering(true);
-    const renderWithWorker = async (
-      imageData: ImageData,
-      preferredMimeType?: string,
-    ) => {
-      const sourceBlob = await imageDataToPreviewSourceBlob(
-        imageData,
-        preferredMimeType,
-      );
-      const workerResult = await createImagePreviewInWorker(
-        sourceBlob,
-        maxPreviewDimension ?? 3072,
-      );
-      const objectUrl = URL.createObjectURL(workerResult.previewBlob);
-      const requestedMimeType = (
-        preferredMimeType ?? "image/webp"
-      ).toLowerCase();
-      const outputMimeType = workerResult.previewBlob.type.toLowerCase();
-      return {
-        previewBlob: workerResult.previewBlob,
-        objectUrl,
-        width: workerResult.previewWidth,
-        height: workerResult.previewHeight,
-        requestedMimeType,
-        outputMimeType,
-        fallbackUsed: outputMimeType !== requestedMimeType,
-      } as RenderImageDataPreviewResult;
-    };
+  const slotA = usePreviewSlot(effectiveSourceA, maxPreviewDimension);
+  const slotB = usePreviewSlot(effectiveSourceB, maxPreviewDimension);
 
-    const renderPreview = async (
-      imageData: ImageData,
-      preferredMimeType?: string,
-    ) => {
-      const pixelCount = imageData.width * imageData.height;
-      const isAndroidChrome =
-        typeof navigator !== "undefined" &&
-        /Android/i.test(navigator.userAgent) &&
-        /Chrome/i.test(navigator.userAgent);
-      const shouldBypassWorker = isAndroidChrome && pixelCount > 1500000;
-
-      if (isImagePreviewWorkerSupported() && !shouldBypassWorker) {
-        try {
-          return await renderWithWorker(imageData, preferredMimeType);
-        } catch {
-          // Fallback to in-thread rendering when worker path is unavailable.
-        }
-      }
-      return renderImageDataPreview(imageData, {
-        preferredMimeType,
-        maxDimension: maxPreviewDimension,
-      });
-    };
-
-    void Promise.all([
-      renderPreview(imageDataA, preferredMimeTypeA),
-      renderPreview(imageDataB, preferredMimeTypeB),
-    ])
-      .then(([a, b]) => {
-        if (cancelled) {
-          URL.revokeObjectURL(a.objectUrl);
-          URL.revokeObjectURL(b.objectUrl);
-          return;
-        }
-        setPreviewA((p) => {
-          if (p?.objectUrl) URL.revokeObjectURL(p.objectUrl);
-          return a;
-        });
-        setPreviewB((p) => {
-          if (p?.objectUrl) URL.revokeObjectURL(p.objectUrl);
-          return b;
-        });
-        setFallbackUsed(a.fallbackUsed || b.fallbackUsed);
-      })
-      .finally(() => {
-        if (!cancelled) setIsRendering(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    imageDataA,
-    imageDataB,
-    maxPreviewDimension,
-    preferredMimeTypeA,
-    preferredMimeTypeB,
-  ]);
+  const previewA = slotA.result;
+  const previewB = slotB.result;
+  const isRendering = slotA.isRendering || slotB.isRendering;
+  const isDegraded =
+    previewA?.fidelity === "degraded" || previewB?.fidelity === "degraded";
+  const isDownscaled =
+    previewA?.fidelity === "downscaled" || previewB?.fidelity === "downscaled";
 
   const { t } = useTranslation("diffchecker");
   const hasPreviews = Boolean(previewA?.objectUrl && previewB?.objectUrl);
@@ -315,11 +197,26 @@ export function PixelCompareWorkspace({
           {emptyFallback ?? <MutedText>{t("previewUnavailable")}</MutedText>}
         </div>
       ) : null}
-      {fallbackUsed && hasPreviews && (
-        <div className="absolute bottom-4 left-3 z-30 rounded-md bg-white p-1 dark:bg-slate-900">
-          <Tooltip content={t("tooltips.fallbackPreviewWarning")}>
-            <div className="flex h-5 w-5 items-center justify-center rounded-full text-rose-500">
-              <AlertCircle size={16} />
+      {(isDegraded || isDownscaled) && hasPreviews && (
+        <div className="absolute bottom-4 left-3 z-30 rounded-md border border-slate-200 bg-white/95 p-1 shadow-xs dark:border-slate-700 dark:bg-slate-900/95">
+          <Tooltip
+            content={
+              isDegraded
+                ? t("tooltips.fallbackPreviewWarning")
+                : t("tooltips.downscaledPreviewNotice", {
+                    defaultValue:
+                      "Preview is scaled down to save memory; exported output keeps full resolution.",
+                  })
+            }
+          >
+            <div
+              className={`flex h-5 w-5 items-center justify-center rounded-full ${
+                isDegraded
+                  ? "text-rose-500"
+                  : "text-amber-500 dark:text-amber-400"
+              }`}
+            >
+              {isDegraded ? <AlertCircle size={15} /> : <Info size={15} />}
             </div>
           </Tooltip>
         </div>
