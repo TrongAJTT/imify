@@ -15,12 +15,15 @@ import {
   recordRecentTool,
   setPendingToolFile,
   StudioHomeDashboard,
+  useDevModeEnabled,
   type FileHandoffTargetToolId,
 } from "@imify/features";
 import type { PresetModuleType } from "@imify/features/shared/unified-preset-manager";
+import type { OptionsTab } from "@imify/features/dev-mode/debug-shared";
 import { AboutDialog } from "@imify/features/workspace-chrome/about-dialog";
 import { AssetManagementDialog } from "@imify/features/workspace-chrome/asset-management-dialog";
 import { AttributionDialog } from "@imify/features/workspace-chrome/attribution-dialog";
+import { DevToolsDialog } from "@imify/features/workspace-chrome/dev-tools-dialog";
 import { WorkspaceOptionsHeader } from "@imify/features/workspace-chrome/options-header";
 import { WorkspaceSettingsDialog } from "@imify/features/workspace-chrome/settings-dialog";
 import { GlobalModalsHost } from "@imify/features/shared/global-modals-host";
@@ -173,6 +176,29 @@ type DesktopToolId =
 
 const DEFAULT_TOOL: DesktopToolId = "home";
 
+function toDevModeActiveTab(toolId: DesktopToolId): OptionsTab | null {
+  switch (toolId) {
+    case "single-processor":
+      return "single";
+    case "batch-processor":
+      return "batch";
+    case "splicing":
+      return "splicing";
+    case "splitter":
+      return "splitter";
+    case "filling":
+      return "filling";
+    case "pattern-generator":
+      return "pattern";
+    case "diffchecker":
+      return "diffchecker";
+    case "inspector":
+      return "inspector";
+    default:
+      return null;
+  }
+}
+
 function readDefaultTool(): DesktopToolId {
   try {
     const raw = window.localStorage.getItem(DESKTOP_DEFAULT_TOOL_KEY);
@@ -223,6 +249,8 @@ export function App() {
   const [isAboutDialogOpen, setIsAboutDialogOpen] = useState(false);
   const [isAttributionDialogOpen, setIsAttributionDialogOpen] = useState(false);
   const [isAssetDialogOpen, setIsAssetDialogOpen] = useState(false);
+  const [isDevToolsDialogOpen, setIsDevToolsDialogOpen] = useState(false);
+  const [devModeEnabled] = useDevModeEnabled();
   const [pdfSidebar, setPdfSidebar] = useState<PdfStudioSidebarSnapshot | null>(
     null,
   );
@@ -417,6 +445,8 @@ export function App() {
       }
       if (isSettingsDialogOpen) {
         closeSettingsDialog();
+      } else if (isDevToolsDialogOpen) {
+        setIsDevToolsDialogOpen(false);
       } else if (isAssetDialogOpen) {
         setIsAssetDialogOpen(false);
       } else if (isAttributionDialogOpen) {
@@ -434,6 +464,7 @@ export function App() {
     isAboutDialogOpen,
     isAssetDialogOpen,
     isAttributionDialogOpen,
+    isDevToolsDialogOpen,
     isSettingsDialogOpen,
   ]);
 
@@ -742,6 +773,16 @@ export function App() {
         onOpenAbout={() => setIsAboutDialogOpen(true)}
         onOpenSettings={openSettings}
         onOpenAssetManagement={() => setIsAssetDialogOpen(true)}
+        onOpenDevTools={() => setIsDevToolsDialogOpen(true)}
+        isDevModeEnabled={devModeEnabled}
+      />
+
+      <DevToolsDialog
+        isOpen={isDevToolsDialogOpen}
+        onClose={() => setIsDevToolsDialogOpen(false)}
+        devModeActiveTab={toDevModeActiveTab(activeTool)}
+        layoutPreferences={layoutPreferences}
+        performancePreferences={performancePreferences}
       />
 
       <AboutDialog
