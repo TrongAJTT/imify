@@ -30,7 +30,7 @@ test.describe("Desktop Shell Smoke", () => {
       'button:not([aria-label="Collapse navigation"]):not([aria-label="Expand navigation"])',
     );
     const toolCount = await toolButtons.count();
-    expect(toolCount).toBe(14);
+    expect(toolCount).toBe(15);
 
     for (let i = 0; i < toolCount; i++) {
       const btn = toolButtons.nth(i);

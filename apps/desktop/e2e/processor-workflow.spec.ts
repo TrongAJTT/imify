@@ -53,12 +53,24 @@ function createMinimalPng(width = 16, height = 16): Buffer {
   ]);
 }
 
+async function openSingleProcessor(page: import("@playwright/test").Page) {
+  await page
+    .locator("nav button")
+    .filter({ hasText: /Single Processor/i })
+    .first()
+    .click();
+  await expect(page.locator("aside select").first()).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
 test.describe("Single Processor WASM + Native Save Workflow", () => {
   test("loads a PNG image, processes it, and saves via BridgeService.SaveFileBase64", async ({
     page,
   }) => {
     const recorder = await installWailsMock(page);
     await page.goto("/");
+    await openSingleProcessor(page);
 
     const pngBuffer = createMinimalPng(16, 16);
     const fileInput = page.locator('main input[type="file"]').first();
@@ -95,6 +107,7 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
 
     const recorder = await installWailsMock(page);
     await page.goto("/");
+    await openSingleProcessor(page);
 
     // Create a 256x256 textured gradient PNG
     const pngBase64 = await page.evaluate(async () => {
@@ -161,6 +174,7 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
     await installWailsMock(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
+    await openSingleProcessor(page);
 
     const pngBuffer = createMinimalPng(24, 32);
     const fileInput = page.locator('main input[type="file"]').first();
@@ -215,6 +229,7 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
   }) => {
     await installWailsMock(page);
     await page.goto("/");
+    await openSingleProcessor(page);
 
     const targetFormatSelect = page.locator("aside select").first();
     await targetFormatSelect.selectOption("webp");
@@ -306,5 +321,30 @@ test.describe("Single Processor WASM + Native Save Workflow", () => {
 
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+  });
+
+  test("Home Dashboard Quick Drop hands off image directly to Image Inspector", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.locator("main")).toContainText("Imify Studio");
+
+    const inspectToggle = page
+      .locator("main button", { hasText: /^Inspect$|^Kiểm tra ảnh$/i })
+      .first();
+    await inspectToggle.click();
+
+    const pngBuffer = createMinimalPng(18, 22);
+    const fileInput = page.locator('main input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: "dashboard-handoff.png",
+      mimeType: "image/png",
+      buffer: pngBuffer,
+    });
+
+    await expect(page.locator("main")).toContainText("dashboard-handoff.png", {
+      timeout: 15_000,
+    });
+    await expect(page.locator("main")).toContainText("18 × 22 px");
   });
 });

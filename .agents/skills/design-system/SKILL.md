@@ -37,7 +37,7 @@ Before writing or editing any UI code in `packages/ui`, `packages/features`, `ap
 - **DO** keep topbar utility buttons (`TitleBarButton`) uniform `h-8 w-8 rounded-md` in neutral `slate`.
 - **DO** use `WorkspaceCanvasLayout` + `CanvasViewportShell` / `ViewerShell` + `useElementSize` (`ResizeObserver`) for all canvas workspaces so the canvas fills remaining center-panel height (`flex-1 min-h-[320px]`).
 - **DON'T** hardcode `h-[480px]` / `h-[80vh]` or add `ns-resize` height handles on canvas viewports.
-- **DON'T** wrap Web tool workspaces in floating `rounded-xl` cards with outer `gap-4`; keep tool routes edge-to-edge Studio Shell while preserving floating header + full footer on monolithic Web pages (`/`, `/extension`, `/recovery`, `/update`).
+- **DON'T** wrap Web tool workspaces in floating `rounded-xl` cards with outer `gap-4`; keep tool routes (including `/` Studio Home) edge-to-edge Studio Shell while preserving floating header + full footer on monolithic Web pages (`/extension`, `/recovery`, `/update`).
 
 ## Pre-Finish UI Audit Checklist
 

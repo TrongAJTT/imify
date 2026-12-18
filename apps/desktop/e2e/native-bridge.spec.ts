@@ -8,6 +8,15 @@ test.describe("Wails v3 Native Bridge", () => {
     const recorder = await installWailsMock(page);
     await page.goto("/");
 
+    await page
+      .locator("nav button")
+      .filter({ hasText: /Single Processor/i })
+      .first()
+      .click();
+    await expect(page.locator("aside select").first()).toBeVisible({
+      timeout: 10_000,
+    });
+
     const nav = page.locator("nav").filter({
       has: page.getByRole("button", {
         name: /Collapse navigation|Expand navigation/,
@@ -43,6 +52,15 @@ test.describe("Wails v3 Native Bridge", () => {
   }) => {
     const recorder = await installWailsMock(page);
     await page.goto("/");
+
+    await page
+      .locator("nav button")
+      .filter({ hasText: /Single Processor/i })
+      .first()
+      .click();
+    await expect(page.locator("aside select").first()).toBeVisible({
+      timeout: 10_000,
+    });
 
     const nav = page.locator("nav").filter({
       has: page.getByRole("button", {
@@ -80,6 +98,15 @@ test.describe("Wails v3 Native Bridge", () => {
   }) => {
     const recorder = await installWailsMock(page);
     await page.goto("/");
+
+    await page
+      .locator("nav button")
+      .filter({ hasText: /Single Processor/i })
+      .first()
+      .click();
+    await expect(page.locator("aside select").first()).toBeVisible({
+      timeout: 10_000,
+    });
 
     const pngBase64 = await page.evaluate(() => {
       const c = document.createElement("canvas");
