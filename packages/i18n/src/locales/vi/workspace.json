@@ -18,6 +18,10 @@
     "targetInspect": "Kiểm tra ảnh",
     "recentPresetsTitle": "Preset gần đây",
     "recentPresetsEmpty": "Chưa có preset nào. Mở một công cụ để tạo preset.",
+    "recentToolsTitle": "Công cụ gần đây",
+    "recentToolsEmpty": "Chưa có công cụ nào được mở gần đây.",
+    "openTool": "Mở công cụ",
+    "spotlightTitle": "Xem trước tính năng",
     "presetPinned": "Đã ghim",
     "presetModule": {
       "single": "Đơn lẻ",

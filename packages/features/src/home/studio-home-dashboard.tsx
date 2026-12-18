@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ArrowUpRight,
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Cpu,
   ImagePlus,
   Search,
@@ -33,6 +36,7 @@ import {
 import { useClipboardImageIntake } from "../shared/use-clipboard-image-intake";
 import type { FileHandoffTargetToolId } from "../shared/workspace-file-handoff";
 import { renderWorkspaceToolIcon } from "../workspace-shell/workspace-tools";
+import { recordRecentTool, useRecentToolIds } from "./recent-tools";
 
 export interface StudioHomeToolItem {
   id: string;
@@ -75,6 +79,8 @@ interface RecentPresetRow {
   isRecent: boolean;
   updatedAt: number;
 }
+
+const CAROUSEL_INTERVAL_MS = 4500;
 
 const TOOL_DESCRIPTION_KEY_MAP: Record<string, string> = {
   "single-processor": "dashboard.tools.singleProcessorDesc",
@@ -133,6 +139,39 @@ export function StudioHomeDashboard({
   const [dropError, setDropError] = useState<string | null>(null);
   const [capabilities, setCapabilities] =
     useState<NativeEngineCapabilities | null>(null);
+  const [carouselIndex, setCarouselIndex] = useState(0);
+  const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+
+  const recentToolIds = useRecentToolIds();
+
+  const allTools = useMemo(
+    () => toolGroups.flatMap((group) => group.items),
+    [toolGroups],
+  );
+
+  const spotlightTools = useMemo(
+    () =>
+      allTools
+        .filter((item) => Boolean(TOOL_PREVIEW_ASSET_MAP[item.id]))
+        .map((item) => {
+          const descKey = TOOL_DESCRIPTION_KEY_MAP[item.id];
+          return {
+            ...item,
+            previewPath: TOOL_PREVIEW_ASSET_MAP[item.id],
+            description:
+              item.description ??
+              (descKey ? t(descKey, { defaultValue: "" }) : ""),
+          };
+        }),
+    [allTools, t],
+  );
+
+  const recentToolItems = useMemo(() => {
+    const byId = new Map(allTools.map((item) => [item.id, item]));
+    return recentToolIds
+      .map((id) => byId.get(id))
+      .filter((item): item is StudioHomeToolItem => Boolean(item));
+  }, [allTools, recentToolIds]);
 
   useEffect(() => {
     let active = true;
@@ -143,6 +182,20 @@ export function StudioHomeDashboard({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (isCarouselPaused || spotlightTools.length <= 1) return;
+    const timer = setInterval(() => {
+      setCarouselIndex((prev) => (prev + 1) % spotlightTools.length);
+    }, CAROUSEL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [isCarouselPaused, spotlightTools.length]);
+
+  useEffect(() => {
+    if (carouselIndex >= spotlightTools.length && spotlightTools.length > 0) {
+      setCarouselIndex(0);
+    }
+  }, [carouselIndex, spotlightTools.length]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -170,6 +223,14 @@ export function StudioHomeDashboard({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const handleOpenToolWithRecent = useCallback(
+    (toolId: string, href?: string) => {
+      recordRecentTool(toolId);
+      onOpenTool(toolId, href);
+    },
+    [onOpenTool],
+  );
+
   const handleSelectedFiles = useCallback(
     (files: FileList | File[]) => {
       const candidate = Array.from(files).find((f) => isCommonImageFile(f));
@@ -182,6 +243,7 @@ export function StudioHomeDashboard({
         return;
       }
       setDropError(null);
+      recordRecentTool(dropTargetTool);
       onDropImageForTool(candidate, dropTargetTool);
     },
     [dropTargetTool, onDropImageForTool, t],
@@ -193,6 +255,7 @@ export function StudioHomeDashboard({
     onImages: (files) => {
       if (files[0]) {
         setDropError(null);
+        recordRecentTool(dropTargetTool);
         onDropImageForTool(files[0], dropTargetTool);
       }
     },
@@ -210,17 +273,14 @@ export function StudioHomeDashboard({
       if (preset.module === "processor") {
         const isSingleRecent = recentProcessorIds.single === preset.id;
         const isBatchRecent = recentProcessorIds.batch === preset.id;
-        const context: "single" | "batch" = isBatchRecent
-          ? "batch"
-          : "single";
+        const context: "single" | "batch" = isBatchRecent ? "batch" : "single";
         rows.push({
           key: `processor-${preset.id}`,
           id: preset.id,
           name: preset.name,
           module: "processor",
           context,
-          toolId:
-            context === "batch" ? "batch-processor" : "single-processor",
+          toolId: context === "batch" ? "batch-processor" : "single-processor",
           moduleLabel: t(
             context === "batch"
               ? "dashboard.presetModule.batch"
@@ -260,7 +320,7 @@ export function StudioHomeDashboard({
       return b.updatedAt - a.updatedAt;
     });
 
-    return rows.slice(0, 5);
+    return rows.slice(0, 4);
   }, [
     presets,
     recentPatternId,
@@ -302,8 +362,10 @@ export function StudioHomeDashboard({
           defaultValue: "WebAssembly · Local",
         });
 
+  const activeSpotlight = spotlightTools[carouselIndex] ?? null;
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-2">
+    <div className="flex w-full flex-col gap-5">
       {/* Studio Header Strip */}
       <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
@@ -375,99 +437,139 @@ export function StudioHomeDashboard({
         </div>
       </div>
 
-      {/* Action Band: Quick Drop + Recent Presets */}
+      {/* Studio Top Band: Command Stack (Left) + Feature Spotlight Carousel (Right) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Quick Drop Card */}
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragOver(true);
-          }}
-          onDragLeave={() => setIsDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragOver(false);
-            if (e.dataTransfer.files?.length) {
-              handleSelectedFiles(e.dataTransfer.files);
-            }
-          }}
-          className={`flex flex-col justify-between rounded-xl border border-dashed p-4 transition-colors lg:col-span-7 ${
-            isDragOver
-              ? "border-sky-500 bg-sky-50/70 dark:border-sky-400 dark:bg-sky-500/10"
-              : "border-slate-300 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/40"
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                <ImagePlus className="h-4 w-4" />
+        {/* Left Column: Quick Drop + Recent Tools + Recent Presets */}
+        <div className="flex flex-col gap-3 lg:col-span-5">
+          {/* Quick Drop Card */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragOver(true);
+            }}
+            onDragLeave={() => setIsDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragOver(false);
+              if (e.dataTransfer.files?.length) {
+                handleSelectedFiles(e.dataTransfer.files);
+              }
+            }}
+            className={`flex flex-col justify-between gap-3 rounded-xl border border-dashed p-3.5 transition-colors ${
+              isDragOver
+                ? "border-sky-500 bg-sky-50/70 dark:border-sky-400 dark:bg-sky-500/10"
+                : "border-slate-300 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/40"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <ImagePlus className="h-4 w-4" />
+                </div>
+                <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                  {t("dashboard.quickDropTitle", { defaultValue: "Quick Drop" })}
+                </span>
               </div>
-              <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-                {t("dashboard.quickDropTitle", { defaultValue: "Quick Drop" })}
+
+              <SegmentedControl<FileHandoffTargetToolId>
+                value={dropTargetTool}
+                onChange={setDropTargetTool}
+                options={[
+                  {
+                    value: "single-processor",
+                    label: t("dashboard.targetOptimize", {
+                      defaultValue: "Optimize",
+                    }),
+                  },
+                  {
+                    value: "inspector",
+                    label: t("dashboard.targetInspect", {
+                      defaultValue: "Inspect",
+                    }),
+                  },
+                ]}
+              />
+            </div>
+
+            <div className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center">
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {t("dashboard.quickDropHint", {
+                  defaultValue:
+                    "Drop, paste (Ctrl+V), or browse an image to open directly.",
+                })}
+              </p>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                className="h-8 shrink-0 px-3 text-xs"
+              >
+                {t("dashboard.quickDropBrowse", {
+                  defaultValue: "Choose image",
+                })}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length) {
+                    handleSelectedFiles(e.target.files);
+                  }
+                  e.currentTarget.value = "";
+                }}
+              />
+            </div>
+
+            {dropError ? (
+              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                {dropError}
+              </p>
+            ) : null}
+          </div>
+
+          {/* Recent Tools Card */}
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="mb-2 flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+                {t("dashboard.recentToolsTitle", {
+                  defaultValue: "Recent Tools",
+                })}
               </span>
             </div>
 
-            <SegmentedControl<FileHandoffTargetToolId>
-              value={dropTargetTool}
-              onChange={setDropTargetTool}
-              options={[
-                {
-                  value: "single-processor",
-                  label: t("dashboard.targetOptimize", {
-                    defaultValue: "Optimize",
-                  }),
-                },
-                {
-                  value: "inspector",
-                  label: t("dashboard.targetInspect", {
-                    defaultValue: "Inspect",
-                  }),
-                },
-              ]}
-            />
+            {recentToolItems.length === 0 ? (
+              <p className="py-1.5 text-xs text-slate-500 dark:text-slate-400">
+                {t("dashboard.recentToolsEmpty", {
+                  defaultValue:
+                    "No recent tools yet. Pick a tool below to get started.",
+                })}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {recentToolItems.map((tool) => (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => handleOpenToolWithRecent(tool.id, tool.href)}
+                    className="group inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-sky-400/70 hover:bg-sky-50/60 hover:text-sky-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/60 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+                  >
+                    <span className="text-slate-400 transition-colors group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400">
+                      {renderWorkspaceToolIcon(tool.id, 14)}
+                    </span>
+                    <span className="truncate">{tool.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              {t("dashboard.quickDropHint", {
-                defaultValue:
-                  "Drop, paste (Ctrl+V), or browse an image to open directly.",
-              })}
-            </p>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              className="h-8 shrink-0 px-3 text-xs"
-            >
-              {t("dashboard.quickDropBrowse", { defaultValue: "Choose image" })}
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files?.length) {
-                  handleSelectedFiles(e.target.files);
-                }
-                e.currentTarget.value = "";
-              }}
-            />
-          </div>
-
-          {dropError ? (
-            <p className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">
-              {dropError}
-            </p>
-          ) : null}
-        </div>
-
-        {/* Recent Presets Card */}
-        <div className="flex flex-col rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/50 lg:col-span-5">
-          <div className="mb-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
+          {/* Recent Presets Card */}
+          <div className="flex flex-1 flex-col rounded-lg border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="mb-2 flex items-center gap-1.5">
               <Bookmark className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
                 {t("dashboard.recentPresetsTitle", {
@@ -475,44 +577,177 @@ export function StudioHomeDashboard({
                 })}
               </span>
             </div>
-          </div>
 
-          {recentPresetRows.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              {t("dashboard.recentPresetsEmpty", {
-                defaultValue: "No saved presets yet. Open a tool to create one.",
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              {recentPresetRows.map((row) => (
-                <button
-                  key={row.key}
-                  type="button"
-                  onClick={() =>
-                    onOpenPreset(row.module, row.id, row.context)
-                  }
-                  className="group flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-400 transition-colors group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400">
-                      {renderWorkspaceToolIcon(row.toolId, 15)}
-                    </span>
-                    <span className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-200">
-                      {row.name}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      {row.moduleLabel}
-                    </span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-500" />
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
+            {recentPresetRows.length === 0 ? (
+              <div className="flex flex-1 items-center justify-center py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                {t("dashboard.recentPresetsEmpty", {
+                  defaultValue:
+                    "No saved presets yet. Open a tool to create one.",
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1">
+                {recentPresetRows.map((row) => (
+                  <button
+                    key={row.key}
+                    type="button"
+                    onClick={() => {
+                      recordRecentTool(row.toolId);
+                      onOpenPreset(row.module, row.id, row.context);
+                    }}
+                    className="group flex h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-slate-400 transition-colors group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400">
+                        {renderWorkspaceToolIcon(row.toolId, 14)}
+                      </span>
+                      <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-200">
+                        {row.name}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                        {row.moduleLabel}
+                      </span>
+                      <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-500" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
+
+        {/* Right Column: Feature Spotlight Carousel */}
+        {activeSpotlight ? (
+          <div
+            onMouseEnter={() => setIsCarouselPaused(true)}
+            onMouseLeave={() => setIsCarouselPaused(false)}
+            className="flex flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/50 lg:col-span-7"
+          >
+            {/* Large Preview Stage */}
+            <div className="relative h-56 w-full overflow-hidden border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 sm:h-64 xl:h-72">
+              <img
+                key={activeSpotlight.id}
+                src={resolveFeatureMediaAssetUrl(activeSpotlight.previewPath)}
+                alt={activeSpotlight.label}
+                className={`h-full w-full transition-opacity duration-300 ${
+                  activeSpotlight.previewPath.endsWith(".svg")
+                    ? "bg-slate-50 object-contain p-6 dark:bg-slate-900"
+                    : "object-cover object-top"
+                }`}
+              />
+
+              {/* Prev / Next Controls */}
+              {spotlightTools.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous feature"
+                    onClick={() =>
+                      setCarouselIndex(
+                        (prev) =>
+                          (prev - 1 + spotlightTools.length) %
+                          spotlightTools.length,
+                      )
+                    }
+                    className="absolute left-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200/80 bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next feature"
+                    onClick={() =>
+                      setCarouselIndex(
+                        (prev) => (prev + 1) % spotlightTools.length,
+                      )
+                    }
+                    className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200/80 bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </>
+              ) : null}
+
+              {/* Slide Counter Pill */}
+              <div className="absolute right-2.5 top-2.5 rounded-md border border-slate-200/80 bg-white/90 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-300">
+                {carouselIndex + 1} / {spotlightTools.length}
+              </div>
+            </div>
+
+            {/* Active Tool Info + Open CTA */}
+            <div className="flex flex-col gap-3 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
+                    {renderWorkspaceToolIcon(activeSpotlight.id, 16)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                      {activeSpotlight.label}
+                    </div>
+                    {activeSpotlight.description ? (
+                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        {activeSpotlight.description}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() =>
+                    handleOpenToolWithRecent(
+                      activeSpotlight.id,
+                      activeSpotlight.href,
+                    )
+                  }
+                  className="h-8 shrink-0 gap-1 px-3 text-xs"
+                >
+                  <span>
+                    {t("dashboard.openTool", { defaultValue: "Open Tool" })}
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+
+              {/* Thumbnail Strip */}
+              <div className="grid grid-cols-7 gap-1.5">
+                {spotlightTools.map((tool, index) => {
+                  const isActive = index === carouselIndex;
+                  const isSvg = tool.previewPath.endsWith(".svg");
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      title={tool.label}
+                      onClick={() => setCarouselIndex(index)}
+                      className={`h-9 overflow-hidden rounded border transition-all ${
+                        isActive
+                          ? "border-sky-500 ring-1 ring-sky-500/60 dark:border-sky-400 dark:ring-sky-400/60"
+                          : "border-slate-200 opacity-70 hover:border-slate-300 hover:opacity-100 dark:border-slate-800 dark:hover:border-slate-700"
+                      }`}
+                    >
+                      <img
+                        src={resolveFeatureMediaAssetUrl(tool.previewPath)}
+                        alt={tool.label}
+                        loading="lazy"
+                        className={`h-full w-full ${
+                          isSvg
+                            ? "bg-slate-50 object-contain p-1 dark:bg-slate-900"
+                            : "object-cover object-top"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Categorized Tool Launcher Grid */}
@@ -531,7 +766,7 @@ export function StudioHomeDashboard({
                 {group.title}
               </h2>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {group.items.map((tool) => {
                   const descKey = TOOL_DESCRIPTION_KEY_MAP[tool.id];
                   const description =
@@ -544,7 +779,9 @@ export function StudioHomeDashboard({
                     <button
                       key={tool.id}
                       type="button"
-                      onClick={() => onOpenTool(tool.id, tool.href)}
+                      onClick={() =>
+                        handleOpenToolWithRecent(tool.id, tool.href)
+                      }
                       className="group flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition-colors hover:border-sky-400/70 hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-sky-500/60 dark:hover:bg-slate-900"
                     >
                       {previewPath ? (
@@ -555,7 +792,7 @@ export function StudioHomeDashboard({
                             loading="lazy"
                             className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.03] ${
                               isSvgIllustration
-                                ? "object-contain p-3 bg-slate-50 dark:bg-slate-900"
+                                ? "bg-slate-50 object-contain p-3 dark:bg-slate-900"
                                 : "object-cover object-top"
                             }`}
                           />

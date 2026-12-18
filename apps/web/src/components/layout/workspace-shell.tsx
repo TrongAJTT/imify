@@ -16,6 +16,7 @@ import {
   WORKSPACE_LAYOUT_PREFERENCES_KEY,
   type WorkspaceLayoutPreferences,
 } from "@imify/features/workspace-shell";
+import { recordRecentTool } from "@imify/features";
 import { useWorkspaceHeaderStore } from "@imify/stores";
 import { useTranslation } from "@imify/i18n";
 import { buildToolEntryHref } from "@/features/presets/tool-entry-route";
@@ -109,7 +110,10 @@ export function WorkspaceShell({
         icon: renderWorkspaceToolIcon(item.id, 18),
         active:
           pathname === item.href || pathname.startsWith(`${item.href}/`),
-        onClick: () => router.push(buildToolEntryHref(item.id, item.href)),
+        onClick: () => {
+          recordRecentTool(item.id);
+          router.push(buildToolEntryHref(item.id, item.href));
+        },
       })),
     }));
   }, [i18n.language, isMounted, pathname, router]);

@@ -12,6 +12,7 @@ import { installDesktopSaveAdapter } from "./adapters/desktop-save-adapter";
 import { installDesktopFileDropAdapter } from "./adapters/desktop-file-drop-adapter";
 import { useTranslation } from "@imify/i18n";
 import {
+  recordRecentTool,
   setPendingToolFile,
   StudioHomeDashboard,
   type FileHandoffTargetToolId,
@@ -378,6 +379,9 @@ export function App() {
   const skipNextToolActivationRef = useRef(false);
 
   useEffect(() => {
+    if (activeTool !== "home") {
+      recordRecentTool(activeTool);
+    }
     if (skipNextToolActivationRef.current) {
       skipNextToolActivationRef.current = false;
       return;
