@@ -59,10 +59,9 @@ self.onmessage = async (event: MessageEvent<EncodeRequestMessage>) => {
       throw new Error(`${message.format.toUpperCase()} encoding failed in WASM worker`)
     }
 
-    const encodedBuffer = encoded.buffer.slice(
-      encoded.byteOffset,
-      encoded.byteOffset + encoded.byteLength
-    )
+    const encodedCopy = new Uint8Array(encoded.byteLength)
+    encodedCopy.set(encoded)
+    const encodedBuffer = encodedCopy.buffer
 
     const response: EncodeSuccessMessage = {
       id: message.id,

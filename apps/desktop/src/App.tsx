@@ -1,4 +1,6 @@
 import React, {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -9,46 +11,38 @@ import { installDesktopNavigationAdapter } from "./adapters/desktop-navigation-a
 import { installDesktopSaveAdapter } from "./adapters/desktop-save-adapter";
 import { installDesktopFileDropAdapter } from "./adapters/desktop-file-drop-adapter";
 import { useTranslation } from "@imify/i18n";
-import {
-  AboutDialog,
-  AssetManagementDialog,
-  AttributionDialog,
-  BatchSetupSidebarPanel,
-  getDesktopSidebarToolGroups,
-  GlobalModalsHost,
-  ProcessorWorkspaceShell,
-  WorkspaceOptionsHeader,
-  WorkspaceSettingsDialog,
-  WorkspaceLoadingState,
-  renderWorkspaceToolIcon,
-  FillingTab,
-  FillingSidebarPanel,
-} from "@imify/features";
+import { AboutDialog } from "@imify/features/workspace-chrome/about-dialog";
+import { AssetManagementDialog } from "@imify/features/workspace-chrome/asset-management-dialog";
+import { AttributionDialog } from "@imify/features/workspace-chrome/attribution-dialog";
+import { WorkspaceOptionsHeader } from "@imify/features/workspace-chrome/options-header";
+import { WorkspaceSettingsDialog } from "@imify/features/workspace-chrome/settings-dialog";
+import { GlobalModalsHost } from "@imify/features/shared/global-modals-host";
+import { WorkspaceLoadingState } from "@imify/features/shared/workspace-loading-state";
+import { BatchSetupSidebarPanel } from "@imify/features/processor/setup-sidebar-panel";
+import { ProcessorWorkspaceShell } from "@imify/features/processor/processor-workspace-shell";
 import { EditorProvider } from "@imify/features/filling/editor-context";
 import { ProcessorSidebarShell as SharedProcessorSidebarShell } from "@imify/features/processor/processor-sidebar-shell";
-import { BatchProcessorWorkspace } from "@imify/features/processor/batch";
-import { SplicingTab, SplicingSidebarShell } from "@imify/features/splicing";
-import { SplitterTab, SplitterSidebarShell } from "@imify/features/splitter";
-import { PatternTab, PatternSidebarShell, PatternWorkspaceShell } from "@imify/features/pattern";
+import { SplicingSidebarShell } from "@imify/features/splicing/splicing-sidebar-shell";
+import { SplitterSidebarShell } from "@imify/features/splitter";
+import { PatternSidebarShell, PatternWorkspaceShell } from "@imify/features/pattern";
 import { DiffcheckerSidebarShell } from "@imify/features/diffchecker";
 import { InspectorSidebarShell } from "@imify/features/inspector";
 import {
   SharedQrGeneratorPage,
-  QrGeneratorWorkspace,
   QrGeneratorSidebarShell,
 } from "@imify/features/qr-generator";
 import {
   SharedQrReaderPage,
-  QrReaderWorkspace,
   QrReaderSidebarShell,
 } from "@imify/features/qr-reader";
-import { PdfStudioSidebarShell } from "@imify/features/pdf-studio";
 import { BackgroundRemoverSidebarShell } from "@imify/features/background-removal";
 import { UpscalerSidebarShell } from "@imify/features/upscaler";
 import { FeatureBreadcrumb } from "@imify/features/shared/feature-breadcrumb";
 import {
   getConfigurationSidebarWidthPx,
+  getDesktopSidebarToolGroups,
   getNavigationSidebarWidthPx,
+  renderWorkspaceToolIcon,
   StudioNavigationSidebar,
   StudioWorkspaceShell,
 } from "@imify/features/workspace-shell";
@@ -72,15 +66,83 @@ import {
 } from "./hooks/use-performance-preferences";
 import { useWorkspaceLayoutPreferences } from "./hooks/use-layout-preferences";
 import { SingleProcessorTab } from "./features/single-processor-tab";
-import { InspectorTab } from "./features/inspector-tab";
-import { DiffcheckerTab } from "./features/diffchecker-tab";
-import {
-  PdfStudioTab,
-  type PdfStudioSidebarSnapshot,
-} from "./features/pdf-studio-tab";
-import { UpscalerTab } from "./features/upscaler-tab";
-import { BackgroundRemoverTab } from "./features/background-remover-tab";
-import { CollageMakerTab } from "./features/collage-maker-tab";
+import type { PdfStudioSidebarSnapshot } from "./features/pdf-studio-tab";
+
+const BatchProcessorWorkspace = lazy(() =>
+  import("@imify/features/processor/batch").then((m) => ({
+    default: m.BatchProcessorWorkspace,
+  })),
+);
+const SplicingTab = lazy(() =>
+  import("@imify/features/splicing/splicing-tab").then((m) => ({
+    default: m.SplicingTab,
+  })),
+);
+const SplitterTab = lazy(() =>
+  import("@imify/features/splitter").then((m) => ({
+    default: m.SplitterTab,
+  })),
+);
+const FillingTab = lazy(() =>
+  import("@imify/features/filling/filling-tab").then((m) => ({
+    default: m.FillingTab,
+  })),
+);
+const FillingSidebarPanel = lazy(() =>
+  import("@imify/features/filling/filling-sidebar-panel").then((m) => ({
+    default: m.FillingSidebarPanel,
+  })),
+);
+const CollageMakerTab = lazy(() =>
+  import("./features/collage-maker-tab").then((m) => ({
+    default: m.CollageMakerTab,
+  })),
+);
+const PatternTab = lazy(() =>
+  import("@imify/features/pattern").then((m) => ({
+    default: m.PatternTab,
+  })),
+);
+const DiffcheckerTab = lazy(() =>
+  import("./features/diffchecker-tab").then((m) => ({
+    default: m.DiffcheckerTab,
+  })),
+);
+const InspectorTab = lazy(() =>
+  import("./features/inspector-tab").then((m) => ({
+    default: m.InspectorTab,
+  })),
+);
+const PdfStudioTab = lazy(() =>
+  import("./features/pdf-studio-tab").then((m) => ({
+    default: m.PdfStudioTab,
+  })),
+);
+const PdfStudioSidebarShell = lazy(() =>
+  import("@imify/features/pdf-studio").then((m) => ({
+    default: m.PdfStudioSidebarShell,
+  })),
+);
+const BackgroundRemoverTab = lazy(() =>
+  import("./features/background-remover-tab").then((m) => ({
+    default: m.BackgroundRemoverTab,
+  })),
+);
+const UpscalerTab = lazy(() =>
+  import("./features/upscaler-tab").then((m) => ({
+    default: m.UpscalerTab,
+  })),
+);
+const QrGeneratorWorkspace = lazy(() =>
+  import("@imify/features/qr-generator").then((m) => ({
+    default: m.QrGeneratorWorkspace,
+  })),
+);
+const QrReaderWorkspace = lazy(() =>
+  import("@imify/features/qr-reader").then((m) => ({
+    default: m.QrReaderWorkspace,
+  })),
+);
 
 const DESKTOP_DEFAULT_TOOL_KEY = "imify_desktop_default_tool";
 const DESKTOP_NAV_COLLAPSED_KEY = "imify_desktop_nav_collapsed";
@@ -509,7 +571,11 @@ export function App() {
       case "splitter":
         return <SplitterSidebarShell enableWideSidebarGrid={enableWideSidebarGrid} />;
       case "filling":
-        return <FillingSidebarPanel enableWideSidebarGrid={enableWideSidebarGrid} />;
+        return (
+          <Suspense fallback={null}>
+            <FillingSidebarPanel enableWideSidebarGrid={enableWideSidebarGrid} />
+          </Suspense>
+        );
       case "collage-maker":
         return collageSidebar;
       case "pattern-generator":
@@ -522,16 +588,18 @@ export function App() {
         return <InspectorSidebarShell enableWideSidebarGrid={enableWideSidebarGrid} />;
       case "pdf-studio":
         return pdfSidebar ? (
-          <PdfStudioSidebarShell
-            hasContent={pdfSidebar.hasContent}
-            mode={pdfSidebar.mode}
-            imagesToPdfConfig={pdfSidebar.imagesToPdfConfig}
-            onImagesToPdfConfigChange={pdfSidebar.onImagesToPdfConfigChange}
-            pdfToImagesConfig={pdfSidebar.pdfToImagesConfig}
-            onPdfToImagesConfigChange={pdfSidebar.onPdfToImagesConfigChange}
-            pdfFileName={pdfSidebar.pdfFileName}
-            enableWideSidebarGrid={enableWideSidebarGrid}
-          />
+          <Suspense fallback={null}>
+            <PdfStudioSidebarShell
+              hasContent={pdfSidebar.hasContent}
+              mode={pdfSidebar.mode}
+              imagesToPdfConfig={pdfSidebar.imagesToPdfConfig}
+              onImagesToPdfConfigChange={pdfSidebar.onImagesToPdfConfigChange}
+              pdfToImagesConfig={pdfSidebar.pdfToImagesConfig}
+              onPdfToImagesConfigChange={pdfSidebar.onPdfToImagesConfigChange}
+              pdfFileName={pdfSidebar.pdfFileName}
+              enableWideSidebarGrid={enableWideSidebarGrid}
+            />
+          </Suspense>
         ) : null;
       case "background-remover":
         return (
@@ -661,7 +729,9 @@ export function App() {
           isDesktopLayout={true}
         >
           {isReady ? (
-            tabContent
+            <Suspense fallback={<WorkspaceLoadingState />}>
+              {tabContent}
+            </Suspense>
           ) : (
             <div className="flex h-full items-center justify-center">
               <WorkspaceLoadingState />

@@ -83,7 +83,7 @@
     "prettier": "3.2.4",
     "tailwindcss": "^3.4.19",
     "turbo": "latest",
-    "typescript": "5.3.3"
+    "typescript": "^5.8.0"
   },
   "manifest": {
     "browser_specific_settings": {

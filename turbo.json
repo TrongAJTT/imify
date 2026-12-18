@@ -21,6 +21,9 @@
     "lint": {
       "dependsOn": ["^lint"]
     },
+    "test:unit": {
+      "dependsOn": ["^typecheck"]
+    },
     "clean": {
       "cache": false
     }

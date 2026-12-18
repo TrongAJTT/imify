@@ -25,7 +25,9 @@
     "@imify/stores": "workspace:*",
     "@imify/ui": "workspace:*",
     "@imify/i18n": "workspace:*",
+    "@radix-ui/react-collapsible": "^1.1.12",
     "konva": "^10.2.5",
+    "lucide-react": "^0.577.0",
     "next": "^15.0.0",
     "react": "19.2.5",
     "react-dom": "19.2.5",
@@ -42,6 +44,6 @@
     "eslint-config-next": "^15.0.0",
     "postcss": "^8.5.8",
     "tailwindcss": "^3.4.19",
-    "typescript": "5.3.3"
+    "typescript": "^5.8.0"
   }
 }

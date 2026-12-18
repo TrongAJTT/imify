@@ -16,8 +16,13 @@
     "./use-shortcut-preferences": "./src/use-shortcut-preferences.ts"
   },
   "dependencies": {
+    "@imify/core": "workspace:*",
     "@imify/i18n": "workspace:*",
-    "i18next": "^23.11.5"
+    "i18next": "^23.11.5",
+    "zustand": "^5.0.12"
+  },
+  "peerDependencies": {
+    "react": ">=18"
   },
   "license": "Apache-2.0"
 }

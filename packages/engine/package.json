@@ -4,7 +4,8 @@
   "private": true,
   "description": "Image processing pipeline, WASM encoders, and worker pool for Imify",
   "scripts": {
-    "typecheck": "tsc --project tsconfig.json --noEmit"
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "test:unit": "vitest run"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -21,6 +22,12 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "pdfjs-dist": "^6.2.108"
+    "@imify/core": "workspace:*",
+    "fflate": "^0.8.2",
+    "image-q": "^4.0.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.2.108",
+    "upng-js": "^2.1.0",
+    "utif": "^3.1.0"
   }
 }

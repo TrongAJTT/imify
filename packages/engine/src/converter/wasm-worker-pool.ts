@@ -309,7 +309,9 @@ export async function encodeWithWasmWorker(
   options: Record<string, unknown>
 ): Promise<Uint8Array> {
   const rgbaBytes = imageData.data
-  const rgbaBuffer = rgbaBytes.buffer.slice(rgbaBytes.byteOffset, rgbaBytes.byteOffset + rgbaBytes.byteLength)
+  const rgbaCopy = new Uint8Array(rgbaBytes.byteLength)
+  rgbaCopy.set(rgbaBytes)
+  const rgbaBuffer = rgbaCopy.buffer
   const pool = getPool(format)
 
   return pool.execute(
