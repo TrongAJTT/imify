@@ -691,9 +691,9 @@ export function SplicingTab({
       }`
     : null;
   const workspaceContent = (
-    <div className="p-0">
+    <div className={hasImages ? "flex flex-1 min-h-0 flex-col" : "p-0"}>
       {hasImages ? (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
+        <div className="flex shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
           <div className="min-w-0">
             <Subheading className="truncate">{t("workspace.title")}</Subheading>
             {dimensionLabel && (

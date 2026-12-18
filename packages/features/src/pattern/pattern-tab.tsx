@@ -8,17 +8,15 @@ import React, {
   useState,
 } from "react";
 import { Loader2, Save } from "lucide-react";
-import { useCanvasResizer } from "../shared/use-canvas-resizer";
 import { useCanvasViewport } from "../shared/use-canvas-viewport";
+import { useElementSize } from "../shared/use-element-size";
+import { WorkspaceCanvasLayout } from "../workspace-shell/workspace-canvas-layout";
 
 import { Subheading, MutedText } from "@imify/ui";
 import { toUserFacingConversionError } from "@imify/core/error-utils";
 import type { ConversionProgressPayload } from "@imify/core/types";
 import { renderPatternToContext } from "@imify/features/pattern/pattern-renderer";
-import {
-  getInitialCanvasHeightPx,
-  mapQuickExportToEngineConfig,
-} from "@imify/core";
+import { mapQuickExportToEngineConfig } from "@imify/core";
 import { usePatternStore } from "@imify/stores/stores/pattern-store";
 import { toast } from "@imify/stores";
 import { useShortcutActions } from "../shared/use-shortcut-actions";
@@ -77,19 +75,17 @@ export function PatternTab() {
   const hideVisualBoundary = usePatternStore(
     (state) => state.hideVisualBoundary,
   );
-  const [previewContainerHeight, setPreviewContainerHeight] = useState(() =>
-    getInitialCanvasHeightPx(),
-  );
 
   const exportFormat = usePatternStore((state) => state.exportFormat);
   const { getShortcutLabel } = useShortcutPreferences();
 
   const previewHostRef = useRef<HTMLDivElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
-  const resizeHandleRef = useRef<HTMLDivElement>(null);
-  const [previewHostSize, setPreviewHostSize] = useState({
-    width: 960,
-    height: 560,
+  const previewHostSize = useElementSize(previewHostRef, {
+    initialWidth: 960,
+    initialHeight: 560,
+    minWidth: 320,
+    minHeight: 320,
   });
   const [previewZoom, setPreviewZoom] = useState(100);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
@@ -103,12 +99,6 @@ export function PatternTab() {
   );
   const [isRenderingPreview, setIsRenderingPreview] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-
-  const { isResizing, handleResizeStart } = useCanvasResizer({
-    containerRef: previewHostRef,
-    onHeightChange: setPreviewContainerHeight,
-    minHeight: 200,
-  });
 
   const {
     isPanning: isViewportPanning,
@@ -235,32 +225,6 @@ export function PatternTab() {
     },
     [],
   );
-
-  useEffect(() => {
-    const element = previewHostRef.current;
-
-    if (!element) {
-      return;
-    }
-
-    const observer = new ResizeObserver((entries) => {
-      const next = entries[0];
-      if (!next) {
-        return;
-      }
-
-      setPreviewHostSize({
-        width: Math.max(320, Math.round(next.contentRect.width)),
-        height: Math.max(320, Math.round(next.contentRect.height)),
-      });
-    });
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -510,53 +474,54 @@ export function PatternTab() {
   };
 
   return (
-    <div className="p-0 space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
-        <div className="min-w-0">
-          <Subheading className="truncate">{t("workspace.title")}</Subheading>
-          <MutedText className="text-xs mt-0.5 truncate">
-            {t("workspace.subtitle", {
-              count: activeAssets.length,
-              size: `${canvas.width} x ${canvas.height} px`,
-            })}
-          </MutedText>
+    <WorkspaceCanvasLayout
+      className="gap-4"
+      header={
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <Subheading className="truncate">{t("workspace.title")}</Subheading>
+            <MutedText className="text-xs mt-0.5 truncate">
+              {t("workspace.subtitle", {
+                count: activeAssets.length,
+                size: `${canvas.width} x ${canvas.height} px`,
+              })}
+            </MutedText>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <PreviewInteractionModeToggle
+              mode={previewInteractionMode}
+              onChange={setPreviewInteractionMode}
+              zoomKeyHint={getShortcutLabel("global.preview.zoom_mode")}
+              panKeyHint={getShortcutLabel("global.preview.pan_mode")}
+              idleKeyHint={getShortcutLabel("global.preview.idle_mode")}
+            />
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleExportPattern}
+              disabled={isExporting}
+            >
+              {isExporting ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  {t("toasts.exporting")}
+                </>
+              ) : (
+                <>
+                  <Save size={14} />
+                  {t("toasts.exportPattern")}
+                </>
+              )}
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <PreviewInteractionModeToggle
-            mode={previewInteractionMode}
-            onChange={setPreviewInteractionMode}
-            zoomKeyHint={getShortcutLabel("global.preview.zoom_mode")}
-            panKeyHint={getShortcutLabel("global.preview.pan_mode")}
-            idleKeyHint={getShortcutLabel("global.preview.idle_mode")}
-          />
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={handleExportPattern}
-            disabled={isExporting}
-          >
-            {isExporting ? (
-              <>
-                <Loader2 size={14} className="animate-spin" />
-                {t("toasts.exporting")}
-              </>
-            ) : (
-              <>
-                <Save size={14} />
-                {t("toasts.exportPattern")}
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-
+      }
+    >
       <div
         ref={previewHostRef}
-        className="relative mx-auto overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-900/60 select-none touch-none"
+        className="relative mx-auto flex-1 min-h-0 w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-700 dark:bg-slate-900/60 select-none touch-none"
         style={{
-          width: "100%",
-          height: `${previewContainerHeight}px`,
           cursor: isViewportPanning
             ? "grabbing"
             : previewInteractionMode === "pan"
@@ -633,22 +598,7 @@ export function PatternTab() {
           minZoom={PREVIEW_MIN_ZOOM}
           maxZoom={PREVIEW_MAX_ZOOM}
         />
-
-        <div
-          ref={resizeHandleRef}
-          onPointerDown={handleResizeStart}
-          className={`absolute bottom-0 left-0 right-0 h-1 bg-slate-300 dark:bg-slate-600 hover:bg-sky-400 dark:hover:bg-sky-500 transition-colors z-20 ${
-            isResizing ? "bg-sky-400 dark:bg-sky-500" : ""
-          }`}
-          style={{ cursor: "ns-resize", touchAction: "none" }}
-        >
-          <div
-            className={`absolute inset-x-0 bottom-0 h-1 transition-colors ${
-              isResizing ? "bg-sky-500" : ""
-            }`}
-          />
-        </div>
       </div>
-    </div>
+    </WorkspaceCanvasLayout>
   );
 }

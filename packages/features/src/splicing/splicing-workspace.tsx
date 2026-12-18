@@ -15,6 +15,7 @@ import { CanvasPreview } from "./canvas-preview";
 import { ImageStrip } from "./image-strip";
 import { EmptyDropCard } from "@imify/ui";
 import { COMMON_IMAGE_ACCEPT } from "../shared/image-file-utils";
+import { WorkspaceCanvasLayout } from "../workspace-shell/workspace-canvas-layout";
 
 import { useTranslation } from "@imify/i18n";
 
@@ -116,8 +117,26 @@ export function SplicingWorkspace({
           allowMultipleUrls={true}
         />
       ) : (
-        <div className="space-y-4">
-          <div onDragOver={(e) => e.preventDefault()} onDrop={onDropFiles}>
+        <WorkspaceCanvasLayout
+          className="gap-4"
+          footer={
+            <ImageStrip
+              images={images}
+              onRemove={onRemoveImage}
+              onReorder={onReorderImage}
+              onAddMore={onAddMore}
+              captionMode={captionMode}
+              captionTexts={captionTexts}
+              onCaptionTextChange={onCaptionTextChange}
+              pinAddButtonRight
+            />
+          }
+        >
+          <div
+            className="flex flex-1 min-h-0 flex-col"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={onDropFiles}
+          >
             <CanvasPreview
               images={images}
               layoutConfig={layoutConfig}
@@ -133,18 +152,7 @@ export function SplicingWorkspace({
               onNumberingProgress={onPreviewNumberingProgress}
             />
           </div>
-
-          <ImageStrip
-            images={images}
-            onRemove={onRemoveImage}
-            onReorder={onReorderImage}
-            onAddMore={onAddMore}
-            captionMode={captionMode}
-            captionTexts={captionTexts}
-            onCaptionTextChange={onCaptionTextChange}
-            pinAddButtonRight
-          />
-        </div>
+        </WorkspaceCanvasLayout>
       )}
     </>
   );

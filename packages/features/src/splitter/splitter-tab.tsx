@@ -23,6 +23,7 @@ import {
 } from "../shared/export-split-button";
 import { ImageStrip } from "../splicing/image-strip";
 import { SplitterPreview } from "./splitter-preview";
+import { WorkspaceCanvasLayout } from "../workspace-shell/workspace-canvas-layout";
 import {
   Button,
   EmptyDropCard,
@@ -673,7 +674,7 @@ export function SplitterTab({ onRootClick }: SplitterTabProps = {}) {
   );
 
   const workspaceContent = (
-    <div className="p-0">
+    <div className={images.length === 0 ? "p-0" : "flex flex-1 min-h-0 flex-col"}>
       <input
         ref={fileInputRef}
         type="file"
@@ -699,8 +700,11 @@ export function SplitterTab({ onRootClick }: SplitterTabProps = {}) {
           allowMultipleUrls={true}
         />
       ) : (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <WorkspaceCanvasLayout
+          className="gap-4"
+          header={
+            <div className="space-y-3">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Subheading className="truncate">
@@ -765,12 +769,31 @@ export function SplitterTab({ onRootClick }: SplitterTabProps = {}) {
             </div>
           </div>
 
-          {errorText ? (
-            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-900/20 dark:text-rose-300">
-              {errorText}
+              {errorText ? (
+                <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-900/20 dark:text-rose-300">
+                  {errorText}
+                </div>
+              ) : null}
             </div>
-          ) : null}
-
+          }
+          footer={
+            <ImageStrip
+              images={images.map((image) => ({
+                id: image.id,
+                file: image.file,
+                thumbnailUrl: image.thumbnailUrl,
+                originalWidth: image.originalWidth,
+                originalHeight: image.originalHeight,
+              }))}
+              onRemove={handleRemoveImage}
+              onReorder={handleReorderImage}
+              onAddMore={openFilePicker}
+              selectedImageId={activeImage?.id ?? null}
+              onSelectImage={setActiveImageId}
+              pinAddButtonRight
+            />
+          }
+        >
           <SplitterPreview
             image={
               activeImage
@@ -790,23 +813,7 @@ export function SplitterTab({ onRootClick }: SplitterTabProps = {}) {
             splitSettings={splitSettings}
             onBasicGuideChange={handleBasicGuideChange}
           />
-
-          <ImageStrip
-            images={images.map((image) => ({
-              id: image.id,
-              file: image.file,
-              thumbnailUrl: image.thumbnailUrl,
-              originalWidth: image.originalWidth,
-              originalHeight: image.originalHeight,
-            }))}
-            onRemove={handleRemoveImage}
-            onReorder={handleReorderImage}
-            onAddMore={openFilePicker}
-            selectedImageId={activeImage?.id ?? null}
-            onSelectImage={setActiveImageId}
-            pinAddButtonRight
-          />
-        </div>
+        </WorkspaceCanvasLayout>
       )}
     </div>
   );

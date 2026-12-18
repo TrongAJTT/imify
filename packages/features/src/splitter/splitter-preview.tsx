@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatingSpinner } from "@imify/ui";
 import { CanvasViewportShell } from "../shared/canvas-viewport-shell";
+import { useElementSize } from "../shared/use-element-size";
 import type { PreviewInteractionMode } from "@imify/ui";
 import type { SplitterSplitPlan, SplitterSplitSettings } from "./types";
 import { hasFileDragPayload } from "../shared/image-file-utils";
 import { useTranslation } from "@imify/i18n";
-import { getInitialCanvasHeightPx } from "@imify/core";
 interface SplitterPreviewProps {
   image: {
     name: string;
@@ -38,33 +38,20 @@ export function SplitterPreview({
   const [isDragOver, setIsDragOver] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [containerHeight, setContainerHeight] = useState(() =>
-    getInitialCanvasHeightPx(520),
-  );
-  const [frameWidth, setFrameWidth] = useState(0);
   const previewFrameRef = useRef<HTMLDivElement>(null);
+  const frameSize = useElementSize(previewFrameRef, {
+    minWidth: 1,
+    minHeight: 1,
+    enabled: Boolean(image),
+  });
 
   const guideBoxRef = useRef<HTMLDivElement>(null);
   const dragAxisRef = useRef<"x" | "y" | null>(null);
 
-  useEffect(() => {
-    const frame = previewFrameRef.current;
-    if (!frame) return;
-
-    const syncFrameWidth = () => {
-      setFrameWidth(frame.clientWidth);
-    };
-
-    syncFrameWidth();
-    const observer = new ResizeObserver(syncFrameWidth);
-    observer.observe(frame);
-    return () => observer.disconnect();
-  }, []);
-
   const renderedImageBox = useMemo(() => {
     if (!image) return { width: 0, height: 0 };
-    const safeHeight = Math.max(1, containerHeight);
-    const safeWidth = Math.max(1, frameWidth);
+    const safeHeight = Math.max(1, frameSize.height - 16);
+    const safeWidth = Math.max(1, frameSize.width - 16);
     const imageAspect = Math.max(1, image.width) / Math.max(1, image.height);
     const frameAspect = safeWidth / safeHeight;
 
@@ -79,7 +66,7 @@ export function SplitterPreview({
       width: safeWidth,
       height: Math.round(safeWidth / imageAspect),
     };
-  }, [containerHeight, frameWidth, image]);
+  }, [frameSize.height, frameSize.width, image]);
 
   if (!image) {
     return null;
@@ -147,8 +134,8 @@ export function SplitterPreview({
   }, [image.height, image.width, onBasicGuideChange]);
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+    <div className="flex flex-1 min-h-0 flex-col gap-3">
+      <div className="flex shrink-0 items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
         <span className="truncate">
           {t("previewLabel")}: {image.name}
         </span>
@@ -159,9 +146,10 @@ export function SplitterPreview({
         </span>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-slate-100 p-1.5 sm:p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900/60">
+      <div className="flex flex-1 min-h-0 flex-col rounded-xl border border-slate-200 bg-slate-100 p-1.5 sm:p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900/60">
         <div
           ref={previewFrameRef}
+          className="relative flex flex-1 min-h-0 flex-col overflow-hidden"
           onDragOver={(event) => {
             if (!onDropFiles || !hasFileDragPayload(event.dataTransfer)) return;
             event.preventDefault();
@@ -184,8 +172,6 @@ export function SplitterPreview({
             panY={pan.y}
             onZoomChange={(v) => setZoom(Math.max(50, Math.min(10000, v)))}
             onPanChange={(x, y) => setPan({ x, y })}
-            containerHeight={containerHeight}
-            onHeightChange={setContainerHeight}
             minHeight={240}
             interactionMode={previewInteractionMode}
             minZoom={50}

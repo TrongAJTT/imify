@@ -57,16 +57,10 @@ export function CanvasPreview({
 }: CanvasPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const resizeHandleRef = useRef<HTMLDivElement>(null);
-  const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const previewUrlsRef = useRef<string[]>([]);
   const [previewSources, setPreviewSources] = useState<
     Map<string, HTMLImageElement>
   >(new Map());
-  const containerHeight = useSplicingStore((s) => s.previewContainerHeight);
-  const setPreviewContainerHeight = useSplicingStore(
-    (s) => s.setPreviewContainerHeight,
-  );
   const zoom = useSplicingStore((s) => s.previewZoom);
   const setPreviewZoom = useSplicingStore((s) => s.setPreviewZoom);
   const previewQualityPercent = useSplicingStore(
@@ -299,8 +293,8 @@ export function CanvasPreview({
     setLayoutResult(layoutResult);
     onLayoutComputedRef.current?.(layoutResult);
 
-    const containerWidth = container.clientWidth;
-    const displayHeight = containerHeight;
+    const containerWidth = Math.max(1, container.clientWidth - 16);
+    const displayHeight = Math.max(1, container.clientHeight - 16);
     const naturalAspect = layoutResult.canvasWidth / layoutResult.canvasHeight;
 
     let displayW = containerWidth;
@@ -356,7 +350,6 @@ export function CanvasPreview({
     imageApplyTo,
     captionConfig,
     captionTexts,
-    containerHeight,
     zoom,
     previewShowImageNumber,
     numberingReady,
@@ -385,8 +378,6 @@ export function CanvasPreview({
       panY={pan.y}
       onZoomChange={setPreviewZoom}
       onPanChange={(x, y) => setPan({ x, y })}
-      containerHeight={containerHeight}
-      onHeightChange={setPreviewContainerHeight}
       minHeight={200}
       interactionMode={previewInteractionMode}
       minZoom={50}
