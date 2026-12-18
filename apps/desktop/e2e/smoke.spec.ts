@@ -138,4 +138,103 @@ test.describe("Desktop Shell Smoke", () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test("Single Processor Quick Edit Studio: Quick Resize, Crop, Paint, Blur", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => {
+      pageErrors.push(err.stack || err.message);
+    });
+
+    await page.goto("/");
+    await page.waitForTimeout(400);
+
+    // Ensure Single Processor is active and upload a 200x100 PNG via file input
+    const pngBase64 = await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 200;
+      c.height = 100;
+      const ctx = c.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#0ea5e9";
+        ctx.fillRect(0, 0, 200, 100);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(40, 20, 80, 60);
+      }
+      return c.toDataURL("image/png").split(",")[1] || "";
+    });
+
+    const fileInput = page.locator('input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: "sample-quick-edit.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(pngBase64, "base64"),
+    });
+
+    await expect(page.getByText("sample-quick-edit.png")).toBeVisible();
+    await expect(page.getByText("200 x 100").first()).toBeVisible();
+
+    // Quick Resize 50% in Quick Edit sidebar tab
+    await page.getByRole("tab", { name: "Quick Edit" }).click();
+    await page.getByRole("button", { name: "50%" }).click();
+    await expect(page.getByText("100 x 50").first()).toBeVisible({
+      timeout: 5000,
+    });
+    await page.getByRole("button", { name: "100%" }).click();
+
+    // Crop mode: select 1:1 aspect ratio -> cropped dimensions become 100 x 100
+    await page.getByRole("tab", { name: "Crop" }).click();
+    await expect(page.getByTestId("quick-edit-crop-box")).toBeVisible();
+    await page.getByRole("button", { name: "1:1" }).click();
+    await expect(page.getByText("100 × 100 px")).toBeVisible();
+
+    // Paint mode: draw a stroke on canvas
+    await page.getByRole("tab", { name: "Paint" }).click();
+    const editCanvas = page.locator("canvas").first();
+    const box = await editCanvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.25);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.65, {
+        steps: 4,
+      });
+      await page.mouse.up();
+    }
+
+    // Blur mode: drag a Mosaic box
+    await page.getByRole("tab", { name: "Blur" }).click();
+    await page.getByRole("tab", { name: "Mosaic" }).click();
+    const blurBox = await editCanvas.boundingBox();
+    if (blurBox) {
+      await page.mouse.move(
+        blurBox.x + blurBox.width * 0.3,
+        blurBox.y + blurBox.height * 0.3,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        blurBox.x + blurBox.width * 0.55,
+        blurBox.y + blurBox.height * 0.55,
+        { steps: 3 },
+      );
+      await page.mouse.up();
+    }
+
+    // Undo and Redo buttons should be enabled
+    const undoBtn = page.getByRole("button", { name: "Undo" });
+    await expect(undoBtn).toBeEnabled();
+    await undoBtn.click();
+    const redoBtn = page.getByRole("button", { name: "Redo" });
+    await expect(redoBtn).toBeEnabled();
+    await redoBtn.click();
+
+    // Click Done -> returns to Slider compare mode and produces 100 x 100 result
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText("100 x 100").first()).toBeVisible({
+      timeout: 5000,
+    });
+
+    expect(pageErrors).toEqual([]);
+  });
 });
