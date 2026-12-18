@@ -11,6 +11,12 @@ import { installDesktopNavigationAdapter } from "./adapters/desktop-navigation-a
 import { installDesktopSaveAdapter } from "./adapters/desktop-save-adapter";
 import { installDesktopFileDropAdapter } from "./adapters/desktop-file-drop-adapter";
 import { useTranslation } from "@imify/i18n";
+import {
+  setPendingToolFile,
+  StudioHomeDashboard,
+  type FileHandoffTargetToolId,
+} from "@imify/features";
+import type { PresetModuleType } from "@imify/features/shared/unified-preset-manager";
 import { AboutDialog } from "@imify/features/workspace-chrome/about-dialog";
 import { AssetManagementDialog } from "@imify/features/workspace-chrome/asset-management-dialog";
 import { AttributionDialog } from "@imify/features/workspace-chrome/attribution-dialog";
@@ -148,6 +154,7 @@ const DESKTOP_DEFAULT_TOOL_KEY = "imify_desktop_default_tool";
 const DESKTOP_NAV_COLLAPSED_KEY = "imify_desktop_nav_collapsed";
 
 type DesktopToolId =
+  | "home"
   | "single-processor"
   | "batch-processor"
   | "splicing"
@@ -163,7 +170,7 @@ type DesktopToolId =
   | "qr-generator"
   | "qr-reader";
 
-const DEFAULT_TOOL: DesktopToolId = "single-processor";
+const DEFAULT_TOOL: DesktopToolId = "home";
 
 function readDefaultTool(): DesktopToolId {
   try {
@@ -235,7 +242,7 @@ export function App() {
     onChangeExpandNavOnHover,
   } = useWorkspaceLayoutPreferences();
 
-  const { i18n: i18nInstance } = useTranslation("workspace");
+  const { t, i18n: i18nInstance } = useTranslation("workspace");
 
   const isSettingsDialogOpen = useWorkspaceSettingsDialogStore(
     (state) => state.isOpen,
@@ -368,12 +375,22 @@ export function App() {
     }
   }, [preferRecentPresetEntry]);
 
+  const skipNextToolActivationRef = useRef(false);
+
   useEffect(() => {
+    if (skipNextToolActivationRef.current) {
+      skipNextToolActivationRef.current = false;
+      return;
+    }
     handleToolActivation(activeTool);
   }, [activeTool, handleToolActivation]);
 
   // Tools without a dedicated tab component set their header from the shell.
   useEffect(() => {
+    if (activeTool === "home") {
+      resetHeader();
+      return;
+    }
     if (activeTool === "qr-generator") {
       setHeaderSection("QR Generator");
       setHeaderActions(null);
@@ -454,11 +471,71 @@ export function App() {
   );
 
   const defaultScreenOptions = useMemo(
-    () =>
-      desktopToolGroups.flatMap((group) =>
+    () => [
+      { value: "home", label: t("home", { defaultValue: "Home" }) },
+      ...desktopToolGroups.flatMap((group) =>
         group.items.map((item) => ({ value: item.id, label: item.label })),
       ),
-    [desktopToolGroups],
+    ],
+    [desktopToolGroups, t],
+  );
+
+  const handleOpenPresetFromHome = useCallback(
+    (
+      module: PresetModuleType,
+      presetId: string,
+      context?: "single" | "batch",
+    ) => {
+      skipNextToolActivationRef.current = true;
+      switch (module) {
+        case "processor": {
+          const ctx = context === "batch" ? "batch" : "single";
+          const batchState = useBatchStore.getState();
+          batchState.setSetupContext(ctx);
+          batchState.applyPresetToCurrentContext(presetId);
+          batchState.setPresetViewMode(ctx, "workspace");
+          setActiveTool(ctx === "batch" ? "batch-processor" : "single-processor");
+          return;
+        }
+        case "splitter": {
+          useSplitterPresetStore.getState().applyPreset(presetId);
+          setActiveTool("splitter");
+          return;
+        }
+        case "splicing": {
+          useSplicingPresetStore.getState().applyPreset(presetId);
+          setActiveTool("splicing");
+          return;
+        }
+        case "pattern": {
+          usePatternPresetStore.getState().applyPreset(presetId);
+          setActiveTool("pattern-generator");
+          return;
+        }
+      }
+    },
+    [],
+  );
+
+  const handleDropImageFromHome = useCallback(
+    (file: File, targetToolId: FileHandoffTargetToolId) => {
+      setPendingToolFile(targetToolId, file);
+      if (targetToolId === "inspector") {
+        setActiveTool("inspector");
+        return;
+      }
+      skipNextToolActivationRef.current = true;
+      const batchState = useBatchStore.getState();
+      batchState.setSetupContext("single");
+      const targetPresetId =
+        batchState.recentPresetIds.single ?? batchState.presets[0]?.id ?? null;
+      if (targetPresetId) {
+        batchState.applyPresetToCurrentContext(targetPresetId);
+        batchState.setPresetViewMode("single", "workspace");
+      }
+      setActiveTool("single-processor");
+    },
+    [],
   );
 
   const openSettings = useCallback(
@@ -472,6 +549,17 @@ export function App() {
 
   const tabContent = useMemo(() => {
     switch (activeTool) {
+      case "home":
+        return (
+          <StudioHomeDashboard
+            platform="desktop"
+            toolGroups={desktopToolGroups}
+            onOpenTool={(toolId) => setActiveTool(toolId as DesktopToolId)}
+            onOpenPreset={handleOpenPresetFromHome}
+            onDropImageForTool={handleDropImageFromHome}
+            onOpenSettings={openSettings}
+          />
+        );
       case "single-processor":
         return (
           <ProcessorWorkspaceShell
@@ -536,8 +624,12 @@ export function App() {
     }
   }, [
     activeTool,
+    desktopToolGroups,
     enableWideSidebarGrid,
     handleCollageSidebarChange,
+    handleDropImageFromHome,
+    handleOpenPresetFromHome,
+    openSettings,
     registerPreviewQualityChangeHandler,
   ]);
 
@@ -645,6 +737,7 @@ export function App() {
       <WorkspaceOptionsHeader
         isLoading={isLoading}
         isDark={isDark}
+        onNavigateHome={() => setActiveTool("home")}
         onToggleDark={toggleDarkMode}
         onOpenAbout={() => setIsAboutDialogOpen(true)}
         onOpenSettings={openSettings}
@@ -708,6 +801,15 @@ export function App() {
           leftSidebar={
             <StudioNavigationSidebar
               headerLabel="Imify"
+              topItems={[
+                {
+                  id: "home",
+                  label: t("home", { defaultValue: "Home" }),
+                  icon: renderWorkspaceToolIcon("home", 18),
+                  active: activeTool === "home",
+                  onClick: () => setActiveTool("home"),
+                },
+              ]}
               groups={desktopToolGroups.map((group) => ({
                 title: group.title,
                 items: group.items.map((tool) => ({

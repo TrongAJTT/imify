@@ -3,6 +3,7 @@ import { APP_ROUTES, isToolEnabledOnPlatform } from "@imify/core";
 import {
   ArrowLeftRight,
   FileOutput,
+  Home,
   Image,
   Layers,
   LayoutGrid,
@@ -271,6 +272,8 @@ export function renderWorkspaceToolIcon(
   const className = options?.colored ? tool?.iconColorClassName : undefined;
 
   switch (toolId) {
+    case "home":
+      return <Home size={size} className={className} />;
     case "single-processor":
       return <Image size={size} className={className} />;
     case "batch-processor":

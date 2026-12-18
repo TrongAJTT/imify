@@ -5,17 +5,18 @@ import { APP_ROUTES } from "@imify/core"
 
 export function useWebPageMode() {
   const pathname = usePathname()
-  const isLandingPage = pathname === APP_ROUTES.HOME
+  const isHomePage = pathname === APP_ROUTES.HOME
   const isExtensionPage = pathname === APP_ROUTES.EXTENSION
   const isRecoveryPage = pathname === APP_ROUTES.RECOVERY
   const isUpdatePage = pathname === APP_ROUTES.UPDATE
-  const isFullFooterPage = isLandingPage || isExtensionPage
-  const isMonolithicPage = isLandingPage || isExtensionPage || isRecoveryPage || isUpdatePage
+  const isFullFooterPage = isExtensionPage
+  const isMonolithicPage = isExtensionPage || isRecoveryPage || isUpdatePage
 
 
   return {
     pathname,
-    isLandingPage,
+    isHomePage,
+    isLandingPage: isHomePage,
     isExtensionPage,
     isRecoveryPage,
     isUpdatePage,

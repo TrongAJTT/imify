@@ -126,7 +126,9 @@ export function WebHeader() {
     const links = groups.flatMap((group) =>
       group.items.map((item) => item.href),
     );
-    return saved && links.includes(saved) ? saved : "/single-processor";
+    return saved && (saved === APP_ROUTES.HOME || links.includes(saved))
+      ? saved
+      : APP_ROUTES.HOME;
   });
   const [preferRecentPresetEntry, setPreferRecentPresetEntry] =
     useState<boolean>(() =>
@@ -269,8 +271,17 @@ export function WebHeader() {
         ),
       ).values(),
     );
-    return links.map((item) => ({ value: item.href, label: item.label }));
-  }, [i18n.language, isMounted]);
+    return [
+      {
+        value: APP_ROUTES.HOME,
+        label: t("workspace:home", {
+          lng: isMounted ? undefined : "en",
+          defaultValue: "Home",
+        }),
+      },
+      ...links.map((item) => ({ value: item.href, label: item.label })),
+    ];
+  }, [i18n.language, isMounted, t]);
 
   const toolsMenuGroups = useMemo(() => {
     const groups = getWorkspaceToolsMenuGroups(isMounted ? undefined : "en");

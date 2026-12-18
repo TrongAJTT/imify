@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { APP_ROUTES } from "@imify/core";
 import {
   DEFAULT_WORKSPACE_LAYOUT_PREFERENCES,
   getConfigurationSidebarWidthPx,
@@ -57,7 +58,7 @@ export function WorkspaceShell({
 }: WorkspaceShellProps) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
-  const { i18n } = useTranslation(["workspace"]);
+  const { t, i18n } = useTranslation(["workspace"]);
   const isDesktop = useIsDesktopLayout();
   const [isMounted, setIsMounted] = useState(false);
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
@@ -123,6 +124,18 @@ export function WorkspaceShell({
   const leftSidebar = isDesktop ? (
     <StudioNavigationSidebar
       headerLabel="Imify"
+      topItems={[
+        {
+          id: "home",
+          label: t("workspace:home", {
+            lng: isMounted ? undefined : "en",
+            defaultValue: "Home",
+          }),
+          icon: renderWorkspaceToolIcon("home", 18),
+          active: pathname === APP_ROUTES.HOME,
+          onClick: () => router.push(APP_ROUTES.HOME),
+        },
+      ]}
       groups={navGroups}
       collapsed={isNavCollapsed}
       onToggleCollapse={handleToggleCollapse}
